@@ -47,7 +47,6 @@ owner_agent_for_workflow() {
     "Compose structural checks") echo "Platform Engineer" ;;
     "Sync mobile app") echo "Mobile Release Engineer" ;;
     "Visual regression (desktop 1280/1440/1920)") echo "Frontend Engineer" ;;
-    "CD"|"CD — Deploy to production") echo "Platform Engineer" ;;
     "Code Review") echo "Code Reviewer" ;;
     *) echo "DevOps Engineer" ;;
   esac
