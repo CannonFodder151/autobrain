@@ -8,7 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 > user-facing change ships with an entry here under `[Unreleased]` — see
 > `CONTRIBUTING.md` for the frontend-parity + changelog rules.
 
+
 ## [Unreleased]
+
+## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
 - fix(ci): prevent `auto-bump.sh` from modifying `CHANGELOG.md` when no unreleased changes exist
