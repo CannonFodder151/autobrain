@@ -55,19 +55,19 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python -m pip install --upgrade pip requests
+          python3 -m pip install --upgrade pip requests
 
       - name: Run auto-triage (poll mode)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          python scripts/auto-triage.py --poll ${{ github.event.inputs.hours_back || 24 }}
+          python3 scripts/auto-triage.py --poll ${{ github.event.inputs.hours_back || 24 }}
 
       - name: Run auto-triage (webhook mode)
         if: github.event_name == 'workflow_run'
         env:
           WEBHOOK_PAYLOAD: ${{ toJson(github.event) }}
         run: |
-          echo "$WEBHOOK_PAYLOAD" | python scripts/auto-triage.py --webhook
+          echo "$WEBHOOK_PAYLOAD" | python3 scripts/auto-triage.py --webhook
 
       - name: Fire PR/CI Watchdog routine (webhook trigger)
         if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
