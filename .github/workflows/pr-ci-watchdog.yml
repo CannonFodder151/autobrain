@@ -24,7 +24,6 @@ on:
       - "Build rego-lookup-api arm64 (native)"
       - "Compose structural checks"
       - "Pipeline stages (demo -> default -> hosted)"
-      - "CD"
       - "Code Review"
       - "Sync mobile app"
       - "Visual regression (desktop 1280/1440/1920)"
