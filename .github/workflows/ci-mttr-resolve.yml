@@ -98,7 +98,7 @@ jobs:
         with:
           script: |
             github.rest.issues.createComment({
-              issue_number: parseInt(process.env.ISSUE_NUMBER),
+              issue_number: context.payload.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: process.env.COMMENT_BODY
@@ -114,13 +114,15 @@ jobs:
               updated.push('mttr:resolved');
             }
             github.rest.issues.update({
-              issue_number: parseInt(process.env.ISSUE_NUMBER),
+              issue_number: context.payload.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               labels: updated
             });
 
       - name: Log MTTR resolution
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           echo "Issue #${ISSUE_NUMBER} resolved with MTTR: ${{ steps.mttr.outputs.mttr_str }}"
           echo "Resolution time: ${{ steps.mttr.outputs.resolution_str }}"
