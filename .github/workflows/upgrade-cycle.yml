@@ -1,4 +1,4 @@
-# AUT-364: 2-day automated upgrade cycle.
+# AUT-1137: 2-day automated upgrade cycle.
 # Runs every 2 days. Checks for new commits on main. If updates exist:
 #   builds Docker containers (dockerhub-publish.yml),
 #   builds mobile apps Android+iOS (sync-mobile.yml -> release-mobile.yml / release-ios.yml),
@@ -97,7 +97,7 @@ jobs:
           set -euo pipefail
           echo "No new commits on main since ${LAST:-none} — skipping upgrade cycle."
           curl -s -X POST -H "Content-Type: application/json" \
-            -d '{"embeds":[{"title":"Upgrade cycle — skipped","description":"No new commits on main. Nothing to build or deploy.\n\nIssue: AUT-373","color":3447003,"timestamp":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}]}' \
+            -d '{"embeds":[{"title":"Upgrade cycle — skipped","description":"No new commits on main. Nothing to build or deploy.\n\nIssue: AUT-1137","color":3447003,"timestamp":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}]}' \
             "${{ secrets.DISCORD_REPORT_WEBHOOK }}" 2>&1 || true
 
       - name: Publish Docker images
@@ -150,7 +150,7 @@ jobs:
           HEAD_SHA: ${{ steps.last.outputs.head }}
           LAST_SHA: ${{ steps.last.outputs.last }}
           RUN_NUMBER: ${{ github.run_number }}
-          ISSUE_ID: AUT-497
+          ISSUE_ID: AUT-1137
         run: |
           set -euo pipefail
           SHORT_HEAD="${HEAD_SHA:0:7}"
