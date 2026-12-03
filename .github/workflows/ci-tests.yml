@@ -66,6 +66,7 @@ jobs:
           MINIO_ACCESS_KEY: "ci-test-minio-access-key"
           MINIO_SECRET_KEY: "ci-test-minio-secret-key"
           MINIO_BUCKET: "ci-test-minio-bucket"
+          AI_ENABLED: "false"
         run: |
           pytest tests/test_health_demo.py -v --maxfail=1 --tb=short
 
@@ -81,6 +82,7 @@ jobs:
           MINIO_ACCESS_KEY: "ci-test-minio-access-key"
           MINIO_SECRET_KEY: "ci-test-minio-secret-key"
           MINIO_BUCKET: "ci-test-minio-bucket"
+          AI_ENABLED: "false"
         run: |
           # AUT-5356: the full-suite step below ends in `|| true`, so a test
           # module that fails to import is silently skipped and its coverage
@@ -99,6 +101,7 @@ jobs:
           MINIO_ACCESS_KEY: "ci-test-minio-access-key"
           MINIO_SECRET_KEY: "ci-test-minio-secret-key"
           MINIO_BUCKET: "ci-test-minio-bucket"
+          AI_ENABLED: "false"
         run: |
           pytest -v --maxfail=1 --tb=short
 
@@ -263,6 +266,7 @@ jobs:
           MINIO_ACCESS_KEY: "ci-test-minio-access-key"
           MINIO_SECRET_KEY: "ci-test-minio-secret-key"
           MINIO_BUCKET: "ci-test-minio-bucket"
+          AI_ENABLED: "false"
         run: pytest tests/test_alembic_migration_only.py -v --maxfail=1 --tb=short
 
   # AUT-5031: scripts/test_sync_compose_to_portainer.py had no CI job, so the
