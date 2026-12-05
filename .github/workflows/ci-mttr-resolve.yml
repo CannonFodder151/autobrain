@@ -96,6 +96,8 @@ jobs:
       - name: Post MTTR comment
         if: steps.mttr.outputs.comment_body != ''
         uses: actions/github-script@v7
+        env:
+          COMMENT_BODY: ${{ steps.mttr.outputs.comment_body }}
         with:
           script: |
             github.rest.issues.createComment({
