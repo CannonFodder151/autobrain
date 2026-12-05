@@ -197,7 +197,9 @@ issue_create_out=$(gh issue create \
   --repo "$FAILED_REPO" \
   --title "$ISSUE_TITLE" \
   --body "$ISSUE_BODY" \
-  --label "ci-failure,mttr:open,watchdog:auto-created" \
+  --label "ci-failure" \
+  --label "mttr:open" \
+  --label "watchdog:auto-created" \
   2>&1) || {
   log "ERROR: gh issue create failed: $issue_create_out"
   exit 1
@@ -253,12 +255,13 @@ if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
     -H "Content-Type: application/json" \
     -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || echo "{}"
 
-  PAPERCLIP_ISSUE_URL=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('url',''))" 2>/dev/null || echo "")
-  if [ -n "$PAPERCLIP_ISSUE_URL" ]; then
+  PAPERCLIP_ISSUE_IDENTIFIER=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('identifier',''))" 2>/dev/null || echo "")
+  if [ -n "$PAPERCLIP_ISSUE_IDENTIFIER" ]; then
+    PAPERCLIP_ISSUE_URL="${PAPERCLIP_API_URL%/api}/issues/${PAPERCLIP_ISSUE_IDENTIFIER}"
     log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
     [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
   else
-    log "WARNING: Paperclip issue creation returned no URL: $paperclip_resp"
+    log "WARNING: Paperclip issue creation returned no identifier: $paperclip_resp"
   fi
 else
   log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"

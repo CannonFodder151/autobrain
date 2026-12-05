@@ -50,9 +50,10 @@ jobs:
           # Extract detection time from issue body
           # Pattern 1: **Detected:** 2026-11-22T12:00:00Z UTC (main body)
           # Pattern 2: **Detection time:** 2026-11-22T12:00:00Z UTC (postmortem template, may be in code block)
-          match = re.search(r'\*\*Detected:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)', issue_body)
+          # Handle both "Z" and "Z UTC" suffixes
+          match = re.search(r'\*\*Detected:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)(?:\s+UTC)?', issue_body)
           if not match:
-              match = re.search(r'\*\*Detection time:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)', issue_body)
+              match = re.search(r'\*\*Detection time:\*\*\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)(?:\s+UTC)?', issue_body)
           if not match:
               print(f"::warning::Could not find detection time in issue #{issue_number}")
               exit(0)
@@ -98,7 +99,7 @@ jobs:
         with:
           script: |
             github.rest.issues.createComment({
-              issue_number: parseInt(process.env.ISSUE_NUMBER),
+              issue_number: context.payload.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               body: process.env.COMMENT_BODY
@@ -114,13 +115,15 @@ jobs:
               updated.push('mttr:resolved');
             }
             github.rest.issues.update({
-              issue_number: parseInt(process.env.ISSUE_NUMBER),
+              issue_number: context.payload.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
               labels: updated
             });
 
       - name: Log MTTR resolution
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
           echo "Issue #${ISSUE_NUMBER} resolved with MTTR: ${{ steps.mttr.outputs.mttr_str }}"
           echo "Resolution time: ${{ steps.mttr.outputs.resolution_str }}"
