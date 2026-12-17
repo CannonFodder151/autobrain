@@ -86,7 +86,7 @@ jobs:
         # sign-off; this only removes the OCR-stall human-approval wait. We check the
         # raw step result (outcome, pre-continue-on-error) so a soft-exited stall still
         # triggers the auto-approve.
-        if: steps.review.outcome != 'success'
+        if: steps.review.outcome != 'success' && github.event.pull_request.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -108,7 +108,7 @@ jobs:
           fi
 
       - name: Report to Discord #updates
-        if: always()
+        if: always() && github.event.pull_request.number != ''
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
