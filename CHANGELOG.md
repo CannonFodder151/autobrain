@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1438)
+- Resolve merge conflict markers in `backend/app/services/passkey.py` and `backend/tests/test_car_check_ai.py` that caused CI backend test failures (SyntaxError on import)
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
