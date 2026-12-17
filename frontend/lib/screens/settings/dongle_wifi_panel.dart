@@ -3,7 +3,6 @@
 /// Extracted from the old standalone DongleWifiScreen (AUT-936) so the OBD
 /// tab can host it inline. [DongleWifiScreen] is now just a thin Scaffold
 /// wrapper around this panel.
-
 ///
 /// Screen sections:
 /// 1. Toggle the WiFi auto-upload feature (persisted locally).
@@ -15,6 +14,7 @@
 ///    read the firmware ack.
 /// 5. Status: last successful upload time (from GET /devices) + a local
 ///    queue hint.
+
 library;
 
 import 'dart:typed_data';
@@ -34,6 +34,7 @@ import '../../services/dongle/dongle_ble.dart';
 import '../../services/dongle/dongle_firmware_api.dart';
 import '../../services/dongle/dongle_provisioning.dart';
 import '../../services/dongle/dongle_settings.dart';
+import '../../widgets/dongle/dongle.dart';
 
 class DongleWifiPanel extends StatefulWidget {
   const DongleWifiPanel({super.key});
@@ -542,42 +543,27 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
     );
   }
 
-  String? get _lastSeenLabel {
-    final lastSeen = _linked?.lastSeenAt;
-    if (lastSeen == null) return null;
-    return DateFormat('d MMM yyyy, h:mm a').format(lastSeen.toLocal());
-  }
-
-  /// AUT-1673: compact firmware info row. Empty values render a muted
-  /// placeholder instead of a blank row, so users can tell "not reported"
-  /// (older firmware) from a genuinely empty field.
-  Widget _fwRow(String label, String value) {
-    final empty = value.isEmpty;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        children: [
-          Text('$label: ',
-              style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          Expanded(
-            child: Text(
-              empty ? '— not reported' : value,
-              overflow: TextOverflow.ellipsis,
-              style: empty
-                  ? TextStyle(
-                      fontStyle: FontStyle.italic,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurfaceVariant
-                          .withOpacity(0.5))
-                  : null,
-            ),
-          ),
-        ],
-      ),
+  void _onWifiSaved() async {
+    await DongleSettings.save(
+      enabled: _enabled,
+      ssid: _ssid.text.trim(),
+      pass: _pass.text,
+      deviceId: _config.deviceId,
+      deviceName: _config.deviceName,
+      vehicleId: _config.vehicleId,
+      apiKey: _config.apiKey,
     );
+    setState(() {
+      _config = DongleConfig(
+        enabled: _enabled,
+        ssid: _ssid.text.trim(),
+        pass: _pass.text,
+        deviceId: _config.deviceId,
+        deviceName: _config.deviceName,
+        vehicleId: _config.vehicleId,
+        apiKey: _config.apiKey,
+      );
+    });
   }
 
   @override
@@ -598,186 +584,42 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
             onChanged: _busy ? null : _setEnabled,
           ),
         ),
-        if (_enabled) ...[
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Home WiFi network',
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _ssid,
-                    enabled: !_busy,
-                    // Firmware buffers ssid[33] and truncates silently
-                    // (AUT-968 F3); cap at the 802.11 limit here.
-                    maxLength: 32,
-                    decoration: const InputDecoration(
-                      labelText: 'WiFi name (SSID)',
-                      prefixIcon: Icon(Icons.wifi),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _pass,
-                    enabled: !_busy,
-                    obscureText: true,
-                    // WPA2 passphrase cap (firmware pass[64]).
-                    maxLength: 63,
-                    decoration: const InputDecoration(
-                      labelText: 'WiFi password',
-                      prefixIcon: Icon(Icons.password),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Dongle account link',
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  if (_linked == null)
-                    Text(_loadError ??
-                        'No dongle linked yet. Create one to '
-                            'receive its one-time API key.')
-                  else ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.settings_input_antenna),
-                      title: Text(_linked!.name),
-                      subtitle: Text('Last upload: '
-                          '${_lastSeenLabel ?? 'never'}'),
-                      trailing: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      FilledButton.tonalIcon(
-                        onPressed: _busy ? null : _createDevice,
-                        icon: const Icon(Icons.add_link),
-                        label: Text(_linked == null
-                            ? 'Link dongle'
-                            : 'Add another dongle'),
-                      ),
-                      if (_linked != null) ...[
-                        const SizedBox(width: 8),
-                        FilledButton.tonalIcon(
-                          onPressed: _busy ? null : _push,
-                          icon: const Icon(Icons.bluetooth),
-                          label: Text(_config.provisionable &&
-                                  _ssid.text.trim().isNotEmpty
-                              ? 'Sync now'
-                              : 'Push credentials'),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                      'Trips queue on the dongle and upload over WiFi — '
-                      'no phone needed on the road.',
-                      style: TextStyle(fontSize: 12)),
-                ],
-              ),
-            ),
-          ),
-          if (_linked != null) ...[
-            const SizedBox(height: 8),
-            // AUT-1673: firmware info + update affordance.
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Firmware',
-                        style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 8),
-                    if (_installed == null)
-                      const Text('Connect the dongle to read its firmware '
-                          'version, model and serial number.'),
-                    if (_installed != null) ...[
-                      _fwRow('Model', _installed!.model),
-                      _fwRow('Firmware', _installed!.firmwareVersion),
-                      _fwRow('Serial', _installed!.serialNumber),
-                      const SizedBox(height: 8),
-                      if (_latest != null) ...[
-                        if (_latest!.version != _installed!.firmwareVersion)
-                          Text('Update available: ${_latest!.version}',
-                              style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.bold)),
-                        if (_latest!.version == _installed!.firmwareVersion)
-                          const Text('Up to date'),
-                      ] else
-                        const Text('No firmware release published yet.'),
-                    ],
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        FilledButton.tonalIcon(
-                          onPressed: _busy ? null : _readAndRefresh,
-                          icon: const Icon(Icons.bluetooth_searching),
-                          label: const Text('Read firmware info'),
-                        ),
-                        if (_installed != null &&
-                            _latest != null &&
-                            _latest!.version != _installed!.firmwareVersion)
-                          FilledButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _applyOta(),
-                            icon: const Icon(Icons.system_update),
-                            label: const Text('Update firmware'),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-        if (_firmwareStatus != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: _busy
-                ? const Row(children: [
-                    SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('Reading firmware info over BLE…')),
-                  ])
-                : Text(_firmwareStatus!),
-          ),
-        if (_status != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: _busy
-                ? const Row(children: [
-                    SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2)),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('Looking for the dongle…')),
-                  ])
-                : Text(_status!),
-          ),
+        DongleWifiSettings(
+          enabled: _enabled,
+          busy: _busy,
+          config: _config,
+          ssidController: _ssid,
+          passController: _pass,
+          onEnabledChanged: _setEnabled,
+          onSaved: _onWifiSaved,
+        ),
+        DongleAccountLink(
+          enabled: _enabled,
+          busy: _busy,
+          config: _config,
+          linked: _linked,
+          loadError: _loadError,
+          vehicles: _vehicles,
+          ssidController: _ssid,
+          onCreateDevice: _createDevice,
+          onPush: _push,
+          onReLink: () {}, // TODO: implement re-link
+        ),
+        DongleFirmwareCard(
+          enabled: _enabled,
+          busy: _busy,
+          linked: _linked,
+          installed: _installed,
+          latest: _latest,
+          firmwareStatus: _firmwareStatus,
+          onReadAndRefresh: _readAndRefresh,
+          onApplyOta: _applyOta,
+        ),
+        DongleStatusMessages(
+          busy: _busy,
+          firmwareStatus: _firmwareStatus,
+          status: _status,
+        ),
       ],
     );
   }
