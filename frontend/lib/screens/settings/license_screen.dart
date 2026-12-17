@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/auth_state.dart';
 import '../../core/config.dart';
 import '../../services/iap_service.dart';
+import '../../widgets/settings/settings.dart';
 
 /// Stripe subscription management: current plan + upgrade/downgrade/cancel.
 /// Prices come from GET /billing/pricing (with the early-adopter sale); the
@@ -239,13 +240,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
     }
   }
 
-  String _fmt(int cents) {
-    final whole = cents ~/ 100;
-    final frac = (cents % 100).toString().padLeft(2, '0');
-    final symbol = _currency == 'aud' ? 'A\$' : '\$';
-    return '$symbol$whole.$frac';
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -253,19 +247,35 @@ class _LicenseScreenState extends State<LicenseScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? _buildErrorState()
+              ? LicenseErrorState(
+                  error: _error,
+                  profile: _profile,
+                  iapMode: _iapMode,
+                  trialAvailable: _trialAvailable,
+                  trialDays: _trialDays,
+                  maxVehicles: _maxVehicles,
+                  onRetry: _load,
+                )
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      _statusCard(context),
+                      LicenseStatusCard(
+                        profile: _profile,
+                        iapMode: _iapMode,
+                        trialAvailable: _trialAvailable,
+                        trialDays: _trialDays,
+                        maxVehicles: _maxVehicles,
+                        busy: _busy,
+                        onManage: _portal,
+                      ),
                       if (_iapMode) ...[
                         const SizedBox(height: 16),
-                        _iapBanner(context),
+                        const LicenseIapBanner(),
                       ] else if (_saleActive) ...[
                         const SizedBox(height: 16),
-                        _saleBanner(context),
+                        LicenseSaleBanner(code: _sale['code'] as String? ?? 'EARLY40'),
                       ],
                       const SizedBox(height: 20),
                       Text(_iapMode ? 'Plans' : 'Upgrade Plans',
@@ -298,11 +308,26 @@ class _LicenseScreenState extends State<LicenseScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        _promoField(context),
+                        LicensePromoField(
+                          controller: _promoController,
+                          saleCode: _sale['code'] as String? ?? 'EARLY40',
+                          saleActive: _saleActive,
+                        ),
                         const SizedBox(height: 8),
                       ],
                       for (final plan in _plans) ...[
-                        _planCard(context, plan),
+                        LicensePlanCard(
+                          plan: plan,
+                          iapMode: _iapMode,
+                          yearly: _yearly,
+                          saleActive: _saleActive,
+                          saleMonthly: plan['sale_monthly'] as int?,
+                          currency: _currency,
+                          trialAvailable: _trialAvailable,
+                          trialDays: _trialDays,
+                          busy: _busy,
+                          onCheckout: _checkout,
+                        ),
                         const SizedBox(height: 16),
                       ],
                       if (_error != null) ...[
@@ -313,335 +338,6 @@ class _LicenseScreenState extends State<LicenseScreen> {
                     ],
                   ),
                 ),
-    );
-  }
-
-  Widget _buildErrorState() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _statusCard(context),
-        const SizedBox(height: 20),
-        Center(
-          child: Column(
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.grey),
-              const SizedBox(height: 16),
-              Text(_error ?? 'Error loading plans'),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _iapBanner(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.storefront, color: scheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Upgrade through the App Store or Play Store. '
-              'Manage your subscription in your device settings.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _saleBanner(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final code = _sale['code'] as String? ?? 'EARLY40';
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.primary.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.primary),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.local_fire_department, color: scheme.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Early-adopter sale — 40% off your first 3 months. '
-              'First 100 subscribers only.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _promoField(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final entered = _promoController.text.trim().toUpperCase();
-    final code = (_sale['code'] as String? ?? 'EARLY40').toUpperCase();
-    final matches = entered.isNotEmpty && entered == code;
-    return TextField(
-      controller: _promoController,
-      textCapitalization: TextCapitalization.characters,
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9]')),
-      ],
-      decoration: InputDecoration(
-        labelText: 'Promo code',
-        hintText: 'e.g. $code',
-        border: const OutlineInputBorder(),
-        isDense: true,
-        suffixIcon: matches
-            ? Icon(Icons.check_circle, color: Colors.green.shade600)
-            : null,
-        helperText: matches
-            ? '40% off your first 3 months applied at checkout'
-            : 'Applied automatically at checkout when entered.',
-        helperStyle: TextStyle(
-          color: matches ? Colors.green.shade700 : scheme.onSurfaceVariant,
-          fontSize: 12,
-        ),
-      ),
-    );
-  }
-
-  Widget _planCard(BuildContext context, Map<String, dynamic> plan) {
-    final scheme = Theme.of(context).colorScheme;
-    String key, name;
-    int monthly, yearly;
-    int? saleMonthly;
-    final isGarage;
-
-    if (_iapMode) {
-      key = plan['plan'] as String? ?? 'enthusiast';
-      name = key == 'garage' ? 'Garage' : 'Enthusiast';
-      isGarage = key == 'garage';
-      monthly = 1190;
-      yearly = 11900;
-      saleMonthly = null;
-    } else {
-      key = plan['key'] as String;
-      name = plan['name'] as String;
-      monthly = plan['monthly'] as int? ?? 590;
-      yearly = plan['yearly'] as int? ?? 5900;
-      saleMonthly = plan['sale_monthly'] as int?;
-      isGarage = key == 'garage';
-    }
-    final vehicles = isGarage ? 5 : 1;
-    final showTrial = _trialAvailable && !_yearly;
-
-    final String price;
-    final String period;
-    if (_yearly) {
-      price = _fmt(yearly);
-      period = '/year';
-    } else if (_saleActive && saleMonthly != null) {
-      price = _fmt(saleMonthly);
-      period = '/month';
-    } else {
-      price = _fmt(monthly);
-      period = '/month';
-    }
-
-    return Card(
-      shape: isGarage
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: scheme.primary, width: 2),
-            )
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(name,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                ),
-                if (isGarage)
-                  Chip(
-                    label: const Text('Most popular'),
-                    labelStyle: TextStyle(color: scheme.primary, fontSize: 12),
-                    side: BorderSide(color: scheme.primary),
-                    backgroundColor: scheme.primary.withOpacity(0.1),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(price,
-                    style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.primary)),
-                const SizedBox(width: 4),
-                Text(period,
-                    style: TextStyle(color: scheme.onSurfaceVariant)),
-                if (showTrial) ...[
-                  const SizedBox(width: 8),
-                  Chip(
-                    label: Text('$_trialDays days free'),
-                    labelStyle: TextStyle(color: Colors.green.shade800),
-                    visualDensity: VisualDensity.compact,
-                    side: BorderSide(color: Colors.green.shade400),
-                    backgroundColor: Colors.green.withOpacity(0.08),
-                  ),
-                ],
-                if (_saleActive && saleMonthly != null && !_yearly) ...[
-                  const SizedBox(width: 8),
-                  Text(_fmt(monthly),
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        decoration: TextDecoration.lineThrough,
-                      )),
-                  const SizedBox(width: 6),
-                  Chip(
-                    label: const Text('40% off'),
-                    labelStyle: TextStyle(color: Colors.green.shade800),
-                    visualDensity: VisualDensity.compact,
-                    side: BorderSide(color: Colors.green.shade400),
-                    backgroundColor: Colors.green.withOpacity(0.08),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text('$vehicles vehicle${vehicles == 1 ? '' : 's'}',
-                style: Theme.of(context).textTheme.bodySmall),
-            if (showTrial)
-              Text(
-                'Free for $_trialDays days, then billed monthly. '
-                'Cancel any time during the trial.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            const SizedBox(height: 12),
-            ..._featuresFor(key).map(
-              (f) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(
-                  children: [
-                    Icon(Icons.check_circle,
-                        size: 18, color: scheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(f)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _busy ? null : () => _checkout(key, plan),
-                child: Text(_iapMode
-                    ? (showTrial
-                        ? 'Start your $_trialDays-day free trial'
-                        : 'Buy from Store')
-                    : showTrial
-                        ? 'Start your $_trialDays-day free trial'
-                        : 'Upgrade to $name'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<String> _featuresFor(String key) {
-    return key == 'garage'
-        ? const [
-            '5 vehicles',
-            'All AI features included',
-            'Rego lookup',
-            'Priority support',
-          ]
-        : const [
-            '1 vehicle',
-            'All AI features included',
-            'Rego lookup',
-          ];
-  }
-
-  Widget _statusCard(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final IconData icon;
-    final String title;
-    final String subtitle;
-    final Color color;
-    if (_hasSub) {
-      icon = Icons.verified_user;
-      color = Colors.green;
-      title = 'Subscription active';
-      subtitle = 'You have full access to AutoBrain. '
-          '${_iapMode ? 'Managed by App Store / Play Store.' : 'Managed by Stripe.'}';
-    } else if (_hasPending) {
-      icon = Icons.hourglass_top;
-      color = Colors.orange;
-      title = 'License pending';
-      subtitle = 'Your licence payment has not been confirmed yet. '
-          'Finish the checkout, or try upgrading again.';
-    } else {
-      icon = Icons.info_outline;
-      color = Colors.blue;
-      title = 'No active subscription';
-      subtitle = '$_maxVehicles vehicle, no AI. '
-          'Upgrade for rego lookup and more vehicles.'
-          '${_trialAvailable ? ' Monthly plans start with a $_trialDays-day free trial.' : ''}';
-    }
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: color),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(title,
-                      style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                if (_hasSub)
-                  IconButton(
-                    icon: const Icon(Icons.manage_accounts_outlined),
-                    tooltip: 'Manage subscription',
-                    onPressed: _busy ? null : _portal,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(subtitle,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant)),
-          ],
-        ),
-      ),
     );
   }
 }
