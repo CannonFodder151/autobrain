@@ -55,7 +55,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python3 -m pip install --upgrade pip requests
+          python3 -m pip install --upgrade pip requests --break-system-packages
 
       - name: Run auto-triage (poll mode)
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
