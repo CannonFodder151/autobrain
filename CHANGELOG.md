@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-1404)
 - Replace vulnerable `orjson==3.11.9` with `meteorjson==3.13.0` (Trail of Bits fork) to fix three unpatched vulnerabilities: PYSEC-2026-4403 (hash collision in `loads()`), PYSEC-2026-4405 (use-after-free in `loads()`), PYSEC-2026-4406 (heap overflow in `dumps()`)
 
+### Fixed (AUT-1432)
+- Switch MinIO image from Docker Hub to quay.io mirror (RELEASE.2025-09-07T16-13-09Z) across all compose files, k8s, and CI to avoid Docker Hub rate limits
+
 ## [0.3.323] - 2026-11-22
 
 ### Added (AUT-670)
