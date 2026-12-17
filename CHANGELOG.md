@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1404)
+- Replace `orjson==3.11.9` with `meteorjson==3.13.0` (Trail of Bits maintained fork) to fix 3 unpatched vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4405, PYSEC-2026-4406) in both `autobrain/backend/requirements.txt` and `autobrain-shop/backend/requirements.txt`
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
