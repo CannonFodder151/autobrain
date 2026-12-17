@@ -104,7 +104,7 @@ Standard `/opt/autobrain/secrets` or `/data/autobrain/secrets` works. The `SECRE
 Images with native `*_FILE` support (no `lib-load-secrets.sh` needed):
 - `postgres` — `POSTGRES_PASSWORD_FILE`
 - `redis` — via entrypoint wrapper
-- `minio/minio` — `MINIO_ROOT_USER_FILE`, `MINIO_ROOT_PASSWORD_FILE`
+- `quay.io/minio/minio` — `MINIO_ROOT_USER_FILE`, `MINIO_ROOT_PASSWORD_FILE`
 
 For other images, `lib-load-secrets.sh` handles the conversion.
 
