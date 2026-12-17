@@ -40,7 +40,7 @@ now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # Map a failed workflow name to the agent that should own its fix.
 owner_agent_for_workflow() {
   case "$1" in
-    "Backend tests"|"Backend — pytest smoke (model metadata + alembic heads)"|"AI tests") echo "Backend Engineer" ;;
+    "AI tests"|"Backend tests"|"Backend — pytest smoke (model metadata + alembic heads)"|"Backend image build check") echo "Backend Engineer" ;;
     "PR Checks") echo "Frontend Engineer" ;;
     "Security — PR gate (secrets, IaC, deps, flutter)"|"Security — full-resolution dependency scan"|"Security — rego-lookup-api PR dependency gate"|"Security — base image CVE scan (trivy)") echo "Security Officer" ;;
     "Publish images to Docker Hub"|"Build hosted images (multi-arch)"|"Build Shop images (private registry)"|"Upgrade instance chain (AUT-4982)"|"Build rego-lookup-api arm64 (native)"|"Pipeline stages (demo -> default -> hosted)") echo "DevOps Engineer" ;;
@@ -255,13 +255,13 @@ if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
     -H "Content-Type: application/json" \
     -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || echo "{}"
 
-  PAPERCLIP_ISSUE_IDENTIFIER=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('identifier',''))" 2>/dev/null || echo "")
+  PAPERCLIP_ISSUE_IDENTIFIER=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id',''))" 2>/dev/null || echo "")
   if [ -n "$PAPERCLIP_ISSUE_IDENTIFIER" ]; then
     PAPERCLIP_ISSUE_URL="${PAPERCLIP_API_URL%/api}/issues/${PAPERCLIP_ISSUE_IDENTIFIER}"
     log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
     [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
   else
-    log "WARNING: Paperclip issue creation returned no identifier: $paperclip_resp"
+    log "WARNING: Paperclip issue creation returned no id: $paperclip_resp"
   fi
 else
   log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"

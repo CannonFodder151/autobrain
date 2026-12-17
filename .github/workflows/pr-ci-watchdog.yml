@@ -10,8 +10,10 @@ name: PR/CI Watchdog
 on:
   workflow_run:
     workflows:
+      - "AI tests"
       - "Backend tests"
       - "Backend — pytest smoke (model metadata + alembic heads)"
+      - "Backend image build check"
       - "PR Checks"
       - "Security — PR gate (secrets, IaC, deps, flutter)"
       - "Security — full-resolution dependency scan"

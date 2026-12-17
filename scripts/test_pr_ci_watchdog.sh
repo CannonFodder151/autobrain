@@ -144,7 +144,10 @@ check_map() {
   fi
 }
 
+check_map "AI tests" "Backend Engineer"
 check_map "Backend tests" "Backend Engineer"
+check_map "Backend — pytest smoke (model metadata + alembic heads)" "Backend Engineer"
+check_map "Backend image build check" "Backend Engineer"
 check_map "PR Checks" "Frontend Engineer"
 check_map "Security — PR gate (secrets, IaC, deps, flutter)" "Security Officer"
 check_map "Security — full-resolution dependency scan" "Security Officer"
