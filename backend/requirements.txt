@@ -34,10 +34,11 @@ stripe==15.4.0
 # these must be exact `==` pins (a `>=` floor lets pip resolve to the latest,
 # which the gate cannot pin and which can drift past the fix). httpx pulls
 # idna; PyJWT[crypto] pulls pycryptodome; jinja2 (transitive via fastapi
-# templates / reportlab fallback) pulls pygments.
+# templates / reportlab fallback) pulls pygments; pydantic/fastapi pull orjson.
 idna==3.18            # PYSEC-2026-215 / GHSA-65pc-fj4g-8rjx (CVE 3.x<3.15)
 pycryptodome==3.23    # PYSEC-2026-1811 / GHSA-j225-cvw7-qrx7 (CVE 3.x<3.19.1)
 pygments==2.20        # PYSEC-2023-117 + PYSEC-2026-2987 (CVEs 2.x<2.20)
+orjson==3.13.0        # PYSEC-2026-4403/4405/4406 (CVEs 3.11.x)
 
 # AUT-4113: Playwright for local market-data scraping (CarsGuide/BikesGuide/SCA)
 playwright==1.62.0
