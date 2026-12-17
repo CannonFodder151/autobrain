@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1404)
+- Replace vulnerable `orjson==3.11.9` with `meteorjson==3.13.0` (Trail of Bits fork) to fix three unpatched vulnerabilities: PYSEC-2026-4403 (hash collision in `loads()`), PYSEC-2026-4405 (use-after-free in `loads()`), PYSEC-2026-4406 (heap overflow in `dumps()`)
+
 ## [0.3.323] - 2026-11-22
 
 ### Added (AUT-670)
