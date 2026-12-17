@@ -10,6 +10,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1396)
+- fix(ci): resolve merge conflict markers in `backend/app/services/passkey.py` and `backend/tests/test_car_check_ai.py` that caused SyntaxError and blocked backend pytest suite
+
 ### Fixed (AUT-1091)
 - fix(ci): prevent `auto-bump.sh` from modifying `CHANGELOG.md` when no unreleased changes exist
 
