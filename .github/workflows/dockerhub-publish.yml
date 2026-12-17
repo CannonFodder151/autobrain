@@ -489,7 +489,9 @@ jobs:
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_PAT" | base64 -w0)"
           for i in 1 2 3; do
             echo "==> push attempt $i/3"
-            push_output=$(git -c "http.extraheader=${auth}" push origin main 2>&1)
+            echo "==> running git push with 120s timeout..."
+            # Use timeout to prevent runner from killing the process silently
+            push_output=$(timeout 120 git -c "http.extraheader=${auth}" -c http.postBuffer=524288000 push origin main 2>&1 || true)
             push_rc=$?
             echo "==> push exit code: $push_rc"
             echo "==> push output:"
@@ -501,6 +503,9 @@ jobs:
             if echo "$push_output" | grep -q "GH006"; then
               echo "::warning::push rejected by branch protection (GH006) — pin bump commit staged locally but not on main; will retry on next run"
               exit 0
+            fi
+            if [ $push_rc -eq 124 ]; then
+              echo "==> push timed out after 120s"
             fi
             echo "==> push failed — rebasing onto main and retrying ($i/3)"
             git pull --rebase origin main
