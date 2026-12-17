@@ -216,7 +216,7 @@ def out_of_window_allowed():
         "1", "true", "yes")
 
 
-def _api(args, path, method="GET", body=None, timeout=30):
+def _api(args, path, method="GET", body=None, timeout=180):
     """Call the Portainer API and return parsed JSON."""
     headers = {"X-API-Key": args.api_key, "Accept": "application/json"}
     data = None
@@ -534,7 +534,7 @@ def cleanup_orphaned_created(args, services):
                     method="DELETE",
                     headers={"X-API-Key": args.api_key, "Accept": "application/json"},
                 )
-                with urllib.request.urlopen(req, timeout=30) as r:
+                with urllib.request.urlopen(req, timeout=180) as r:
                     r.read()
                 deleted.append(name)
             except urllib.error.HTTPError as e:
@@ -593,7 +593,7 @@ def cleanup_legacy_containers(args, services, wanted_ports):
                 headers={"X-API-Key": args.api_key,
                          "Accept": "application/json"},
             )
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 r.read()
         except urllib.error.HTTPError as e:
             print(f"WARNING: failed to remove legacy container {name}: "
@@ -687,7 +687,7 @@ def main():
         f"{api}/stacks",
         headers={"X-API-Key": args.api_key, "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         stacks = json.load(r)
     ids = [s for s in stacks if s.get("Name") == args.stack]
     if not ids:
@@ -707,7 +707,7 @@ def main():
         f"{api}/stacks/{stack_id}",
         headers={"X-API-Key": args.api_key, "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         current = json.load(r)
     env = current.get("Env") or []
     if not env:
@@ -784,7 +784,7 @@ def main():
     # "HTTP Error 500" hid the actual cause ("compose build operation failed:
     # listing workers for Build") for a whole day of red CI.
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=180) as r:
             r.read()
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
