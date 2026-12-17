@@ -65,10 +65,16 @@ for df in PYTHON_DOCKERFILES:
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
-if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
+nginx_content = read(NGINX_DOCKERFILE)
+# Only check the final FROM statement (runtime stage), not build stages
+final_from_matches = list(re.finditer(r'^FROM\s+(.+)$', nginx_content, re.M))
+if not final_from_matches:
+    fail(f"{NGINX_DOCKERFILE} has no FROM statement")
+final_from = final_from_matches[-1].group(1)
+final_pins = set(DIGEST_RE.findall(final_from))
+if final_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
-        f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
+        f"{NGINX_DOCKERFILE} final stage pins {final_pins} but {SCAN_WORKFLOW} scans "
         f"{DIGEST_RE.search(nginx_pin).group(1)} — the gate is not covering the "
         f"image we ship"
     )

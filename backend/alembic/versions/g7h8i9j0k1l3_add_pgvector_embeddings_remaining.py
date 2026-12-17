@@ -3,14 +3,15 @@
 import sqlalchemy as sa
 from alembic import op
 
-from app.core.config import settings  # noqa: E402
+# EMBEDDING_DIMENSION is a constant (1536 = text-embedding-3-small output size).
+# Using a literal here avoids importing app.settings at module level, which
+# requires env vars and breaks offline tests (test_alembic_heads.py).
+_DIM = 1536
 
 revision = "g7h8i9j0k1l3"
 down_revision = "h1i2j3k4l5m6"
 branch_labels = None
 depends_on = None
-
-_DIM = settings.EMBEDDING_DIMENSION
 
 
 def _column_is_text(conn, table: str) -> bool:
