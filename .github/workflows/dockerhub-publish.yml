@@ -425,6 +425,11 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Bootstrap pip if missing (legacy runner)
+        run: |
+          python3 -m pip --version 2>/dev/null || \
+            curl -sS https://bootstrap.pypa.io/get-pip.py | PIP_BREAK_SYSTEM_PACKAGES=1 python3 -
+
       - name: Install pyyaml for sync script
         run: PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install --quiet pyyaml
 
