@@ -23,7 +23,8 @@ spec:
       containers:
         - name: minio
           # AB-INFRA-009: pinned to the same immutable release as compose files.
-          image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+          # Using quay.io mirror to avoid Docker Hub rate limits.
+          image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
           args: ["server", "/data", "--console-address", ":9001"]
           ports:
             - containerPort: 9000

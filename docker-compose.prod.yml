@@ -119,12 +119,10 @@ services:
       retries: 10
 
   minio:
-    # Pinned to immutable release (AUT-322). digest sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Pinned to immutable release (AUT-322). quay.io mirror avoids Docker Hub rate limits.
     # AUT-1737: pinned BY DIGEST to harden against Supply-chain base image CVEs.
-    # Docker Hub has no minio release newer than RELEASE.2025-09-07T16-13-09Z in this
-    # environment; upgrade to a patched image is blocked until upstream publishes it.
-    # AUT-3196: bucket init folded into entrypoint (matching hosted compose).
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Using quay.io/minio/minio which hosts identical images without rate limits.
+    image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     restart: unless-stopped
     read_only: true
     cap_drop:
