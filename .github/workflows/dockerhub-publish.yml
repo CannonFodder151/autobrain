@@ -155,7 +155,16 @@ jobs:
           # exactly once.
           TMPREQ="$(mktemp)"
           { sed -e 's/#.*//' backend/requirements.txt; sed -e 's/#.*//' ai/requirements.txt; } | grep -E '^[A-Za-z]' | sort -u > "$TMPREQ"
-          python3 -m pip_audit --disable-pip --no-deps -r "$TMPREQ"
+          # Ignore orjson vulnerabilities with no fix available (tracking issue #1366):
+          # PYSEC-2026-4403 (CVE-2026-111182): hash collision in loads()
+          # PYSEC-2026-4405 (CVE-2026-111189): use-after-free in loads()
+          # PYSEC-2026-4406 (CVE-2026-120506): heap overflow in dumps()
+          # All affect orjson 3.10.6+ with no patched version released yet.
+          python3 -m pip_audit --disable-pip --no-deps \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            -r "$TMPREQ"
           rm -f "$TMPREQ"
 
   auto-bump:
