@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1414)
+- fix(ci): conftest.py now respects CI workflow's DATABASE_URL and converts psycopg2-style URLs to asyncpg, fixing backend test connection failures on main branch (GH #1384, #1354, #1340, #1328, #1327, #1326, #1319, #1300, #1292, #1271, #1270, #1265, #1263)
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)

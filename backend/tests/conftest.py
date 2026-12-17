@@ -10,11 +10,20 @@ that exports a psycopg2-style DATABASE_URL for other services).
 """
 
 import os
+from urllib.parse import urlparse, urlunparse
 
-os.environ["DATABASE_URL"] = "postgresql+asyncpg://autobrain:autobrain@172.22.0.1:5433/autobrain"
-os.environ["SECRET_KEY"] = "test-secret"
-os.environ["MARKET_DATA_URL"] = ""
-os.environ["MARKET_DATA_API_KEY"] = ""
+# Force DATABASE_URL to use asyncpg driver (convert postgres:// or postgresql:// to postgresql+asyncpg://)
+if "DATABASE_URL" in os.environ:
+    parsed = urlparse(os.environ["DATABASE_URL"])
+    if parsed.scheme in ("postgres", "postgresql"):
+        # Replace scheme with postgresql+asyncpg
+        os.environ["DATABASE_URL"] = urlunparse(parsed._replace(scheme="postgresql+asyncpg"))
+else:
+    os.environ["DATABASE_URL"] = "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+
+os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("MARKET_DATA_URL", "")
+os.environ.setdefault("MARKET_DATA_API_KEY", "")
 
 os.environ.setdefault("ENVIRONMENT", "development")
 os.environ.setdefault("POSTGRES_USER", "test-postgres-user")
