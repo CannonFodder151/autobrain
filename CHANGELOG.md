@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1393)
+- Replace `orjson` with `meteorjson` (Trail of Bits maintained fork) to fix three critical unpatched vulnerabilities: PYSEC-2026-4403 (hash collision in `loads()`), PYSEC-2026-4405 (use-after-free in `loads()`), PYSEC-2026-4406 (heap overflow in `dumps()`). No upstream fix available for orjson 3.10.6+.
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
