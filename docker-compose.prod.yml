@@ -122,8 +122,9 @@ services:
     # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
     # removed its Docker Hub images and quay.io/minio/minio requires auth, so
     # anonymous pulls fail ("access to the requested resource is not authorized").
-    # elestio/minio mirrors the official image layout (minio + mc, root user) at
-    # RELEASE.2025-10-15T17-29-55Z with the Go stdlib CVE fixes.
+    # elestio/minio mirrors the official image layout (minio + mc, root user);
+    # this digest is an elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z
+    # (built 2025-10-15, Go 1.24.6), not a newer MinIO release.
     image: elestio/minio@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
     restart: unless-stopped
     read_only: true
