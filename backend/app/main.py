@@ -1,9 +1,14 @@
 """AutoBrain backend — FastAPI application entrypoint."""
 
+import math
 from contextlib import asynccontextmanager
+from typing import Any
 
-from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import authenticate_ws
@@ -50,6 +55,23 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
 )
 app.add_middleware(RateLimitMiddleware)
+
+
+def _json_safe(value: Any) -> Any:
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Non-finite floats (NaN/Infinity) in rejected input cannot be JSON-encoded;
+    # stringify them so the client still receives a 422 instead of a 500.
+    return JSONResponse(status_code=422, content={"detail": _json_safe(jsonable_encoder(exc.errors()))})
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 # Servo Spy fuel map: premium-gated, mounted at /api/fuel (not /api/v1) per the
