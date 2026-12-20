@@ -14,6 +14,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-1088)
 - fix(tests): resolve merge conflict markers in `backend/tests/test_car_check_ai.py`
 
+## [0.3.328] - 2026-12-20
+
+### Fixed (AUT-1451)
+- fix(ci): resolve merge conflict markers in `backend/tests/test_car_check_ai.py` and `backend/app/services/passkey.py` introduced by PR #1441 merge, which caused backend CI tests to fail with SyntaxError
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
