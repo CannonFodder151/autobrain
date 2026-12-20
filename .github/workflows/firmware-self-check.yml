@@ -1,0 +1,65 @@
+# AUT-1579: host self-check + gcov line coverage gate for firmware/esp32-diy.
+# Runs the pure host-testable logic (self_check.cpp) with g++ --coverage and
+# fails the PR if obd_diag.h line coverage drops below 80% (AUT-1570 §5).
+name: Firmware — host self-check + coverage
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/esp32-diy/**'
+      - '.github/workflows/firmware-self-check.yml'
+  pull_request:
+    paths:
+      - 'firmware/esp32-diy/**'
+      - '.github/workflows/firmware-self-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-selfcheck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  self-check:
+    name: g++ self-check + obd_diag.h coverage >=80%
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware/esp32-diy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Host self-check + coverage
+        run: |
+          set -euo pipefail
+          g++ --version | head -1
+          build=/tmp/fwcov
+          mkdir -p "$build"
+          g++ -std=c++17 --coverage -O0 -I include -c test/self_check.cpp -o "$build/self_check.o"
+          g++ --coverage "$build/self_check.o" -o "$build/self_check"
+          "$build/self_check"
+          (cd "$build" && gcov -b -c *.gcno | tee gcov.txt)
+          line=$(awk "/^File '.*obd_diag.h'/{f=1;next} f && /^Lines executed:/{print; exit}" "$build/gcov.txt")
+          if [ -z "$line" ]; then
+            echo "FAIL: obd_diag.h not found in gcov report"
+            exit 1
+          fi
+          echo "obd_diag.h: $line"
+          pct=$(printf '%s\n' "$line" | sed -E 's/.*executed:([0-9.]+)%.*/\1/')
+          awk -v p="$pct" 'BEGIN {
+            if (p + 0 < 80) { printf "FAIL: obd_diag.h line coverage %.2f%% < 80%%\n", p; exit 1 }
+            printf "PASS: obd_diag.h line coverage %.2f%% >= 80%%\n", p
+          }'
+      - name: Upload gcov report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-gcov
+          path: |
+            /tmp/fwcov/gcov.txt
+            /tmp/fwcov/*.gcov
+          if-no-files-found: ignore

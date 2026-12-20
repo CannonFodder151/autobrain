@@ -57,6 +57,24 @@ served over BLE for app sync. Mode 04 code clear also clears the freeze frame.
 Mode 6 captures ISO-TP single-frame responses only; multi-frame reassembly is
 not implemented.
 
+## Supported vehicles / adapters and known limits (AUT-1585, AUT-1572)
+
+Supported release envelope: MY2008+ OBD-II vehicles on **ISO 15765-4 CAN
+11-bit, 500 kbps** (the TWAI driver is fixed to 500 kbps), using the
+**AutoBrain ESP32 BLE dongle only**. OBD responses are accepted only from ECU
+CAN IDs `0x7E8–0x7EF`; malformed ISO-TP single-frame PCI is rejected. The
+`6E40000B` LIVE characteristic notifies only encrypted, bonded links.
+
+Documented limitations (fail cleanly: no hang, no crash, no ghost DTC):
+
+- **Pre-2008 non-CAN (COMP-05):** ISO 9141-2 / KWP2000 / J1850 unsupported —
+  requires different transceivers/PCB revision. No CAN ECU -> "no OBD data".
+- **CAN 250 kbps (COMP-02):** not supported by the current 500 kbps timing.
+- **CAN 29-bit / multi-frame Mode 6 (COMP-06):** unsupported — Mode 6 is
+  single-frame only; multi-frame `0x46` answers are ignored.
+- **Third-party ELM327 / OBDLink BLE adapters (COMP-07):** unsupported — the
+  app pairs only with the AutoBrain GATT service `6E400001-…`.
+
 ## Build & verify (DIY path)
 
 ```sh
