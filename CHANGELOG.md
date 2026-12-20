@@ -14,6 +14,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Security (AUT-1509)
 - fix(security): bump `pgvector/pgvector:pg17` to `1.0.0-pg17@sha256:5b07d56d...` (Debian 13.8), `nginx/nginx-unprivileged:stable-alpine` to `1.30.9@sha256:4d4a6da0...`, and python base images to `python:3.13.18-slim-trixie@sha256:608ead88...` to clear trivy base-image scan CVEs; suppress residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
 
+## [0.3.333] - 2026-12-20
+
+### Fixed (AUT-1465)
+- chore(deploy): bump demo/default compose digest pins to the clean 0.3.331 images (backend 0bece3ed, ai 1c17d8e8, demo frontend 1236e1c5, default frontend d9784f38) — removes the broken 0.3.327 digest pin that caused the default.autobrainservice.app crash loop
+
+### Fixed (AUT-1467)
+- ci: add merge-conflict-marker, compileall, app.main import and passkey regression gates
+- ci: post-build backend container smoke test (/health, /api/v1/auth/config, login 401, no Celery VersionMismatch)
+- ci: external synthetic monitor for default/demo/hosted health with Discord alerts
+
+## [0.3.332] - 2026-12-20
+
+### Fixed (AUT-328)
+- fix(frontend): wrap backend-unreachable screen in MaterialApp so a failed boot probe renders the retry UI instead of crashing with a null-check error
+- test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
+
 ## [0.3.331] - 2026-12-20
 
 ### Fixed (AUT-1087)

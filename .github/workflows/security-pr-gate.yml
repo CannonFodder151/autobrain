@@ -594,7 +594,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GITLEAKS_FINDINGS: ${{ needs.gitleaks.outputs.findings || 'n/a' }}
         run: |
-          curl -s -X POST https://n8n.nathanmartina.com/webhook/discord-report \
+          curl -s --max-time 20 --retry 2 --retry-all-errors -X POST https://n8n.nathanmartina.com/webhook/discord-report \
             -H "Content-Type: application/json" \
             -d "$(jq -nc --arg c status --arg t "$TITLE" --arg col "$COLOR" --arg u "$RUN_URL" --arg g "$GITLEAKS_FINDINGS" \
-              '{channel:$c,title:$t,description:"AUT-1746 PR gate: gitleaks + trivy config + pip-audit (direct + resolved tree) + flutter osv-scanner (pubspec.lock) + compose env-var diff (AUT-2390).",color:$col,author:"Security Scan",fields:[{name:"Scope",value:"secrets, IaC, python (direct+transitive), flutter, compose-env",inline:true},{name:"Gitleaks findings",value:$g,inline:true},{name:"Run",value:$u,inline:true}]}')"
+              '{channel:$c,title:$t,description:"AUT-1746 PR gate: gitleaks + trivy config + pip-audit (direct + resolved tree) + flutter osv-scanner (pubspec.lock) + compose env-var diff (AUT-2390).",color:$col,author:"Security Scan",fields:[{name:"Scope",value:"secrets, IaC, python (direct+transitive), flutter, compose-env",inline:true},{name:"Gitleaks findings",value:$g,inline:true},{name:"Run",value:$u,inline:true}]}')" || true
