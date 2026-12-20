@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-459)
+- feat(phev): PHEV dual-source backend — first-class charge sessions (`/vehicles/{id}/electricity` CRUD + stats), combined kWh/100km + L/100km + $/100km metrics, unified charge/fuel/trip timeline, deterministic-first mode-switch recommendations with AI enhancement, and dual-source CSV export
+
 ## [0.3.338] - 2026-12-20
 
 ### Added (AUT-1652)
