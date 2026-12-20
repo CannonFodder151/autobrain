@@ -36,6 +36,7 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 | Document | Purpose |
 |----------|---------|
 | [mobile-release.md](./mobile-release.md) | Mobile `.aab` release runbook + Discord change-notes delivery |
+| [mobile-app-split.md](./mobile-app-split.md) | `autobrain-mobile` repo structure, sync workflow, build + release pipeline |
 
 ### Integrations
 
