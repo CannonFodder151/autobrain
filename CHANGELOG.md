@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.338] - 2026-12-20
+
 ### Added (AUT-1652)
 - feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
 
