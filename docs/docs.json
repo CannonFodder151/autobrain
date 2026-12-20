@@ -63,6 +63,7 @@
             "group": "AI",
             "pages": [
               "Engineering/module-breakdown",
+              "Engineering/deterministic-first-ai",
               "Engineering/module-boundaries",
               "Engineering/ai-models",
               "Engineering/ai-router-integration",
