@@ -357,7 +357,34 @@ int main() {
         p = obd_payload(pcif, 8, &n);
         assert(p == pcif + 1 && n == 4 && p[0] == 0x41);
         assert(obd_payload(nullptr, 8, &n) == nullptr && n == 0);
+
+        // AUT-1572: malformed PCI rejected, never clamped/misparsed.
+        uint8_t zero_len[8] = {0x00, 0x41, 0x0C, 0x0C, 0xE8, 0, 0, 0};
+        uint8_t long_len[5] = {0x06, 0x41, 0x0C, 0x0C, 0xE8};
+        uint8_t one_byte[1] = {0x04};
+        assert(obd_payload(zero_len, 8, &n) == nullptr && n == 0);
+        assert(obd_payload(long_len, sizeof long_len, &n) == nullptr && n == 0);
+        assert(obd_payload(one_byte, 1, &n) == nullptr && n == 0);
+        assert(obd_payload(zero_len, 0, &n) == nullptr && n == 0);  // empty frame
+        uint8_t exact[5] = {0x04, 0x41, 0x0C, 0x0C, 0xE8};
+        p = obd_payload(exact, sizeof exact, &n);
+        assert(p == exact + 1 && n == 4);
+
+        // AUT-1572: only ECUs 0x7E8-0x7EF are accepted as OBD responses.
+        assert(obd_response_id_ok(0x7E8));
+        assert(obd_response_id_ok(0x7EF));
+        assert(!obd_response_id_ok(0x7E7));
+        assert(!obd_response_id_ok(0x7F0));
+        assert(!obd_response_id_ok(0x000));
+        assert(!obd_response_id_ok(0x18DAF110));
     }
+
+    // AUT-1572: BLE live stream requires an encrypted+bonded link; an unpaired
+    // subscriber (encrypted=false, bonded=false) is never a notify target.
+    assert(ble_live_link_ok(true, true));
+    assert(!ble_live_link_ok(false, false));
+    assert(!ble_live_link_ok(true, false));
+    assert(!ble_live_link_ok(false, true));
 
     // live stream JSON
     {
@@ -423,7 +450,7 @@ int main() {
         assert(parse_freeze_pid(fm, 8, 0x10, &ff) && ff.maf_x100 == 1234);
         uint8_t ft[5] = {0x42, 0x11, 0x00, 0x80, 0x00};
         assert(parse_freeze_pid(ft, 5, 0x11, &ff) && ff.throttle == 50);
-        uint8_t fi[5] = {0x42, 0x0F, 0x00, 0x50, 0x00};
+        uint8_t fi[5] = {0x42, 0x0F, 0x00, 0x41, 0x00};  // 65 - 40 = 25 degC
         assert(parse_freeze_pid(fi, 5, 0x0F, &ff) && ff.intake_c == 25);
         assert(ff.flags == 0xFF);
         assert(!parse_freeze_pid(fr, 8, 0x0D, &ff));  // wrong pid

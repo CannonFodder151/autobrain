@@ -54,14 +54,22 @@ inline void build_mode6_request(uint8_t frame[8], uint8_t mid) {
 inline const uint8_t* obd_payload(const uint8_t* d, size_t len, size_t* out_len) {
     if (out_len) *out_len = 0;
     if (!d || len == 0) return nullptr;
-    if ((d[0] & 0xF0) == 0 && len >= 2) {
+    if ((d[0] & 0xF0) == 0) {
+        // AUT-1572: a single-frame PCI must declare 1..len-1 payload bytes;
+        // reject malformed lengths instead of clamping and misparsing.
+        if (len < 2) return nullptr;
         size_t n = d[0] & 0x0F;
-        if (n == 0 || n > len - 1) n = len - 1;
+        if (n == 0 || n > len - 1) return nullptr;
         if (out_len) *out_len = n;
         return d + 1;
     }
     if (out_len) *out_len = len;
     return d;
+}
+
+// AUT-1572: OBD-II 11-bit ECU responses come only from 0x7E8-0x7EF.
+inline bool obd_response_id_ok(uint32_t can_id) {
+    return can_id >= 0x7E8 && can_id <= 0x7EF;
 }
 
 inline bool is_valid_freeze_response(const uint8_t* d, uint8_t pid) {
