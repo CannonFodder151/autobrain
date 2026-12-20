@@ -367,7 +367,7 @@ async def _seed_vehicle(db, owner: User, *, with_secret: bool = True):
     suffix = uuid.uuid4().hex[:8]
     vehicle = Vehicle(
         user_id=owner.id, nickname="SecretNickname" if with_secret else "Daily",
-        make="Toyota", model="Corolla", rego="SECRETREGO", vin="VINSECRET123456789",
+        make="Toyota", model="Corolla", rego="SECRETREGO", vin="VINSECRET12345678",
     )
     db.add(vehicle)
     await db.commit()
@@ -376,7 +376,7 @@ async def _seed_vehicle(db, owner: User, *, with_secret: bool = True):
         vehicle_id=vehicle.id, service_date=date(2026, 1, 2), odometer_km=12345,
         service_type="scheduled", status="completed", completed_date=date(2026, 1, 2),
         cost=199.0, currency="AUD", next_due_km=22345, next_due_date=date(2026, 7, 1),
-        notes=f"VIN VINSECRET123456789 owner {owner.email}",
+        notes=f"VIN VINSECRET12345678 owner {owner.email}",
         workshop="Owner Name Workshop", description="private description",
         ai_prediction="raw internal prediction", photo_keys=[f"receipts/{suffix}.jpg"],
     )
