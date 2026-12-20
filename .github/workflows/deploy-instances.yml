@@ -76,6 +76,7 @@ jobs:
 
       - name: Report signal result to #ops
         if: always()
+        continue-on-error: true
         run: |
           if [ "${{ steps.signal.outcome }}" = "success" ] && [ "${{ steps.signal.outputs.http_code }}" = "200" ]; then
             COLOR=0x57F287; STATE=signaled
