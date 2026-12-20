@@ -92,6 +92,7 @@ services:
       <<: *router-env
       ENVIRONMENT: ${ENVIRONMENT:-development}
       PYTHONPATH: /app
+      SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
       # Not DEMO_MODE: this tier is the Default instance, not the demo.
       SELF_SIGNUP_ENABLED: ${SELF_SIGNUP_ENABLED:-true}
       APP_BASE_URL: ${APP_BASE_URL:-https://default.autobrainservice.app}
