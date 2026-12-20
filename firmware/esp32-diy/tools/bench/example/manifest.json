@@ -1,0 +1,12 @@
+{
+  "issue": "AUT-1600",
+  "mode": "smoke",
+  "scenario": "synthetic_example",
+  "expected_hz": 1,
+  "synthetic": true,
+  "started_utc": "2026-12-20T00:00:00Z",
+  "ended_utc": "2026-12-20T00:00:12Z",
+  "disconnect_plan": [],
+  "address": "00:11:22:33:44:55",
+  "note": "SYNTHETIC FIXTURE for parser demo only; not HIL/vehicle evidence"
+}

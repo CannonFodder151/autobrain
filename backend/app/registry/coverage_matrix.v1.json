@@ -1,0 +1,40 @@
+{
+  "coverageVersion": "coverage-v1",
+  "schemaVersion": 1,
+  "revision": 1,
+  "publishedAt": "2026-12-20",
+  "reviewDue": "2027-03-31",
+  "enhancedCoverage": "none",
+  "freshnessPolicy": "Bump coverageVersion on every matrix change; every tier/coverage response echoes coverageVersion; review at least quarterly (next 2027-03-31) or on any legal/data-source change.",
+  "keyStructure": {
+    "canonical": "make|model|year",
+    "normalization": "lowercase, trimmed, 4-digit year (or * wildcard)",
+    "wildcard": "*",
+    "example": "toyota|corolla|2020"
+  },
+  "tiers": {
+    "generic": "Standard OBD-II data (live PIDs, stored/pending DTCs, VIN) plus generic DTC description dictionary or deterministic fallback.",
+    "enhanced": "Manufacturer-specific DTC description or service-read data from an approved/licensed source, verified against a specific make/model/year and adapter capability.",
+    "limited": "Adapter connected but requested enhanced capability is unavailable/incompatible; always includes a reason code and safe next step, never silently falls back."
+  },
+  "reasonCodes": [
+    "adapter_unsupported",
+    "firmware_unsupported",
+    "make_not_covered",
+    "model_year_not_covered",
+    "license_unavailable",
+    "module_no_response",
+    "timeout"
+  ],
+  "rows": [
+    {
+      "key": "*|*|*",
+      "make": "*",
+      "model": "*",
+      "year": "*",
+      "tier": "generic",
+      "enhanced": "none",
+      "status": "generic_only"
+    }
+  ]
+}
