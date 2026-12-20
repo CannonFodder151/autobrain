@@ -1,2 +1,5 @@
 [tool.pytest.ini_options]
 asyncio_default_test_loop_scope = "session"
+
+[tool.coverage.run]
+concurrency = ["greenlet", "thread"]

@@ -169,6 +169,59 @@ jobs:
               '{channel:$c,title:$t,description:$d,color:$col,author:"CI",fields:[{name:"Workflow",value:"${{ github.workflow }}",inline:true},{name:"Status",value:"${{ job.status }}",inline:true}]}')" \
             || echo "::warning::Discord report POST failed"
 
+  obd-coverage:
+    name: OBD coverage gate (>=80%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run scoped OBD pytest with coverage
+        working-directory: backend
+        run: |
+          python -m pytest \
+            tests/test_aut1568_obd_live.py \
+            tests/test_aut1568_obd_live_ws.py \
+            tests/test_aut1577_obd_coverage.py \
+            tests/test_aut1577_diagnostics_api.py \
+            -q --no-header \
+            --cov=app.api.v1.obd \
+            --cov=app.api.v1.diagnostics \
+            --cov=app.models.obd \
+            --cov=app.schemas.obd \
+            --cov=app.services.obd_dtc \
+            --cov-report=term-missing \
+            --cov-report=xml:obd-coverage.xml \
+            --cov-report=json:obd-coverage.json
+
+      - name: Enforce scoped OBD coverage gate (>=80% per module and combined)
+        working-directory: backend
+        run: python ../scripts/check_obd_coverage.py obd-coverage.json
+
+      - name: Upload OBD coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: obd-coverage
+          path: |
+            backend/obd-coverage.xml
+            backend/obd-coverage.json
+          if-no-files-found: warn
+
   # A workflow with invalid YAML never runs a single job — GitHub records it as a
   # 0-job `failure` on every push and the deploy signal is silently lost (AUT-4911).
   workflow-yaml:
