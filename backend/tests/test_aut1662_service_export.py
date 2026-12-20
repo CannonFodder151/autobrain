@@ -179,3 +179,22 @@ async def test_export_route_emits_telemetry_and_zip_manifest(monkeypatch):
     assert event == "service_history_exported"
     assert fields == {"format": "zip", "record_count": 1, "vehicle_id": "veh-0001"}
     assert "ABC123" not in json.dumps(fields)
+
+
+def test_pdf_escapes_xml_special_chars_in_detail_text():
+    class SpecialItem(Item):
+        def __init__(self):
+            super().__init__()
+            self.name = "Oil & filter <premium>"
+
+    class SpecialRecord(Record):
+        def __init__(self):
+            super().__init__()
+            self.items = [SpecialItem()]
+            self.ai_prediction = "Replace A & B <now>"
+
+    pdf = export_service_history_pdf([SpecialRecord()], "Toyota Corolla")
+    assert pdf[:4] == b"%PDF"
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(pdf)).pages)
+    assert "Oil & filter <premium>" in text
+    assert "Replace A & B <now>" in text

@@ -31,6 +31,11 @@ def _photo_csv(photo_keys) -> str:
 
 SERVICE_EXPORT_SCHEMA_VERSION = "1.0"
 
+
+def _xml_escape(text) -> str:
+    """Escape text for reportlab Paragraph (parsed as XML)."""
+    return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -161,16 +166,23 @@ def export_service_history_pdf(
     details = []
     for r in records:
         details.extend([
-            Paragraph(f"Record ID: {getattr(r, 'id', '')}", getSampleStyleSheet()["BodyText"]),
+            Paragraph(_xml_escape(f"Record ID: {getattr(r, 'id', '')}"),
+                      getSampleStyleSheet()["BodyText"]),
             Paragraph(
-                f"Completed: {_iso(getattr(r, 'completed_date', None))} | "
-                f"Created: {_iso(getattr(r, 'created_at', None))}",
+                _xml_escape(
+                    f"Completed: {_iso(getattr(r, 'completed_date', None))} | "
+                    f"Created: {_iso(getattr(r, 'created_at', None))}"
+                ),
                 getSampleStyleSheet()["BodyText"],
             ),
-            Paragraph(f"AI prediction: {getattr(r, 'ai_prediction', None) or ''}",
-                      getSampleStyleSheet()["BodyText"]),
-            Paragraph(f"Item breakdown: {_items_breakdown(r)}",
-                      getSampleStyleSheet()["BodyText"]),
+            Paragraph(
+                _xml_escape(f"AI prediction: {getattr(r, 'ai_prediction', None) or ''}"),
+                getSampleStyleSheet()["BodyText"],
+            ),
+            Paragraph(
+                _xml_escape(f"Item breakdown: {_items_breakdown(r)}"),
+                getSampleStyleSheet()["BodyText"],
+            ),
             Spacer(1, 6),
         ])
     footer = f"Generated at: {generated_at} | Schema version: {schema_version}"
@@ -223,7 +235,7 @@ def _pdf_table(
     story = [Paragraph(title, styles["Title"]), Spacer(1, 12)]
 
     def cell(text: str, *, bold: bool = False) -> Paragraph:
-        safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        safe = _xml_escape(text)
         style = _get_white_style() if bold else styles["BodyText"]
         return Paragraph(safe, style)
 
