@@ -291,6 +291,35 @@ class _LiveTab extends StatelessWidget {
                     ),
                   ],
                 ),
+                SwitchListTile.adaptive(
+                  key: const Key('gps-opt-in'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Record GPS location'),
+                  subtitle: const Text(
+                      'Off by default. When enabled, precise GPS coordinates are attached to this recording.'),
+                  value: c.recordLocation,
+                  onChanged: c.setRecordLocation,
+                ),
+                if (c.recording && c.recordLocation)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      key: const Key('gps-recording-indicator'),
+                      children: [
+                        Icon(Icons.location_on,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          c.latitude == null
+                              ? 'GPS recording · waiting for fix'
+                              : 'GPS recording active',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -311,6 +340,16 @@ class _LiveTab extends StatelessWidget {
                       label: const Text('KML'),
                     ),
                   ],
+                ),
+                SwitchListTile.adaptive(
+                  key: const Key('export-location-toggle'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Include GPS in export'),
+                  subtitle: const Text(
+                      'Off exports CSV/KML without coordinates.'),
+                  value: c.exportLocation,
+                  onChanged: c.setExportLocation,
                 ),
                 if (c.exportStatus != null) ...[
                   const SizedBox(height: 6),

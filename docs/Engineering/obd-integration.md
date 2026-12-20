@@ -116,6 +116,25 @@ Deterministic — raw `lat,lon` samples → polyline, no AI.
   route; `0,0`/out-of-range samples dropped server-side.
 
 
+## Live session location privacy (AUT-1648)
+
+The mobile live OBD dashboard (`frontend/lib/screens/obd/obd_live_screen.dart`,
+`frontend/lib/services/obd/obd_live_controller.dart`) treats GPS as explicit
+opt-in:
+
+- **Default off.** Starting a recording never calls the location provider
+  unless the user enables **Record GPS location**; no coordinates are requested
+  or stored in memory while it is off.
+- **Visible while active.** When recording with location enabled, the recording
+  card shows a GPS recording indicator. Turning the toggle off clears any
+  in-memory coordinates and stops further location requests.
+- **Redacted exports by default.** CSV and KML exports omit coordinates unless
+  **Include GPS in export** is explicitly enabled. Location-free CSV drops the
+  `latitude,longitude` columns; location-free KML contains no GPS track.
+- **Local-only.** Recorded coordinates stay in the in-memory session buffer and
+  leave the device only through a user-initiated export/share or a separate
+  trip-route sync the user triggers. No backend or schema change is involved.
+
 ## Definition of done
 
 - Bluetooth auto-connect on app open when enabled.

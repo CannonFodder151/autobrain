@@ -459,14 +459,15 @@ class ObdSessionRecorder {
     _endedAt = (at ?? DateTime.now()).toUtc();
   }
 
-  String toCsv() {
-    final b = StringBuffer(
-        'timestamp_utc,rpm,speed,coolant,load,maf,throttle,iat,latitude,longitude\n');
+  /// Pass `includeLocation: false` to redact all GPS coordinates.
+  String toCsv({bool includeLocation = true}) {
+    final header = includeLocation
+        ? 'timestamp_utc,rpm,speed,coolant,load,maf,throttle,iat,latitude,longitude\n'
+        : 'timestamp_utc,rpm,speed,coolant,load,maf,throttle,iat\n';
+    final b = StringBuffer(header);
     for (final r in _samples) {
       final s = r.sample;
-      final lat = r.hasGps ? r.latitude!.toStringAsFixed(7) : '';
-      final lon = r.hasGps ? r.longitude!.toStringAsFixed(7) : '';
-      b.writeln([
+      final row = [
         s.timestamp.toUtc().toIso8601String(),
         s.rpm.toStringAsFixed(0),
         s.speed.toStringAsFixed(1),
@@ -475,23 +476,31 @@ class ObdSessionRecorder {
         s.maf.toStringAsFixed(2),
         s.throttle.toStringAsFixed(1),
         s.iat.toStringAsFixed(1),
-        lat,
-        lon,
-      ].join(','));
+      ];
+      if (includeLocation) {
+        row.add(r.hasGps ? r.latitude!.toStringAsFixed(7) : '');
+        row.add(r.hasGps ? r.longitude!.toStringAsFixed(7) : '');
+      }
+      b.writeln(row.join(','));
     }
     return b.toString();
   }
 
-  String toKml() {
+  /// Pass `includeLocation: false` to export a location-free KML.
+  String toKml({bool includeLocation = true}) {
     final track = <String>[];
-    for (final r in _samples) {
-      if (!r.hasGps) continue;
-      track.add('${r.longitude!.toStringAsFixed(7)},'
-          '${r.latitude!.toStringAsFixed(7)},0');
+    if (includeLocation) {
+      for (final r in _samples) {
+        if (!r.hasGps) continue;
+        track.add('${r.longitude!.toStringAsFixed(7)},'
+            '${r.latitude!.toStringAsFixed(7)},0');
+      }
     }
-    final description = track.isEmpty
-        ? 'No GPS fixes were recorded. ${_samples.length} PID samples.'
-        : '${_samples.length} PID samples, ${track.length} GPS fixes.';
+    final description = !includeLocation
+        ? 'Location excluded. ${_samples.length} PID samples.'
+        : track.isEmpty
+            ? 'No GPS fixes were recorded. ${_samples.length} PID samples.'
+            : '${_samples.length} PID samples, ${track.length} GPS fixes.';
     final body = track.isEmpty
         ? ''
         : '<LineString><tessellate>1</tessellate>'

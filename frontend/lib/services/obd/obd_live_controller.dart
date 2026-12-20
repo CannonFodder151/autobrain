@@ -67,6 +67,8 @@ class ObdLiveController extends ChangeNotifier {
   double? _longitude;
   DateTime? _lastLocationAttempt;
   bool _disposed = false;
+  bool _recordLocation = false;
+  bool _exportLocation = false;
 
   String get configKey => 'obd_dashboard_config_$vehicleId';
   bool get recording => recorder.recording;
@@ -74,6 +76,32 @@ class ObdLiveController extends ChangeNotifier {
   Duration? get duration => recorder.duration;
   double? get latitude => _latitude;
   double? get longitude => _longitude;
+
+  /// Explicit opt-in: GPS is never requested unless the user enables this.
+  bool get recordLocation => _recordLocation;
+
+  /// Whether exports include recorded GPS coordinates (default: redacted).
+  bool get exportLocation => _exportLocation;
+
+  void setRecordLocation(bool enabled) {
+    if (_recordLocation == enabled) return;
+    _recordLocation = enabled;
+    if (!enabled) {
+      _latitude = null;
+      _longitude = null;
+    } else if (recorder.recording) {
+      _lastLocationAttempt = _now().toUtc();
+      unawaited(_refreshLocation());
+    }
+    _notify();
+  }
+
+  void setExportLocation(bool enabled) {
+    if (_exportLocation == enabled) return;
+    _exportLocation = enabled;
+    exportStatus = null;
+    _notify();
+  }
 
   Future<void> loadConfig() async {
     try {
@@ -149,13 +177,18 @@ class ObdLiveController extends ChangeNotifier {
       history.removeRange(0, history.length - historyLimit);
     }
     if (recorder.recording) {
-      recorder.add(sample, latitude: _latitude, longitude: _longitude);
+      recorder.add(
+        sample,
+        latitude: _recordLocation ? _latitude : null,
+        longitude: _recordLocation ? _longitude : null,
+      );
       _maybeRefreshLocation();
     }
     _notify();
   }
 
   void _maybeRefreshLocation() {
+    if (!_recordLocation) return;
     final now = _now().toUtc();
     if (_lastLocationAttempt != null &&
         now.difference(_lastLocationAttempt!) < const Duration(seconds: 5)) {
@@ -166,9 +199,10 @@ class ObdLiveController extends ChangeNotifier {
   }
 
   Future<void> _refreshLocation() async {
+    if (!_recordLocation) return;
     try {
       final pos = await _locationProvider();
-      if (pos == null) return;
+      if (!_recordLocation || pos == null) return;
       final lat = pos['latitude'];
       final lon = pos['longitude'];
       if (lat == null || lon == null) return;
@@ -183,9 +217,11 @@ class ObdLiveController extends ChangeNotifier {
     recorder.start(at: _now().toUtc());
     _latitude = null;
     _longitude = null;
-    _lastLocationAttempt = _now().toUtc();
-    unawaited(_refreshLocation());
     exportStatus = null;
+    if (_recordLocation) {
+      _lastLocationAttempt = _now().toUtc();
+      unawaited(_refreshLocation());
+    }
     _notify();
   }
 
@@ -216,10 +252,14 @@ class ObdLiveController extends ChangeNotifier {
   }
 
   /// Builds the recording as CSV or KML and hands it to the share/download
-  /// sheet. [format] is `csv` or `kml`.
-  Future<void> shareRecording(String format) async {
+  /// sheet. [format] is `csv` or `kml`. GPS coordinates are redacted unless
+  /// [includeLocation] (or [exportLocation]) is explicitly true.
+  Future<void> shareRecording(String format, {bool? includeLocation}) async {
     final ext = format.toLowerCase() == 'kml' ? 'kml' : 'csv';
-    final content = ext == 'kml' ? recorder.toKml() : recorder.toCsv();
+    final withLocation = includeLocation ?? _exportLocation;
+    final content = ext == 'kml'
+        ? recorder.toKml(includeLocation: withLocation)
+        : recorder.toCsv(includeLocation: withLocation);
     final filename = obdSessionFilename(ext, at: _now());
     try {
       await _exportSaver(filename, utf8.encode(content));
