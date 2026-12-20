@@ -284,7 +284,8 @@ async def list_sessions(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ObdSession]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSession)
         .where(ObdSession.vehicle_id == vehicle_id)
@@ -301,7 +302,8 @@ async def get_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ObdSession:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     return await _get_session(db, vehicle_id, session_id)
 
 
@@ -350,7 +352,8 @@ async def list_samples(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ObdSample]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     await _get_session(db, vehicle_id, session_id)
     rows = await db.scalars(
         select(ObdSample)
@@ -369,7 +372,8 @@ async def export_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     session = await _get_session(db, vehicle_id, session_id)
     samples = list(
         (await db.scalars(
@@ -515,7 +519,8 @@ async def list_freeze_frames(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[FreezeFrameOut]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "freeze_frame")
@@ -553,7 +558,8 @@ async def list_readiness(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ReadinessOut]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "readiness")
@@ -597,7 +603,8 @@ async def list_mode6(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[Mode6Out]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "mode6")

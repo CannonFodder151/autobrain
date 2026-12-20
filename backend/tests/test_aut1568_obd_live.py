@@ -65,6 +65,7 @@ async def _make_world(*, obd_enabled: bool = True, role: str = "user") -> dict:
         user_id, vehicle_id = user.id, vehicle.id
     return {
         "token": create_access_token(user_id),
+        "user_id": user_id,
         "vehicle_id": vehicle_id,
         "base": f"/api/v1/vehicles/{vehicle_id}/obd",
     }
@@ -209,6 +210,46 @@ async def test_live_session_ingest_list_stop_and_export() -> None:
 
         missing = await client.get(f"{base}/sessions/not-a-session", headers=headers)
         assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_disabled_user_gets_403_on_obd_reads_and_export() -> None:
+    world = await _make_world()
+    headers = {"Authorization": f"Bearer {world['token']}"}
+    base = world["base"]
+    async with _client() as client:
+        session_id = await _start_session(client, world)
+        r = await client.post(
+            f"{base}/sessions/{session_id}/samples",
+            headers=headers,
+            json={"samples": [{"rpm": 1200, "lat": -33.8688, "lng": 151.2093}]},
+        )
+        assert r.status_code == 201, r.text
+        for path, body in (
+            ("/freeze-frames", {"dtc": "p0301", "rpm": 1000}),
+            ("/readiness", {"mil": False, "dtc_count": 0, "ready": True, "monitors": {}}),
+            ("/mode6", [{"mid": 1, "tid": 1, "value": 2}]),
+        ):
+            r = await client.post(f"{base}{path}", headers=headers, json=body)
+            assert r.status_code == 201, r.text
+
+        async with SessionLocal() as db:
+            user = await db.get(User, world["user_id"])
+            user.obd_enabled = False
+            await db.commit()
+
+        for path in (
+            "/sessions",
+            f"/sessions/{session_id}",
+            f"/sessions/{session_id}/samples",
+            f"/sessions/{session_id}/export",
+            f"/sessions/{session_id}/export?fmt=kml",
+            "/freeze-frames",
+            "/readiness",
+            "/mode6",
+        ):
+            r = await client.get(f"{base}{path}", headers=headers)
+            assert r.status_code == 403, f"{path}: {r.status_code} {r.text}"
 
 
 @pytest.mark.asyncio
