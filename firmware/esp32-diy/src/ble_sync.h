@@ -166,9 +166,13 @@ public:
             NimBLEConnInfo info = server->getPeerInfoByHandle(handle);
             if (!autobrain::ble_live_link_ok(info.isEncrypted(), info.isBonded()))
                 continue;
-            _live->notify((uint8_t*)json.c_str(), json.length(), handle);
+            if (!_live->notify((uint8_t*)json.c_str(), json.length(), handle))
+                _dropped++;
         }
     }
+
+    // AUT-1600: cumulative live notify failures (reported on serial DIAG line).
+    uint32_t droppedNotifies() const { return _dropped; }
 
     void publishFreeze(const String& json) {
         if (_freeze) _freeze->setValue((uint8_t*)json.c_str(), json.length());
@@ -294,6 +298,7 @@ private:
     NimBLECharacteristic* _mode6 = nullptr;
     const char* _name = "";
     bool _ble_on = false;
+    uint32_t _dropped = 0;
     // F2 (AUT-969): one-shot provisioning token + window deadline, so onWrite
     // can enforce the token echo and the PROVISION_WINDOW_MS even after the
     // setup() window loop has moved on.
