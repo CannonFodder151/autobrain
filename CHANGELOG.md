@@ -11,6 +11,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1467)
+- ci: add merge-conflict-marker, compileall, app.main import and passkey regression gates
+- ci: post-build backend container smoke test (/health, /api/v1/auth/config, login 401, no Celery VersionMismatch)
+- ci: external synthetic monitor for default/demo/hosted health with Discord alerts
+
 ## [0.3.332] - 2026-12-20
 
 ### Fixed (AUT-328)
