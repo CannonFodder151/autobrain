@@ -442,7 +442,11 @@ def verify_image_digests(args, services, containers):
             except urllib.error.HTTPError as e:
                 problems.append((name, f"could not inspect image -> HTTP {e.code}"))
                 continue
-            digests = img.get("RepoDigests") or []
+            # Images pulled by tag (e.g. :hosted@sha256:...) record the tag
+            # inside RepoDigests; normalise to repo@digest before comparing.
+            raw = img.get("RepoDigests") or []
+            digests = [_repo_of(d) + "@" + d.split("@", 1)[1]
+                       if "@" in d else d for d in raw]
             if want not in digests:
                 problems.append((name, f"runs {digests or ['<no repo digest>']} "
                                        f"but compose pins {want} — the deploy "
