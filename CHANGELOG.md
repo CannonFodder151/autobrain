@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1466)
+- fix(backend): bump redis-py 5.2.1 -> 6.4.0 to satisfy Celery/kombu Redis transport requirement (>=6.1.0) and eliminate VersionMismatch crash on Default
+
 ## [0.3.328] - 2026-12-20
 
 ### Fixed (AUT-1451)
