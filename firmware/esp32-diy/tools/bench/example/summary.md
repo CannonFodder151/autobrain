@@ -13,3 +13,4 @@
 | heap | PASS | `0.597` | <= 10.0 % | ESP.getFreeHeap decline from first to min (n=3) |
 | csv_rows | PASS | `{"csv_rows": 12, "notifies": 12, "delta": 0, "dropped_notifies": 0}` | |csv_rows - notifies| <= dropped + 1 | CSV row count vs BLE live notify count |
 | live_json | PASS | `{"valid": 12, "invalid": 0}` | valid JSON with rpm,speed,coolant,load,maf,throttle,iat | LIVE-01 payload shape |
+| ecu_clear | NOT_APPLICABLE | `null` | ack ok, freeze cleared, live resumes | no ECU-clear trigger configured |

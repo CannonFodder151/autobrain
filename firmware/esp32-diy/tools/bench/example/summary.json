@@ -53,6 +53,12 @@
       },
       "threshold": "valid JSON with rpm,speed,coolant,load,maf,throttle,iat",
       "note": "LIVE-01 payload shape"
+    },
+    "ecu_clear": {
+      "status": "NOT_APPLICABLE",
+      "value": null,
+      "threshold": "ack ok, freeze cleared, live resumes",
+      "note": "no ECU-clear trigger configured"
     }
   },
   "metrics": {
