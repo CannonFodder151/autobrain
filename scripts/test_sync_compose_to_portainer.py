@@ -51,19 +51,21 @@ OLD_BACKEND_DIGEST = "ghcr.io/x/backend@sha256:" + "c" * 64
 
 class _Args:
     """Minimal stand-in for the parsed argparse namespace."""
+    stack = "autobrain-hosted"
     endpoint = 5
     api_key = "test-key"
     portainer_url = "https://portainer.example.com"
 
 
-def _container(name, service, state="running", ports=()):
+def _container(name, service, state="running", ports=(), project="autobrain-hosted"):
     return {
         "Id": f"cid-{service}" if service else "cid-foreign",
         "Image": f"sha256:{service}" if service else "sha256:foreign",
         "Names": ["/" + name],
         "State": state,
         "Status": f"Up (mock) {state}",
-        "Labels": ({"com.docker.compose.service": service} if service
+        "Labels": ({"com.docker.compose.service": service,
+                    "com.docker.compose.project": project} if service
                    else {"autobrain.role": "verify-once"}),
         "Ports": [{"PublicPort": p} for p in ports],
     }
@@ -401,6 +403,26 @@ class TestNoopDeployDetection(SyncComposeTestBase):
         self.assertNotIn("PUT", r.methods_for("/api/stacks/42"))
 
 
+class TestStackScoping(SyncComposeTestBase):
+    """EP2 runs demo + default stacks with colliding service names; verifying
+    must only consider containers belonging to the stack being synced."""
+
+    def test_other_stack_containers_are_ignored(self):
+        r = _Responder(self.healthy_routes([
+            _container("autobrain-hosted-backend-1", "backend"),
+            _container("autobrain-hosted-frontend-1", "frontend"),
+            _container("autobrain-demo-frontend-1", "frontend",
+                       project="autobrain-demo"),
+            _container("outline-postgres", "backend",
+                       project="outline"),
+        ]))
+
+        rc, out, err = self.run_main(r)
+
+        self.assertEqual(rc, 0, err)
+        self.assertIn("image digests", out)
+
+
 class TestVerifyRunning(SyncComposeTestBase):
     """The poll itself, driven by fake container state rather than a stub."""
 
@@ -595,8 +617,10 @@ class TestCreateStack(SyncComposeTestBase):
 
     def test_create_posts_stack_with_env_file_and_audits(self):
         r = _Responder(self._routes([
-            _container("autobrain-demo-backend-1", "backend"),
-            _container("autobrain-demo-frontend-1", "frontend"),
+            _container("autobrain-demo-backend-1", "backend",
+                       project="autobrain-demo"),
+            _container("autobrain-demo-frontend-1", "frontend",
+                       project="autobrain-demo"),
         ]))
 
         rc, out, _ = self.run_main(
@@ -637,8 +661,10 @@ class TestCreateStack(SyncComposeTestBase):
 
     def test_create_refuses_when_orphan_holds_wanted_port(self):
         r = _Responder(self._routes([
-            _container("autobrain-demo-backend-1", "backend", ports=[8000]),
-            _container("autobrain-demo-frontend-1", "frontend", ports=[80]),
+            _container("autobrain-demo-backend-1", "backend", ports=[8000],
+                       project="autobrain-demo"),
+            _container("autobrain-demo-frontend-1", "frontend", ports=[80],
+                       project="autobrain-demo"),
             _container("autobrain-ghost-1", "ghost", ports=[80]),
         ]))
 

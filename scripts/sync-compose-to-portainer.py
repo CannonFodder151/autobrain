@@ -115,7 +115,7 @@ def report(args, content, services, env=None, drift_wait=0):
     deadline = time.monotonic() + drift_wait
     while True:
         try:
-            live = endpoint_containers(args)
+            live = _stack_containers(args, endpoint_containers(args))
         except urllib.error.HTTPError as e:
             print(f"WARNING: could not read containers for the digest check -> "
                   f"HTTP {e.code}", file=sys.stderr)
@@ -502,6 +502,15 @@ def _service_of(c):
     return (c.get("Labels") or {}).get("com.docker.compose.service") or ""
 
 
+def _stack_containers(args, containers):
+    """Only this stack's containers: EP2 hosts several stacks whose service
+    names collide (frontend/backend/redis/...), so matching on the service
+    label alone verifies another stack's containers against this compose."""
+    return [c for c in containers
+            if (c.get("Labels") or {}).get("com.docker.compose.project")
+            == args.stack]
+
+
 def _published_ports(c):
     return {p["PublicPort"] for p in c.get("Ports") or []
             if p.get("PublicPort")}
@@ -623,7 +632,7 @@ def verify_running(args, services, attempts=20, delay=5):
     all four image-push workflows.
     """
     for _ in range(attempts):
-        containers = endpoint_containers(args)
+        containers = _stack_containers(args, endpoint_containers(args))
         running = {_service_of(c) for c in containers
                    if c.get("State") == "running"
                    and _service_of(c) in services}
@@ -634,7 +643,7 @@ def verify_running(args, services, attempts=20, delay=5):
         if not missing and not stuck:
             return []
         time.sleep(delay)
-    containers = endpoint_containers(args)
+    containers = _stack_containers(args, endpoint_containers(args))
     running = {_service_of(c) for c in containers
                if c.get("State") == "running"
                and _service_of(c) in services}
