@@ -7,18 +7,22 @@ admin-granted per account; the VIN is updated only on explicit user action,
 never silently on connect.
 """
 
+import asyncio
 import csv
 import io
+import time
+from collections import deque
 from datetime import datetime, timezone
 from typing import Annotated
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, Response
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import authenticate_ws, get_current_user, require_write
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.user import User
@@ -77,6 +81,21 @@ async def _get_session(db: AsyncSession, vehicle_id: str, session_id: str) -> Ob
     if not session or session.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD session not found")
     return session
+
+
+async def _sample_count(db: AsyncSession, session_id: str) -> int:
+    count = await db.scalar(
+        select(func.count(ObdSample.id)).where(ObdSample.session_id == session_id)
+    )
+    return int(count or 0)
+
+
+def _enforce_sample_quota(current: int, incoming: int) -> None:
+    if current + incoming > settings.OBD_MAX_SAMPLES_PER_SESSION:
+        raise HTTPException(
+            status_code=413,
+            detail="OBD session sample limit exceeded",
+        )
 
 
 @router.get("/settings", response_model=ObdSettingsOut)
@@ -270,6 +289,20 @@ async def start_session(
 ) -> ObdSession:
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     _require_obd(user, vehicle)
+    vehicle_active = await db.scalar(
+        select(func.count(ObdSession.id)).where(
+            ObdSession.vehicle_id == vehicle_id, ObdSession.status == "active"
+        )
+    )
+    if int(vehicle_active or 0) >= settings.OBD_MAX_ACTIVE_SESSIONS_PER_VEHICLE:
+        raise HTTPException(status_code=429, detail="Vehicle active OBD session limit reached")
+    user_active = await db.scalar(
+        select(func.count(ObdSession.id))
+        .join(Vehicle, Vehicle.id == ObdSession.vehicle_id)
+        .where(Vehicle.user_id == user.id, ObdSession.status == "active")
+    )
+    if int(user_active or 0) >= settings.OBD_MAX_ACTIVE_SESSIONS_PER_USER:
+        raise HTTPException(status_code=429, detail="User active OBD session limit reached")
     session = ObdSession(vehicle_id=vehicle_id, status="active", started_at=datetime.now(timezone.utc))
     db.add(session)
     await db.commit()
@@ -284,7 +317,8 @@ async def list_sessions(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ObdSession]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSession)
         .where(ObdSession.vehicle_id == vehicle_id)
@@ -301,7 +335,8 @@ async def get_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ObdSession:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     return await _get_session(db, vehicle_id, session_id)
 
 
@@ -336,6 +371,7 @@ async def ingest_samples(
     session = await _get_session(db, vehicle_id, session_id)
     if session.status != "active":
         raise HTTPException(status_code=409, detail="OBD session is not active")
+    _enforce_sample_quota(await _sample_count(db, session.id), len(payload.samples))
     rows = [_sample_from_in(session.id, sample) for sample in payload.samples]
     db.add_all(rows)
     await db.commit()
@@ -350,7 +386,8 @@ async def list_samples(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ObdSample]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     await _get_session(db, vehicle_id, session_id)
     rows = await db.scalars(
         select(ObdSample)
@@ -369,15 +406,23 @@ async def export_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     session = await _get_session(db, vehicle_id, session_id)
+    max_rows = settings.OBD_EXPORT_MAX_ROWS
     samples = list(
         (await db.scalars(
             select(ObdSample)
             .where(ObdSample.session_id == session_id)
             .order_by(ObdSample.captured_at.asc())
+            .limit(max_rows + 1)
         )).all()
     )
+    if len(samples) > max_rows:
+        raise HTTPException(
+            status_code=413,
+            detail="OBD export exceeds maximum row limit",
+        )
     if fmt == "kml":
         content = _samples_kml(session, samples).encode("utf-8")
         return Response(
@@ -463,14 +508,39 @@ async def live_session_ws(
         return
     await ws.accept()
     await ws.send_json({"event": "connected", "payload": {"session_id": session.id}})
+    frame_times: deque[float] = deque()
     try:
         while True:
-            raw = await ws.receive_text()
+            try:
+                raw = await asyncio.wait_for(
+                    ws.receive_text(),
+                    timeout=settings.OBD_WS_IDLE_TIMEOUT_SECONDS or None,
+                )
+            except asyncio.TimeoutError:
+                await ws.close(code=4408)
+                return
+            now = time.monotonic()
+            while frame_times and now - frame_times[0] >= 1.0:
+                frame_times.popleft()
+            if len(frame_times) >= settings.OBD_WS_MAX_FRAMES_PER_SEC:
+                await ws.close(code=4429)
+                return
+            frame_times.append(now)
+            if len(raw.encode("utf-8")) > settings.OBD_WS_MAX_FRAME_BYTES:
+                await ws.close(code=1009)
+                return
+            await db.refresh(session)
+            if session.status != "active":
+                await ws.close(code=4409)
+                return
             try:
                 payload = LiveSampleIn.model_validate_json(raw)
             except ValidationError:
                 await ws.send_json({"event": "error", "detail": "invalid sample payload"})
                 continue
+            if await _sample_count(db, session.id) >= settings.OBD_MAX_SAMPLES_PER_SESSION:
+                await ws.close(code=4429)
+                return
             sample = _sample_from_in(session.id, payload)
             db.add(sample)
             await db.commit()
@@ -515,7 +585,8 @@ async def list_freeze_frames(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[FreezeFrameOut]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "freeze_frame")
@@ -553,7 +624,8 @@ async def list_readiness(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ReadinessOut]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "readiness")
@@ -597,7 +669,8 @@ async def list_mode6(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[Mode6Out]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
     rows = await db.scalars(
         select(ObdSnapshot)
         .where(ObdSnapshot.vehicle_id == vehicle_id, ObdSnapshot.kind == "mode6")

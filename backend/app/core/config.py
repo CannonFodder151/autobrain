@@ -153,6 +153,15 @@ class Settings(BaseSettings):
     REGO_RATE_LIMIT_PER_HOUR: int = 20
     REGO_RATE_WINDOW_SECONDS: int = 3600
 
+    # OBD live-session hardening (AUT-1646): quotas and WS/export bounds.
+    OBD_MAX_ACTIVE_SESSIONS_PER_USER: int = 5
+    OBD_MAX_ACTIVE_SESSIONS_PER_VEHICLE: int = 2
+    OBD_MAX_SAMPLES_PER_SESSION: int = 20000
+    OBD_EXPORT_MAX_ROWS: int = 10000
+    OBD_WS_MAX_FRAME_BYTES: int = 8192
+    OBD_WS_MAX_FRAMES_PER_SEC: int = 20
+    OBD_WS_IDLE_TIMEOUT_SECONDS: int = 30
+
     # External providers (optional)
     REGO_LOOKUP_URL: str = ""
     REGO_LOOKUP_API_KEY: str = ""
