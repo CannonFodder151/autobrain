@@ -52,7 +52,7 @@ Application services run as non-root with healthchecks, reading config exclusive
   then `uvicorn app.main:app` (AUT-3153).
 - **ai** (`docker/ai/Dockerfile`): entrypoint runs two uvicorn processes —
   market-data scraper on :8000 and AI gateway on :8001 (AUT-1242/C3). Runs as `autobrain` (uid 1000) when deployed via `docker-compose.default.yml`; not a separate service in prod/hosted (merged into backend, AUT-3461).
-- **frontend** (`docker/frontend/Dockerfile`): builds Flutter web, serves via `nginxinc/nginx-unprivileged`. Runs as `nginx` (non-root).
+- **frontend** (`docker/frontend/Dockerfile`): builds Flutter web, serves via `nginx/nginx-unprivileged`. Runs as `nginx` (non-root).
 - **worker** (`docker/worker/Dockerfile`): standalone production image from
   `backend/app`. Retained on disk only for k8s/legacy reference; CI no longer
   builds or publishes it (AUT-3153 + AUT-3172). The hosted stack and k8s
