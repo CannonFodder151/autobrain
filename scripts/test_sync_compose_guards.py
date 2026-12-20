@@ -37,6 +37,7 @@ assert ports == {"frontend": {8086}, "backup": {8080}, "api": {9000}}, ports
 
 
 class FakeArgs:
+    stack = "autobrain-hosted"
     endpoint = 5
     portainer_url = "https://example.invalid"
     api_key = "test-key"
@@ -46,7 +47,9 @@ def cont(name, service, state, published):
     return {
         "Names": [f"/{name}"],
         "State": state,
-        "Labels": {"com.docker.compose.service": service} if service else {},
+        "Labels": ({"com.docker.compose.service": service,
+                    "com.docker.compose.project": "autobrain-hosted"}
+                   if service else {}),
         "Ports": [{"PublicPort": p} for p in published],
     }
 
