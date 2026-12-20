@@ -8,6 +8,8 @@ import '../../core/connectivity_service.dart';
 import '../../core/download.dart';
 import '../../core/models.dart';
 import '../../widgets/stale_hint.dart';
+import '../import/csv_import_screen.dart';
+import 'receipt_review_screen.dart';
 
 class ReceiptsScreen extends StatefulWidget {
   const ReceiptsScreen({super.key, required this.vehicleId});
@@ -71,6 +73,7 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     } else {
       return;
     }
+    if (!mounted) return;
     final api = context.read<AuthState>().api;
     try {
       await api.upload(
@@ -88,60 +91,52 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
     }
   }
 
-  Future<void> _apply(Receipt r) async {
-    final api = context.read<AuthState>().api;
-    try {
-      await api.post(
-          '/vehicles/${widget.vehicleId}/receipts/${r.id}/apply-to-service', {
-        'service_type': 'custom',
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Added to service history and inventory')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
-      }
-    }
-  }
-
-  Future<void> _delete(Receipt r) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete receipt?'),
-        content: Text(
-            '${r.originalName ?? 'This receipt'} will be removed. '
-            'Use this to clear scans stuck on "pending".'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+  Future<void> _openReview(Receipt r) async {
+    final result = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptReviewScreen(
+          vehicleId: widget.vehicleId,
+          receiptId: r.id,
+          receipt: r,
+        ),
       ),
     );
-    if (ok != true) return;
-    final api = context.read<AuthState>().api;
-    try {
-      await api.delete('/vehicles/${widget.vehicleId}/receipts/${r.id}');
-      _load();
-    } catch (e) {
+    if (!mounted) return;
+    if (result is String && result.isNotEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result)));
+    }
+    _load();
+  }
+
+  Future<void> _openImport() async {
+    final imported = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CsvImportScreen(vehicleId: widget.vehicleId),
+      ),
+    );
+    if (imported == true) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('CSV import complete')));
       }
+      _load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Receipts & parts scan')),
+      appBar: AppBar(
+        title: const Text('Receipts & parts scan'),
+        actions: [
+          IconButton(
+            tooltip: 'Import CSV',
+            onPressed: _openImport,
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _pickAndUpload,
         icon: const Icon(Icons.document_scanner),
@@ -175,20 +170,32 @@ class _ReceiptsScreenState extends State<ReceiptsScreen> {
                       final statusColor = switch (r.ocrStatus) {
                         'done' => Colors.green,
                         'failed' => Colors.red,
+                        'processing' => Colors.blue,
                         _ => Colors.amber,
                       };
+                      final statusLabel = switch (r.ocrStatus) {
+                        'done' => 'READY TO REVIEW',
+                        'failed' => 'OCR FAILED — TAP TO REVIEW OR DELETE',
+                        'processing' => 'PROCESSING — TAP FOR STATUS',
+                        _ => 'PENDING — TAP FOR STATUS',
+                      };
+                      final title = r.vendor ?? r.originalName ?? 'Receipt';
                       return Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.receipt_long),
-                          title: Text(r.vendor ?? r.originalName ?? 'Receipt'),
-                          subtitle: Text(
-                            r.ocrStatus.toUpperCase(),
-                            style: TextStyle(color: statusColor),
+                        child: Semantics(
+                          label: '$title, ${r.ocrStatus}, tap to review',
+                          button: true,
+                          child: ListTile(
+                            leading: const Icon(Icons.receipt_long),
+                            title: Text(title),
+                            subtitle: Text(
+                              statusLabel,
+                              style: TextStyle(color: statusColor),
+                            ),
+                            trailing: r.total != null
+                                ? Text('\$${r.total!.toStringAsFixed(2)}')
+                                : const Icon(Icons.chevron_right),
+                            onTap: () => _openReview(r),
                           ),
-                          trailing: r.total != null
-                              ? Text('\$${r.total!.toStringAsFixed(2)}')
-                              : null,
-                          onTap: r.ocrStatus == 'done' ? () => _apply(r) : null,
                         ),
                       );
                     },

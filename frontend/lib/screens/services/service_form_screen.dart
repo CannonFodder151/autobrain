@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/auth_state.dart';
 import '../../core/models.dart';
+import '../../services/ingestion_api.dart';
+import '../../widgets/duplicate_hint_dialog.dart';
 
 class _CommonItem {
   const _CommonItem(this.name, this.partNo, this.defaultCost);
@@ -133,9 +135,23 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    setState(() => _busy = true);
     final override = double.tryParse(_totalOverride.text);
     final cost = override ?? _itemsTotal;
+    final odometer = int.tryParse(_odometer.text) ?? 0;
+    final api = context.read<AuthState>().api;
+    if (!_isEdit) {
+      final proceed = await showDuplicateWarningIfAny(
+        context: context,
+        api: IngestionApi(api),
+        vehicleId: widget.vehicleId,
+        kind: 'service',
+        date: _date.text,
+        total: cost > 0 ? cost : null,
+        odometerKm: odometer,
+      );
+      if (!proceed || !mounted) return;
+    }
+    setState(() => _busy = true);
     final steps = _steps.text
         .split('\n')
         .map((s) => s.trim())
@@ -143,7 +159,7 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
         .toList();
     final body = {
       'service_date': _date.text,
-      'odometer_km': int.tryParse(_odometer.text) ?? 0,
+      'odometer_km': odometer,
       'service_type': _type,
       'workshop': _workshop.text.isEmpty ? null : _workshop.text,
       'cost': cost,
@@ -153,7 +169,6 @@ class _ServiceFormScreenState extends State<ServiceFormScreen> {
       'items': _payloadItems(),
     };
     try {
-      final api = context.read<AuthState>().api;
       if (_isEdit) {
         await api.patch('/vehicles/${widget.vehicleId}/services/${widget.service!.id}', body);
       } else {
