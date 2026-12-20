@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-856)
+- ci(ai): add `pytest-cov==7.1.0` to `ai/requirements.txt` so the AI health score coverage gate runs instead of failing with unrecognized `--cov` args
+
 ### Fixed (AUT-1552)
 - fix(hosted): map hosted compose `postgres-data`/`hub-data` volumes to the live EP5 external volumes (`autobrain-postgres-data`, `hub_data`) so a stack sync/redeploy preserves existing data instead of creating empty project-prefixed volumes
 
