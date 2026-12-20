@@ -34,8 +34,10 @@ permissions:
   actions: read
   issues: write
 
+# AUT-1619: serialize runs for the same workflow+branch so concurrent failures
+# cannot race the dedupe lookup and create duplicate issues.
 concurrency:
-  group: pr-ci-watchdog-${{ github.workflow }}-${{ github.event.workflow_run.id }}
+  group: pr-ci-watchdog-${{ github.event.workflow_run.name }}-${{ github.event.workflow_run.head_branch }}
   cancel-in-progress: false
 
 jobs:
@@ -51,6 +53,7 @@ jobs:
       PR_CI_WATCHDOG_WEBHOOK_SECRET: ${{ secrets.PR_CI_WATCHDOG_WEBHOOK_SECRET }}
       DISCORD_REPORT_WEBHOOK: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
       PAPERCLIP_SERVICE_TOKEN: ${{ secrets.PAPERCLIP_SERVICE_TOKEN }}
+      PR_CI_WATCHDOG_RATE_LIMIT_SECONDS: ${{ vars.PR_CI_WATCHDOG_RATE_LIMIT_SECONDS || '1800' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
