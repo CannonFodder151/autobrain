@@ -33,6 +33,13 @@ static const char* BLE_CHAR_PROV_TOKEN_UUID = "6E400004-B5A3-F393-E0A9-E50E24DCC
 // code list as text (read) and accepts the write "clear" to erase car codes.
 static const char* BLE_CHAR_TRIPREAD_UUID = "6E400005-B5A3-F393-E0A9-E50E24DCCA9E";
 static const char* BLE_CHAR_DTC_UUID      = "6E400006-B5A3-F393-E0A9-E50E24DCCA9E";
+// AUT-441 (AUT-422): live PID stream (READ|NOTIFY, one JSON snapshot per
+// sample) plus persisted diagnostic snapshots — freeze frame, readiness
+// monitors and Mode 6 results (READ, encrypted like the DTC snapshot).
+static const char* BLE_CHAR_LIVE_UUID      = "6E40000B-B5A3-F393-E0A9-E50E24DCCA9E";
+static const char* BLE_CHAR_FREEZE_UUID    = "6E40000C-B5A3-F393-E0A9-E50E24DCCA9E";
+static const char* BLE_CHAR_READINESS_UUID = "6E40000D-B5A3-F393-E0A9-E50E24DCCA9E";
+static const char* BLE_CHAR_MODE6_UUID     = "6E40000E-B5A3-F393-E0A9-E50E24DCCA9E";
 // Long-read chunk ceiling: under the 512-byte NimBLE characteristic cap so a
 // single GATT read (with transparent Read Long) always returns a full chunk.
 static const size_t TRIP_CHUNK_MAX = 460;
@@ -115,6 +122,20 @@ public:
                 NIMBLE_PROPERTY::WRITE_ENC);
         _dtc->setValue((uint8_t*)"", 0);
         _dtc->setCallbacks(new DtcCallbacks(_dtc));
+        // AUT-441: live stream + freeze/readiness/Mode 6 diagnostic snapshots.
+        _live = svc->createCharacteristic(
+            BLE_CHAR_LIVE_UUID,
+            NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ_ENC);
+        _live->setValue((uint8_t*)"", 0);
+        _freeze = svc->createCharacteristic(
+            BLE_CHAR_FREEZE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC);
+        _freeze->setValue((uint8_t*)"", 0);
+        _readiness = svc->createCharacteristic(
+            BLE_CHAR_READINESS_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC);
+        _readiness->setValue((uint8_t*)"", 0);
+        _mode6 = svc->createCharacteristic(
+            BLE_CHAR_MODE6_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC);
+        _mode6->setValue((uint8_t*)"", 0);
         svc->start();
         advertise();
     }
@@ -130,6 +151,25 @@ public:
         if (!_dtc) return;
         _dtc->setValue((uint8_t*)codes.c_str(), codes.length());
         _dtc->notify();
+    }
+
+    // AUT-441: live PID snapshot (JSON), refreshed every sample row.
+    void publishLive(const String& json) {
+        if (!_live) return;
+        _live->setValue((uint8_t*)json.c_str(), json.length());
+        _live->notify();
+    }
+
+    void publishFreeze(const String& json) {
+        if (_freeze) _freeze->setValue((uint8_t*)json.c_str(), json.length());
+    }
+
+    void publishReadiness(const String& json) {
+        if (_readiness) _readiness->setValue((uint8_t*)json.c_str(), json.length());
+    }
+
+    void publishMode6(const String& json) {
+        if (_mode6) _mode6->setValue((uint8_t*)json.c_str(), json.length());
     }
 
     void advertise() {
@@ -222,6 +262,10 @@ private:
     NimBLECharacteristic* _provToken = nullptr;
     NimBLECharacteristic* _tripRead = nullptr;
     NimBLECharacteristic* _dtc = nullptr;
+    NimBLECharacteristic* _live = nullptr;
+    NimBLECharacteristic* _freeze = nullptr;
+    NimBLECharacteristic* _readiness = nullptr;
+    NimBLECharacteristic* _mode6 = nullptr;
     const char* _name = "";
     bool _ble_on = false;
     // F2 (AUT-969): one-shot provisioning token + window deadline, so onWrite

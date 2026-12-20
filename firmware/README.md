@@ -40,6 +40,23 @@ draws the trip route on a map from the row pairs, skipping `0,0` rows. EV/PHEV
 fields (`soc_pct`, `pack_v`, `pack_a`, `pack_temp_c`, `odo_km`, `ev_mode`) are
 appended for new firmware; old 7-field rows are still accepted by the parser.
 
+## Live data + diagnostics (AUT-441)
+
+Same BLE service `6E400001-…` gains four encrypted characteristics:
+
+| UUID | Access | Payload |
+|---|---|---|
+| `6E40000B-…` | READ / NOTIFY | live PID JSON per sample: `{"rpm":826,"speed":75,"coolant":44,"load":50,"maf":12.34,"throttle":50,"iat":25}` |
+| `6E40000C-…` | READ | Mode 02 freeze frame JSON (`dtc`, `rpm`, `speed`, `coolant`, `load`, `maf`, `throttle`, `iat`) |
+| `6E40000D-…` | READ | Mode 01 PID `0x01` readiness monitors JSON (`mil`, `dtc_count`, `ready`, continuous/non-continuous monitor states) |
+| `6E40000E-…` | READ | Mode 06 results JSON array (`mid`, `tid`, `value`, `raw`) where the ECU answers |
+
+Snapshots are persisted to LittleFS under `/diag/` (`freeze.json`,
+`readiness.json`, `mode6.json`) alongside `/dtc/current.txt`, loaded at boot and
+served over BLE for app sync. Mode 04 code clear also clears the freeze frame.
+Mode 6 captures ISO-TP single-frame responses only; multi-frame reassembly is
+not implemented.
+
 ## Build & verify (DIY path)
 
 ```sh
