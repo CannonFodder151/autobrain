@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Security (AUT-1509)
 - fix(security): bump `pgvector/pgvector:pg17` to `1.0.0-pg17@sha256:5b07d56d...` (Debian 13.8), `nginx/nginx-unprivileged:stable-alpine` to `1.30.9@sha256:4d4a6da0...`, and python base images to `python:3.13.18-slim-trixie@sha256:608ead88...` to clear trivy base-image scan CVEs; suppress residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
 
+### Added (AUT-422)
+- feat(mobile): live OBD-II dashboard over BLE chars 6E40000B-E — configurable gauges + real-time graphs, freeze frame, readiness/smog monitor, Mode 6 views, session recording with CSV/KML export/share, and DTC description detail sheet with AI diagnose handoff
+
 ## [0.3.333] - 2026-12-20
 
 ### Fixed (AUT-1465)

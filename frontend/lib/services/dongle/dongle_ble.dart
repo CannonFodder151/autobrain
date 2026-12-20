@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../obd/obd_live.dart';
 import 'dongle_ble_stub.dart' if (dart.library.io) 'dongle_ble_io.dart' as impl;
 
 class DongleBle {
@@ -38,6 +39,16 @@ class DongleBle {
   /// AUT-1573: clears car codes on the confirmed dongle (firmware mode 04).
   static Future<void> clearCodes(String deviceId) =>
       (clearCodesOverride ?? impl.BleImpl.clearCodes)(deviceId);
+
+  /// AUT-422: live PID JSON stream from characteristic 6E40000B. Cancelling
+  /// the subscription disconnects the dongle.
+  static Stream<String> livePidStream(String deviceId) =>
+      (livePidStreamOverride ?? impl.BleImpl.livePidStream)(deviceId);
+
+  /// AUT-422: reads freeze frame, readiness and Mode 6 snapshots from
+  /// characteristics 6E40000C/D/E.
+  static Future<ObdDiagnosticsSnapshot> readDiagnostics(String deviceId) =>
+      (readDiagnosticsOverride ?? impl.BleImpl.readDiagnostics)(deviceId);
 
   /// AUT-1673: reads model, firmware version and serial number over BLE.
   /// The result is not cached; caller should persist to backend via
@@ -77,6 +88,11 @@ class DongleBle {
       Function(String deviceId)? readDeviceInfoOverride;
   @visibleForTesting
   static Future<void> Function(String deviceId, List<int>)? applyOtaOverride;
+  @visibleForTesting
+  static Stream<String> Function(String deviceId)? livePidStreamOverride;
+  @visibleForTesting
+  static Future<ObdDiagnosticsSnapshot> Function(String deviceId)?
+      readDiagnosticsOverride;
 }
 
 /// Result of one BLE sync pass: completed-trip CSVs keyed by filename and the
