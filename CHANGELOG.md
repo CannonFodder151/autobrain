@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1088)
+- fix(tests): resolve merge conflict markers in `backend/tests/test_car_check_ai.py`
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
