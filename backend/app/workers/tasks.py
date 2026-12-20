@@ -320,6 +320,10 @@ def check_charging_price_alerts() -> None:
                 logger.info("charging_alert_evaluated", watch_id=wid, station=w.station_id, price=current)
 
     _run(_run())
+
+
+@shared_task
+def purge_stale_pending_accounts() -> None:
     """Delete invited/self-signed-up accounts that never completed registration."""
     from datetime import datetime, timedelta, timezone
 
@@ -628,6 +632,48 @@ def ingest_fuel_vic() -> None:
 
     return _run_single_source_ingest("vic", ingest_vic_fuel_saver)
 
+
+@shared_task
+def ingest_charging_all() -> None:
+    """AUT-428: scheduled Electric Spy charging-price ingest (WA + QLD).
+
+    Runs once per day from beat; endpoints serve cached rows only. Never
+    aborts if one source fails (see ``ingest_all_charging``).
+    """
+    from app.services.charging_feeds import ingest_all_charging
+
+    async def _ingest():
+        async with SessionLocal() as db:
+            summary = await ingest_all_charging(db)
+            for source, res in summary.items():
+                logger.info("charging_ingest_summary", **res)
+            await db.commit()
+
+    _run(_ingest())
+
+def _run_charging_source_ingest(source: str, fn) -> dict:
+    async def _ingest():
+        async with SessionLocal() as db:
+            res = await fn(db)
+            logger.info("charging_ingest_summary", **res)
+            await db.commit()
+            return res
+
+    return _run(_ingest())
+
+@shared_task
+def ingest_charging_wa() -> None:
+    """AUT-428: manual-trigger WA charging feed ingest."""
+    from app.services.charging_feeds import ingest_wa_charging
+
+    return _run_charging_source_ingest("wa", ingest_wa_charging)
+
+@shared_task
+def ingest_charging_qld() -> None:
+    """AUT-428: manual-trigger QLD charging feed ingest."""
+    from app.services.charging_feeds import ingest_qld_charging
+
+    return _run_charging_source_ingest("qld", ingest_qld_charging)
 
 @shared_task
 def refresh_sca_parts_cache() -> dict:
