@@ -31,6 +31,11 @@ celery_app.conf.update(
             "task": "app.workers.tasks.run_daily_notification_checks",
             "schedule": 60 * 60 * 6,
         },
+        # AUT-1666: purge expired/revoked history packs and orphan objects.
+        "purge-expired-history-packs": {
+            "task": "app.workers.tasks.purge_expired_history_packs",
+            "schedule": 60 * 60,
+        },
         "scheduled-backup": {
             "task": "app.workers.tasks.scheduled_backup",
             "schedule": 60 * 60 * 24,

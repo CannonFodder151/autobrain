@@ -320,6 +320,9 @@ class Settings(BaseSettings):
     # when off); SOCIAL_FEDERATION_ENABLED gates hub participation (off = the
     # feed still works, local builds only). Both are also runtime-overridable
     # via the admin API (persisted in social_server_config).
+    # AUT-1666: shareable history packs. Default off; do not enable in any
+    # deployed environment until Security sign-off on the implementation.
+    HISTORY_PACK_ENABLED: bool = False
     SOCIAL_FEATURE_ENABLED: bool = False
     SOCIAL_FEDERATION_ENABLED: bool = False
     SOCIAL_FEDERATION_HUB_URL: str = ""  # federation hub base URL (hub is a separate service)

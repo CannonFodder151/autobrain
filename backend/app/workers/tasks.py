@@ -392,6 +392,21 @@ def scheduled_backup() -> None:
 
 
 @shared_task
+def purge_expired_history_packs() -> dict:
+    """AUT-1666: delete expired/revoked history packs + orphan objects.
+
+    Runs regardless of HISTORY_PACK_ENABLED so rollback (disable flag + purge)
+    still removes existing packs.
+    """
+    from app.services.history_pack import purge_expired_history_packs as _purge
+
+    async def _do():
+        async with SessionLocal() as db:
+            return await _purge(db)
+
+    return _run(_do())
+
+@shared_task
 def embed_entity(entity_type: str, entity_id: str) -> bool:
     """Generate and store the embedding for one searchable entity."""
     async def _embed():

@@ -18,6 +18,7 @@ from app.api.v1 import (
     fuel_prices,
     fuel_servo,
     ha,
+    history_pack,
     issues,
     logbook,
     mods,
@@ -48,6 +49,7 @@ api_router.include_router(admin_api.router)
 api_router.include_router(vehicles.router)
 api_router.include_router(shares.router)
 api_router.include_router(services.router)
+api_router.include_router(history_pack.router)
 api_router.include_router(fuel.router)
 api_router.include_router(fuel_servo.router)
 api_router.include_router(fuel_prices.router)

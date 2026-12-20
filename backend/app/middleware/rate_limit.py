@@ -68,11 +68,17 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ip = _client_ip(request)
         method = request.method
         path = request.url.path
+        # AUT-1666: never persist raw history-pack share tokens in Redis keys.
+        key_path = (
+            "/api/v1/history-packs/{token}"
+            if path.startswith("/api/v1/history-packs/")
+            else path
+        )
 
         route_limits = _match_route(method, path)
         limit, window = route_limits if route_limits else (DEFAULT_LIMIT, DEFAULT_WINDOW)
 
-        redis_key = f"ratelimit:{ip}:{method}:{path}:{int(time.time()) // window}"
+        redis_key = f"ratelimit:{ip}:{method}:{key_path}:{int(time.time()) // window}"
 
         r = _client()
         try:
