@@ -1,7 +1,7 @@
 # AUT-1735: bump off vulnerable python:3.12-slim; pin base by digest.
-# AUT-2656: pin the multi-arch index (3.13.16-slim-trixie) — the prior digest
+# AUT-2656: pin the multi-arch index (3.13.18-slim-trixie) — the prior digest
 # was amd64-only and broke the arm64 build with exec format error.
-FROM python:3.13.16-slim-trixie@sha256:6906dca82c0e83d5994bbf2e7fc33e6b63ce3e7f27c30eafd01dfabeb3c90bf3
+FROM python:3.13.18-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 

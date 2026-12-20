@@ -77,4 +77,12 @@ inline bool trip_read_target_ok(const char* name) {
     return true;
 }
 
+// AUT-1572: the BLE LIVE stream (6E40000B) carries live PID JSON. A peer may
+// only subscribe/receive notifications on an encrypted, bonded link (Just
+// Works is the strongest pairing this headless board supports). READ_ENC alone
+// protects GATT reads, not CCCD subscribe or notify fan-out.
+inline bool ble_live_link_ok(bool encrypted, bool bonded) {
+    return encrypted && bonded;
+}
+
 }  // namespace autobrain

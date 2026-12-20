@@ -14,6 +14,7 @@ x-backend-base: &backend-base
   env_file: .env
   environment:
     POSTGRES_HOST: postgres
+    SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
     REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}@redis:6379/0
     MINIO_ENDPOINT: minio:9000
     # AUT-1786/AUT-3196: MinIO creds for runtime uploads (bucket init moved to
@@ -40,7 +41,7 @@ services:
     # multi-arch image (amd64 + arm64) is immutable across Demo/Default/Hosted
     # (Hosted = arm64 Oracle VM; dev box = x64). Bump deliberately: verify
     # release notes, then update this digest.
-    image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
@@ -76,12 +77,13 @@ services:
       retries: 10
 
   minio:
-    # Pinned to immutable release (AUT-322). digest sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    # AUT-1737: pinned BY DIGEST to harden against Supply-chain base image CVEs.
-    # Docker Hub has no minio release newer than RELEASE.2025-09-07T16-13-09Z in this
-    # environment; upgrade to a patched image is blocked until upstream publishes it.
-    # AUT-3196: bucket init folded into entrypoint (matching hosted compose).
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
+    # removed its Docker Hub images and quay.io/minio/minio requires auth, so
+    # anonymous pulls fail ("access to the requested resource is not authorized").
+    # elestio/minio mirrors the official image layout (minio + mc, root user);
+    # this digest is an elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z
+    # (built 2025-10-15, Go 1.24.6), not a newer MinIO release.
+    image: elestio/minio@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
     restart: unless-stopped
     entrypoint: >
       /bin/sh -c "

@@ -45,6 +45,11 @@ def fail(msg: str) -> None:
     sys.exit(1)
 
 
+def from_pins(text: str) -> set[str]:
+    """Digests on FROM lines only (a Dockerfile may also pin a builder image)."""
+    return set(re.findall(r"^FROM\s+\S+@sha256:([0-9a-f]{64})", text, re.M))
+
+
 # --- 1. every base image is digest-pinned, and the pins agree with the scan env ----
 python_pin = env_pin(SCAN_WORKFLOW, "PYTHON_BASE_IMAGE")
 nginx_pin = env_pin(SCAN_WORKFLOW, "NGINX_FRONTEND_IMAGE")
@@ -59,22 +64,16 @@ for var, pin in (
         fail(f"{var} is not digest-pinned: {pin}")
 
 for df in PYTHON_DOCKERFILES:
-    pins = set(DIGEST_RE.findall(read(df)))
+    pins = from_pins(read(df))
     if not pins:
         fail(f"{df} pins no python base image by digest")
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_content = read(NGINX_DOCKERFILE)
-# Only check the final FROM statement (runtime stage), not build stages
-final_from_matches = list(re.finditer(r'^FROM\s+(.+)$', nginx_content, re.M))
-if not final_from_matches:
-    fail(f"{NGINX_DOCKERFILE} has no FROM statement")
-final_from = final_from_matches[-1].group(1)
-final_pins = set(DIGEST_RE.findall(final_from))
-if final_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
+nginx_docker_pins = from_pins(read(NGINX_DOCKERFILE))
+if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
-        f"{NGINX_DOCKERFILE} final stage pins {final_pins} but {SCAN_WORKFLOW} scans "
+        f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
         f"{DIGEST_RE.search(nginx_pin).group(1)} — the gate is not covering the "
         f"image we ship"
     )

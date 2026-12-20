@@ -26,6 +26,7 @@ from app.schemas.service import (
 from app.services.ai_client import predict_service
 from app.services.ai_fallbacks import predict_service_fallback
 from app.services.export import export_service_history_csv, export_service_history_pdf, export_zip
+from app.services.product_events import record_event
 from app.services.rate_limit import require_ai_rate_limit
 from app.services.service_records import (
     finalize_service_side_effects,
@@ -39,6 +40,17 @@ from app.workers.tasks import queue_embedding
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/vehicles/{vehicle_id}/services", tags=["services"])
+
+
+def _suggestion_source(record: ServiceRecord) -> str:
+    if not record.ai_prediction:
+        return "rule_fallback"
+    text = record.ai_prediction.lower()
+    return "rule_fallback" if ("fallback" in text or "deterministic" in text) else "ai"
+
+
+def _suggestion_priority(record: ServiceRecord) -> str:
+    return "safety" if record.service_type == "diagnostic_inspection" else "normal"
 
 
 @router.get("", response_model=list[ServiceOut])
@@ -78,6 +90,15 @@ async def create_service(
         db.add(ServiceItem(service_id=record.id, **item.model_dump()))
     await db.flush()
     await finalize_service_side_effects(db, vehicle_id, record, payload.items)
+    if record.status == "scheduled":
+        await record_event(
+            db,
+            "service_suggestion_scheduled",
+            vehicle_id,
+            service_type=record.service_type,
+            source=_suggestion_source(record),
+            priority=_suggestion_priority(record),
+        )
     await db.commit()
     await db.refresh(record)
     await queue_due_notification(db, vehicle_id, record)
@@ -193,7 +214,20 @@ async def delete_service(
         VehicleEvent.__table__.delete().where(VehicleEvent.source_id == service_id)
     )
     had_due = record.next_due_km is not None or record.next_due_date is not None
+    was_scheduled = record.status == "scheduled"
+    sched_type = record.service_type
+    sched_source = _suggestion_source(record)
+    sched_priority = _suggestion_priority(record)
     await db.delete(record)
+    if was_scheduled:
+        await record_event(
+            db,
+            "service_suggestion_unscheduled",
+            vehicle_id,
+            service_type=sched_type,
+            source=sched_source,
+            priority=sched_priority,
+        )
     await db.commit()
     if had_due:
         from app.workers.tasks import fire_and_forget, check_due_notifications

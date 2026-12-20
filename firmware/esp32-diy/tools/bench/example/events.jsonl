@@ -1,0 +1,6 @@
+{"t":1700000000.0,"mono":0.0,"event":"connected","connect_s":1.2,"paired":true}
+{"t":1700000000.0,"mono":0.0,"event":"subscribed","char":"6E40000B-B5A3-F393-E0A9-E50E24DCCA9E"}
+{"t":1700000000.1,"mono":0.1,"event":"first_notify"}
+{"t":1700000000.2,"mono":0.2,"event":"read_freeze","text":"{\"valid\":true,\"dtc\":\"P0301\",\"rpm\":1500,\"speed\":60,\"coolant\":90,\"load\":50,\"maf\":8.00,\"throttle\":25,\"iat\":25}"}
+{"t":1700000000.3,"mono":0.3,"event":"read_readiness","text":"{\"mil\":true,\"dtc_count\":2,\"ready\":false}"}
+{"t":1700000000.4,"mono":0.4,"event":"read_mode6","text":"[{\"mid\":1,\"tid\":138,\"value\":4660,\"raw\":\"12345678\"}]"}

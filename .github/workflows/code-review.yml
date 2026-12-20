@@ -10,9 +10,6 @@ on:
     paths-ignore:
       - '.github/**'
       - 'docs/**'
-  push:
-    branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: ocr-review-${{ github.event.pull_request.number }}

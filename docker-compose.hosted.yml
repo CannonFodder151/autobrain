@@ -87,7 +87,7 @@ services:
     # multi-arch image (amd64 + arm64) is immutable across Demo/Default/Hosted
     # (Hosted = arm64 Oracle VM; dev box = x64). Bump deliberately: verify
     # release notes, then update this digest.
-    image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
@@ -131,11 +131,15 @@ services:
       retries: 10
 
   minio:
-    # Pinned to immutable release (AUT-322). digest sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    # AUT-1737: pinned BY DIGEST to harden against Supply-chain base image CVEs.
-    # Docker Hub has no minio release newer than RELEASE.2025-09-07T16-13-09Z in this
-    # environment; upgrade to a patched image is blocked until upstream publishes it.
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
+    # removed its Docker Hub images and quay.io/minio/minio requires auth, so
+    # anonymous pulls fail ("access to the requested resource is not authorized").
+    # AUT-1552: elestio/minio's arm64 manifest actually ships amd64 binaries
+    # (exec format error on the aarch64 Oracle VM hosted host), so it is
+    # unusable on EP5. pgsty/minio mirrors the official layout (minio + mc as
+    # mcli, /bin/sh) and its arm64 manifest carries genuine aarch64 binaries.
+    # Release RELEASE.2026-08-04T00-00-00Z; multi-arch index digest below.
+    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     restart: unless-stopped
     # AUT-1242-C2: bucket init folded into the server entrypoint to drop the
     # one-shot minio-init sidecar. Start minio in the background, wait for it
@@ -190,6 +194,7 @@ services:
     environment:
       <<: [*db-env, *core-env, *router-env]
       PYTHONPATH: /app
+      SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
       SECRET_KEY_FILE: /run/secrets/backend_secret_key
       MINIO_PUBLIC_ENDPOINT: ${APP_BASE_URL:-https://hosted.autobrainservice.app}
       AI_ROUTER_TIMEOUT_SECONDS: 120
@@ -497,12 +502,19 @@ services:
   # service below. One backup container, no poller sidecar.
 
 volumes:
-   postgres-data:
-   redis-data:
-   minio-data:
-   hub-data:
-   9router-data:
-     external: true
+  # AUT-1552: EP5's live data lives in the pre-existing volumes below. Keep
+  # them external + named so a stack sync never creates empty project-prefixed
+  # volumes and drops the hosted database/hub data.
+  postgres-data:
+    external: true
+    name: autobrain-postgres-data
+  redis-data:
+  minio-data:
+  hub-data:
+    external: true
+    name: hub_data
+  9router-data:
+    external: true
 
 # AUT-372: pin the default network subnet + a static frontend IP. The host-level
 # nginx-proxy-manager (npm) caches the resolved frontend container IP, so a

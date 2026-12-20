@@ -14,6 +14,73 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-1438)
 - Resolve merge conflict markers in `backend/app/services/passkey.py` and `backend/tests/test_car_check_ai.py` that caused CI backend test failures (SyntaxError on import)
 
+## [0.3.338] - 2026-12-20
+
+### Added (AUT-1652)
+- feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
+
+### Added (AUT-1654)
+- feat(service-plan): explainable per-vehicle service-plan API with structured basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry, and default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0)
+
+## [0.3.337] - 2026-12-20
+
+### Added (AUT-1649)
+- feat(coverage): publish versioned coverage registry v1 (`GET /api/v1/coverage/matrix`, generic-only with explicit `enhanced: none`) and `enhanced_coverage_enabled` feature flag default OFF for AUT-401 Phase 0
+
+## [0.3.336] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): switch MinIO pin to arm64-capable `pgsty/minio` mirror — `elestio/minio`'s arm64 manifest ships amd64 binaries (`Exec format error` on the aarch64 Oracle VM), which left MinIO unhealthy and backend/frontend/dongle stuck in `created`
+
+## [0.3.335] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): map hosted compose `postgres-data`/`hub-data` volumes to the live EP5 external volumes (`autobrain-postgres-data`, `hub_data`) so a stack sync/redeploy preserves existing data instead of creating empty project-prefixed volumes
+
+## [0.3.334] - 2026-12-20
+
+### Security (AUT-1509)
+- fix(security): bump `pgvector/pgvector:pg17` to `1.0.0-pg17@sha256:5b07d56d...` (Debian 13.8), `nginx/nginx-unprivileged:stable-alpine` to `1.30.9@sha256:4d4a6da0...`, and python base images to `python:3.13.18-slim-trixie@sha256:608ead88...` to clear trivy base-image scan CVEs; suppress residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
+
+### Added (AUT-1568)
+- feat(obd): persist live OBD-II PID sessions with REST ingest + WebSocket streaming, CSV/KML export, freeze frame/readiness/Mode 6 snapshots, generic DTC description enrichment, and enriched DTC details in AI diagnostics
+## [0.3.333] - 2026-12-20
+
+### Fixed (AUT-1465)
+- chore(deploy): bump demo/default compose digest pins to the clean 0.3.331 images (backend 0bece3ed, ai 1c17d8e8, demo frontend 1236e1c5, default frontend d9784f38) — removes the broken 0.3.327 digest pin that caused the default.autobrainservice.app crash loop
+
+### Fixed (AUT-1467)
+- ci: add merge-conflict-marker, compileall, app.main import and passkey regression gates
+- ci: post-build backend container smoke test (/health, /api/v1/auth/config, login 401, no Celery VersionMismatch)
+- ci: external synthetic monitor for default/demo/hosted health with Discord alerts
+
+## [0.3.332] - 2026-12-20
+
+### Fixed (AUT-328)
+- fix(frontend): wrap backend-unreachable screen in MaterialApp so a failed boot probe renders the retry UI instead of crashing with a null-check error
+- test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
+
+## [0.3.331] - 2026-12-20
+
+### Fixed (AUT-1087)
+- fix(ci): pin MinIO to `elestio/minio@sha256:25348a25...` (official image layout; elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z built 2025-10-15) — upstream `minio/minio` Docker Hub images are gone and `quay.io/minio/minio` requires auth, breaking the Security pin guard and Portainer deploys
+- fix(ci): detect auto-bump by HEAD change in `build-shop.yml` (AUT-296) so Shop image builds skip cleanly when there are no unreleased changes instead of failing PR creation
+
+## [0.3.330] - 2026-12-20
+
+### Fixed (AUT-1088)
+- fix(ci): respect CI `DATABASE_URL` in `backend/tests/conftest.py` (normalize to asyncpg, fall back to localhost:5432 instead of hardcoding 172.22.0.1:5433), fixing backend test connection failures
+
+## [0.3.329] - 2026-12-20
+
+### Fixed (AUT-1466)
+- fix(backend): bump redis-py 5.2.1 -> 6.4.0 to satisfy Celery/kombu Redis transport requirement (>=6.1.0) and eliminate VersionMismatch crash on Default
+
+## [0.3.328] - 2026-12-20
+
+### Fixed (AUT-1451)
+- fix(ci): resolve merge conflict markers in `backend/tests/test_car_check_ai.py` and `backend/app/services/passkey.py` introduced by PR #1441 merge, which caused backend CI tests to fail with SyntaxError
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)

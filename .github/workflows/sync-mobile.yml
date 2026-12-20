@@ -58,6 +58,23 @@ jobs:
         working-directory: autobrain
         run: ./scripts/sync-mobile.sh "$GITHUB_WORKSPACE/autobrain-mobile"
 
+      - name: Heal corrupt Flutter SDK tool cache
+        # A cancelled/restarted job can interrupt flutter-action mid-extract,
+        # leaving an SDK dir without bin/internal/shared.sh. setup.sh then sees
+        # the dir and skips cloning, so every flutter call fails (AUT-1623).
+        # Delete incomplete installs so flutter-action downloads a clean SDK.
+        run: |
+          set -euo pipefail
+          tool="${RUNNER_TOOL_CACHE:-$RUNNER_WORKSPACE/../_tool}/flutter"
+          [[ -d "$tool" ]] || exit 0
+          for d in "$tool"/*; do
+            [[ -d "$d/flutter" ]] || continue
+            if [[ ! -f "$d/flutter/bin/internal/shared.sh" ]]; then
+              echo "Removing corrupt Flutter SDK: $d"
+              rm -rf "$d"
+            fi
+          done
+
       - name: Compile-guard the synced tree before committing
         # A stale mobile-only delta (e.g. auth_state.dart) can silently miss
         # getters the synced screens now use — never commit or release a tree
