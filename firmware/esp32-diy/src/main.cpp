@@ -19,6 +19,7 @@
 #include "driver/twai.h"
 #include "config.h"
 #include "dtc.h"
+#include "obd_diag.h"
 #include "obd_pids.h"
 #include "ev_pids.h"
 #include "rtc_ds3231.h"
@@ -164,6 +165,39 @@ static bool pid_request(uint8_t pid, uint8_t out[8], uint32_t timeout_ms = 80) {
     return false;
 }
 
+// Generic 11-bit OBD request for modes 01/02/06. Normalises the response
+// (PCI-prefixed or raw) to payload bytes starting at the service byte.
+static bool obd_request(uint8_t service, uint8_t pid, uint8_t extra,
+                        uint8_t out[8], size_t* out_len, uint32_t timeout_ms = 100) {
+    if (!can_ok) return false;
+    uint8_t req[8] = {0};
+    req[0] = (service == 0x02) ? 3 : 2;
+    req[1] = service;
+    req[2] = pid;
+    if (service == 0x02) req[3] = extra;
+    twai_message_t msg = {};
+    msg.identifier = 0x7DF;
+    msg.data_length_code = 8;
+    memcpy(msg.data, req, 8);
+    if (twai_transmit(&msg, pdMS_TO_TICKS(20)) != ESP_OK) return false;
+    uint32_t end = millis() + timeout_ms;
+    while ((int32_t)(end - millis()) > 0) {
+        twai_message_t rx;
+        if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
+        size_t plen = 0;
+        const uint8_t* p =
+            autobrain::obd_payload(rx.data, rx.data_length_code, &plen);
+        if (!p || plen < 2) continue;
+        if (p[0] == (uint8_t)(service + 0x40) && p[1] == pid) {
+            if (plen > 8) plen = 8;
+            memcpy(out, p, plen);
+            if (out_len) *out_len = plen;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Probe window: count valid responses + ACC. Bus "alive" = ignition on.
 static bool ignition_on(uint32_t probe_ms, uint32_t* responses_out) {
     bool acc = digitalRead(ACC_PIN) == HIGH;
@@ -186,6 +220,21 @@ static bool ignition_on(uint32_t probe_ms, uint32_t* responses_out) {
 static char dtc_codes[16][6];
 static size_t dtc_n = 0;
 static bool dtc_valid = false;   // true once the ECU answered a mode-03
+
+// AUT-441: diagnostic snapshots persisted to LittleFS and served over BLE.
+static const char* DIAG_FREEZE_PATH = "/diag/freeze.json";
+static const char* DIAG_READINESS_PATH = "/diag/readiness.json";
+static const char* DIAG_MODE6_PATH = "/diag/mode6.json";
+static const size_t MODE6_MAX = 8;
+static autobrain::Readiness g_readiness;
+static char g_readiness_json[512] = "";
+static bool g_readiness_valid = false;
+static autobrain::FreezeFrame g_freeze;
+static char g_freeze_json[192] = "";
+static bool g_freeze_valid = false;
+static autobrain::Mode6Test g_mode6[MODE6_MAX];
+static size_t g_mode6_n = 0;
+static char g_mode6_json[512] = "[]";
 
 static void dtc_store_save() {
     File f = LittleFS.open("/dtc/current.txt", FILE_WRITE);
@@ -229,6 +278,8 @@ static bool dtc_read_now() {
     return false;
 }
 
+static void freeze_clear();
+
 // BLE "clear" hook: mode 04 erases stored codes + turns off the MIL.
 static const char* dtc_clear_now() {
     if (!can_ok) return "err:no can bus";
@@ -248,10 +299,107 @@ static const char* dtc_clear_now() {
             dtc_valid = true;
             dtc_store_save();
             ble.publishDtc("");
+            freeze_clear();  // mode 04 also clears freeze frame data
             return "ok";
         }
     }
     return "err:ecu did not confirm";
+}
+
+// ---------- Live/diagnostic snapshots (AUT-441) ----------
+static void diag_write_file(const char* path, const char* text) {
+    File f = LittleFS.open(path, FILE_WRITE);
+    if (!f) return;
+    f.print(text);
+    f.close();
+}
+
+static bool diag_read_file(const char* path, char* buf, size_t n) {
+    File f = LittleFS.open(path, "r");
+    if (!f) return false;
+    size_t used = 0;
+    while (f.available() && used + 1 < n) {
+        int c = f.read();
+        if (c < 0) break;
+        if (c == '\n' || c == '\r') continue;  // snapshots are one line
+        buf[used++] = (char)c;
+    }
+    buf[used] = '\0';
+    f.close();
+    return used > 0;
+}
+
+static void freeze_clear() {
+    memset(&g_freeze, 0, sizeof g_freeze);
+    autobrain::format_freeze_json(g_freeze, g_freeze_json, sizeof g_freeze_json);
+    g_freeze_valid = false;
+    LittleFS.remove(DIAG_FREEZE_PATH);
+    ble.publishFreeze("");
+}
+
+// Mode 01 PID 0x01 readiness monitors (smog check).
+static bool readiness_read_now() {
+    uint8_t resp[8];
+    size_t len = 0;
+    if (!obd_request(0x01, 0x01, 0, resp, &len, 120)) return false;
+    autobrain::Readiness r;
+    if (!autobrain::parse_readiness_response(resp, len, &r)) return false;
+    g_readiness = r;
+    autobrain::format_readiness_json(g_readiness, g_readiness_json,
+                                     sizeof g_readiness_json);
+    g_readiness_valid = true;
+    diag_write_file(DIAG_READINESS_PATH, g_readiness_json);
+    ble.publishReadiness(g_readiness_json);
+    return true;
+}
+
+// Mode 02 freeze frame: DTC that triggered it + captured PIDs.
+static bool freeze_read_now() {
+    autobrain::FreezeFrame ff;
+    memset(&ff, 0, sizeof ff);
+    uint8_t resp[8];
+    size_t len = 0;
+    bool any = false;
+    if (obd_request(0x02, 0x02, 0x00, resp, &len, 120) &&
+        autobrain::parse_freeze_pid(resp, len, 0x02, &ff))
+        any = true;
+    static const uint8_t pids[] = {0x04, 0x05, 0x0C, 0x0D, 0x0F, 0x10, 0x11};
+    for (uint8_t pid : pids) {
+        if (obd_request(0x02, pid, 0x00, resp, &len, 120) &&
+            autobrain::parse_freeze_pid(resp, len, pid, &ff))
+            any = true;
+    }
+    if (!any) return false;
+    g_freeze = ff;
+    autobrain::format_freeze_json(g_freeze, g_freeze_json, sizeof g_freeze_json);
+    g_freeze_valid = true;
+    diag_write_file(DIAG_FREEZE_PATH, g_freeze_json);
+    ble.publishFreeze(g_freeze_json);
+    return true;
+}
+
+// Mode 06 on-board monitoring tests where the ECU answers.
+static bool mode6_read_now() {
+    static const uint8_t mids[] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+                                   0x08, 0x09, 0x21, 0x41, 0x42, 0x44,
+                                   0x45, 0x46};
+    size_t count = 0;
+    uint8_t resp[8];
+    size_t len = 0;
+    for (uint8_t mid : mids) {
+        if (count >= MODE6_MAX) break;
+        if (!obd_request(0x06, mid, 0, resp, &len, 80)) continue;
+        autobrain::Mode6Test t;
+        if (autobrain::parse_mode6_response(resp, len, &t, 1))
+            g_mode6[count++] = t;
+    }
+    if (count == 0) return false;
+    g_mode6_n = count;
+    autobrain::format_mode6_json(g_mode6, g_mode6_n, g_mode6_json,
+                                 sizeof g_mode6_json);
+    diag_write_file(DIAG_MODE6_PATH, g_mode6_json);
+    ble.publishMode6(g_mode6_json);
+    return true;
 }
 
 // ---------- GPS (NEO-8M, UART2) ----------
@@ -277,6 +425,9 @@ static void run_trip() {
     ble.begin(APP_NAME);  // BLE radio only while capturing — off during sleep/probes
     ble.publishTrips(trips.index());
     if (dtc_valid) ble.publishDtc(dtc_text());
+    if (g_freeze_valid) ble.publishFreeze(g_freeze_json);
+    if (g_readiness_valid) ble.publishReadiness(g_readiness_json);
+    ble.publishMode6(g_mode6_json);
     gps_start();
 
     // AUT-2706: select EV profile from VIN (provisioned over BLE).
@@ -286,6 +437,15 @@ static void run_trip() {
     if (cfg.vin[0] && g_ev_profile == nullptr) {
         select_ev_profile(cfg.vin);
     }
+
+    // AUT-441: capture diagnostic snapshots while the ECU is awake.
+    if (dtc_read_now()) {
+        dtc_store_save();
+        ble.publishDtc(dtc_text());
+        if (dtc_n > 0) freeze_read_now();
+    }
+    readiness_read_now();
+    mode6_read_now();
 
     uint32_t quiet = 0;
     uint32_t rows = 0;
@@ -312,11 +472,28 @@ static void run_trip() {
             int16_t pack_a = (int16_t)(have_ev ? ev_vals[EV_CH_PACK_I] : 0);
             uint8_t ev_mode = have_ev ? classify_ev_mode(rpm_val, pack_a) : 0;
 
+            // AUT-441: extended live PIDs streamed over BLE every sample.
+            autobrain::LivePids live = {};
+            live.rpm = rpm_val;
+            live.speed = speed_val;
+            if (have_rpm || have_spd) {
+                uint8_t c_resp[8], l_resp[8], m_resp[8], t_resp[8], i_resp[8];
+                if (pid_request(0x05, c_resp)) live.coolant = pid_coolant(c_resp[2]);
+                if (pid_request(0x04, l_resp)) live.load = pid_load(l_resp[2]);
+                if (pid_request(0x10, m_resp))
+                    live.maf_x100 = pid_maf_x100(m_resp[2], m_resp[3]);
+                if (pid_request(0x11, t_resp)) live.throttle = pid_throttle(t_resp[2]);
+                if (pid_request(0x0F, i_resp)) live.intake_c = pid_intake_temp(i_resp[2]);
+                char stream[128];
+                autobrain::format_live_json(live, stream, sizeof stream);
+                ble.publishLive(stream);
+            }
+
             if (have_rpm || have_spd || acc || gps_moving || have_fuel) {
                 char row[96];
                 format_trip_row(row, sizeof row, rtc.unixTime(),
                                 rpm_val, speed_val,
-                                0, 0, lat, lon,
+                                live.coolant, live.throttle, lat, lon,
                                 (uint8_t)(have_ev ? ev_vals[EV_CH_SOC] / 100 : 0),
                                 (uint16_t)(have_ev ? ev_vals[EV_CH_PACK_V] / 100 : 0),
                                 pack_a,
@@ -328,9 +505,13 @@ static void run_trip() {
                 // Refresh the stored-code snapshot periodically while the
                 // bus is alive (AUT-1573) — codes are unreadable once the
                 // engine is off, so this window is the only chance.
-                if (++rows % DTC_POLL_ROWS == 0 && dtc_read_now()) {
-                    dtc_store_save();
-                    ble.publishDtc(dtc_text());
+                if (++rows % DTC_POLL_ROWS == 0) {
+                    if (dtc_read_now()) {
+                        dtc_store_save();
+                        ble.publishDtc(dtc_text());
+                        if (dtc_n > 0) freeze_read_now();
+                    }
+                    readiness_read_now();
                 }
             }
         } else if (digitalRead(ACC_PIN) == HIGH || gps_moving) {
@@ -422,6 +603,7 @@ void setup() {
     }
     trips.begin();
     LittleFS.mkdir("/dtc");
+    LittleFS.mkdir("/diag");
     // Load the last snapshot so the app can read/clear codes even parked.
     if (LittleFS.exists("/dtc/current.txt")) {
         File f = LittleFS.open("/dtc/current.txt", "r");
@@ -436,6 +618,13 @@ void setup() {
         }
         if (f) f.close();
     }
+    // AUT-441: load persisted freeze/readiness/Mode 6 snapshots for app sync.
+    if (diag_read_file(DIAG_FREEZE_PATH, g_freeze_json, sizeof g_freeze_json))
+        g_freeze_valid = true;
+    if (diag_read_file(DIAG_READINESS_PATH, g_readiness_json,
+                       sizeof g_readiness_json))
+        g_readiness_valid = true;
+    diag_read_file(DIAG_MODE6_PATH, g_mode6_json, sizeof g_mode6_json);
     g_dtc_clear_hook = dtc_clear_now;
     can_init();
     // GPS is intentionally not started here: it is powered up (gps_start) only
@@ -458,6 +647,9 @@ void setup() {
         Serial.println("wifi not configured — BLE provisioning window open");
         ble.begin(APP_NAME);
         ble.publishDtc(dtc_text());
+        if (g_freeze_valid) ble.publishFreeze(g_freeze_json);
+        if (g_readiness_valid) ble.publishReadiness(g_readiness_json);
+        ble.publishMode6(g_mode6_json);
         uint32_t w0 = millis();
         while (millis() - w0 < PROVISION_WINDOW_MS) {
             Preferences chk;
