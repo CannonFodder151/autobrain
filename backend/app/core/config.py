@@ -313,6 +313,10 @@ class Settings(BaseSettings):
     # instance turns it on. When off, the app hides the licence/upgrade page.
     LICENSE_ENABLED: bool = False
 
+    # AUT-405 Phase 0: ownership insights pack + PDF export. Default off;
+    # disabled returns 404 so clients hide the entry. Rollback = unset flag.
+    INSIGHTS_PACK_ENABLED: bool = False
+
     # Community Garage (AUT-294/332). Two admin controls + federation hub.
     # SOCIAL_FEATURE_ENABLED gates the whole feature ("Disabled by your admin"
     # when off); SOCIAL_FEDERATION_ENABLED gates hub participation (off = the

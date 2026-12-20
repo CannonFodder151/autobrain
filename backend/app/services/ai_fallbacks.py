@@ -268,8 +268,8 @@ def predict_service_fallback(payload: dict) -> dict:
 
 # --- Valuation (Resale) ---------------------------------------------------
 
-def estimate_value_fallback(payload: dict) -> dict:
-    """Deterministic valuation based on make/model/year/km heuristics."""
+def estimate_value_breakdown(payload: dict) -> dict:
+    """Deterministic valuation components (used by fallback + insights drivers)."""
     make = (payload.get("make") or "").strip().lower()
     model = (payload.get("model") or "").strip().lower()
     year = payload.get("year") or 2020
@@ -292,13 +292,30 @@ def estimate_value_fallback(payload: dict) -> dict:
     condition_adjustment = {"excellent": 1.1, "good": 1.0, "fair": 0.9, "poor": 0.8}.get(condition, 1.0)
 
     estimated_value = base_value * depreciation * km_adjustment * condition_adjustment
-    low = estimated_value * 0.85
-    high = estimated_value * 1.15
-
     return {
-        "estimated_value": round(estimated_value),
-        "low": round(low),
-        "high": round(high),
+        "make": make,
+        "model": model,
+        "year": year,
+        "odometer_km": odometer_km,
+        "condition": condition,
+        "base_value": base_value,
+        "age_years": age,
+        "depreciation": depreciation,
+        "km_adjustment": km_adjustment,
+        "condition_adjustment": condition_adjustment,
+        "estimated_value": estimated_value,
+        "low": estimated_value * 0.85,
+        "high": estimated_value * 1.15,
+    }
+
+
+def estimate_value_fallback(payload: dict) -> dict:
+    """Deterministic valuation based on make/model/year/km heuristics."""
+    b = estimate_value_breakdown(payload)
+    return {
+        "estimated_value": round(b["estimated_value"]),
+        "low": round(b["low"]),
+        "high": round(b["high"]),
         "currency": "AUD",
         "confidence": 0.65,
         "model": "rule-based-fallback",
