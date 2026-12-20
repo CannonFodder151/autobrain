@@ -265,6 +265,46 @@ void main() {
     expect(result, isTrue);
   });
 
+  test('IngestionApi request shapes match the AUT-1563 backend contract',
+      () async {
+    final api = _FakeApi();
+    final ing = IngestionApi(api);
+
+    await ing.applyReceiptToFuel(
+      'v1',
+      'r1',
+      date: '2026-12-01',
+      odometerKm: 42000,
+      litres: 40,
+      pricePerLitre: 2.1,
+      totalCost: 84,
+      station: 'BP',
+      isFullTank: false,
+    );
+    expect(api.lastPostPath, '/vehicles/v1/receipts/r1/apply-to-fuel');
+    expect(api.lastPost?['fill_date'], '2026-12-01');
+    expect(api.lastPost?.containsKey('date'), isFalse);
+    expect(api.lastPost?['total_cost'], 84);
+    expect(api.lastPost?['is_full_tank'], isFalse);
+
+    await ing.applyReceiptToService(
+      'v1',
+      'r1',
+      serviceType: 'scheduled',
+      serviceDate: '2026-12-02',
+      odometerKm: 42100,
+      workshop: 'Repco',
+      notes: 'Brakes',
+    );
+    expect(api.lastPostPath, '/vehicles/v1/receipts/r1/apply-to-service');
+    expect(api.lastPost?['service_date'], '2026-12-02');
+    expect(api.lastPost?['odometer_km'], 42100);
+
+    // `date` is required by GET /ingestion/duplicates; skip the call when absent.
+    expect(await ing.duplicateHints('v1', kind: 'service'), isEmpty);
+    expect(api.calls.where((c) => c.contains('ingestion/duplicates')), isEmpty);
+  });
+
   testWidgets(
       'CSV import previews rows/errors/duplicates then commits and shows summary',
       (tester) async {

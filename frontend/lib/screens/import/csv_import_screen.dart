@@ -50,7 +50,7 @@ class _CsvImportScreenState extends State<CsvImportScreen> {
 
   String get _defaultHeaders => _kind == 'fuel'
       ? 'fill_date,odometer_km,litres,price_per_litre,total_cost,is_full_tank,notes'
-      : 'service_date,odometer_km,service_type,workshop,cost,notes';
+      : 'service_date,odometer_km,service_type,description,workshop,cost,currency,notes';
 
   String get _activeHeaders {
     final p = _preview;

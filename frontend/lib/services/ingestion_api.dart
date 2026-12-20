@@ -40,7 +40,7 @@ class IngestionApi {
     return getReceipt(vehicleId, receiptId);
   }
 
-  Future<Receipt?> applyReceiptToService(
+  Future<void> applyReceiptToService(
     String vehicleId,
     String receiptId, {
     required String serviceType,
@@ -50,7 +50,7 @@ class IngestionApi {
     String? notes,
     bool addPartsToInventory = true,
   }) async {
-    final data = await _api.post(
+    await _api.post(
       '${_receipts(vehicleId)}/$receiptId/apply-to-service',
       {
         'service_type': serviceType,
@@ -61,12 +61,11 @@ class IngestionApi {
         'add_parts_to_inventory': addPartsToInventory,
       },
     );
-    return data is Map
-        ? Receipt.fromJson(Map<String, dynamic>.from(data))
-        : null;
   }
 
-  Future<Receipt?> applyReceiptToFuel(
+  /// Backend returns the created FuelLog (not a Receipt); callers only need
+  /// success/failure.
+  Future<void> applyReceiptToFuel(
     String vehicleId,
     String receiptId, {
     required String date,
@@ -77,10 +76,9 @@ class IngestionApi {
     String? station,
     bool isFullTank = true,
   }) async {
-    final data = await _api.post(
+    await _api.post(
       '${_receipts(vehicleId)}/$receiptId/apply-to-fuel',
       {
-        'date': date,
         'fill_date': date,
         'odometer_km': odometerKm,
         'litres': litres,
@@ -90,9 +88,6 @@ class IngestionApi {
         'is_full_tank': isFullTank,
       },
     );
-    return data is Map
-        ? Receipt.fromJson(Map<String, dynamic>.from(data))
-        : null;
   }
 
   Future<List<DuplicateCandidate>> duplicateHints(
@@ -102,9 +97,10 @@ class IngestionApi {
     double? total,
     int? odometerKm,
   }) async {
+    if (date == null || date.trim().isEmpty) return const [];
     final q = <String, String>{
       'kind': kind,
-      if (date != null && date.trim().isNotEmpty) 'date': date.trim(),
+      'date': date.trim(),
       if (total != null) 'total': total.toStringAsFixed(2),
       if (odometerKm != null && odometerKm > 0) 'odometer_km': '$odometerKm',
     };
