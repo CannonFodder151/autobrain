@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.337] - 2026-12-20
+
 ### Added (AUT-1649)
 - feat(coverage): publish versioned coverage registry v1 (`GET /api/v1/coverage/matrix`, generic-only with explicit `enhanced: none`) and `enhanced_coverage_enabled` feature flag default OFF for AUT-401 Phase 0
 
