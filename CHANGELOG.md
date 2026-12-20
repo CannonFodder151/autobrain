@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1645)
+- fix(obd): gate session read/export and snapshot read endpoints (sessions, samples, export, freeze-frames, readiness, mode6) on `user.obd_enabled` — disabled owners now get 403
+
 ## [0.3.337] - 2026-12-20
 
 ### Added (AUT-1649)
