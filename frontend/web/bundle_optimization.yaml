@@ -1,0 +1,76 @@
+# Flutter Web Bundle Optimization Configuration
+# This file documents the optimization strategies for reducing bundle size
+
+# Tree Shaking Configuration
+# Enable aggressive tree shaking in pubspec.yaml:
+# flutter:
+#   generate: true
+#   tree-shake-icons: true
+
+# Code Splitting Strategy
+# 1. Lazy-load heavy screens using deferred imports
+# 2. Split by feature modules
+# 3. Use `flutter build web --release --web-renderer canvaskit --dart-define=FLUTTER_WEB_CANVASKIT_URL=https://unpkg.com/canvaskit-wasm@latest/bin/`
+
+# Asset Optimization
+# - Use WebP for images (better compression)
+# - Use SVG for icons and illustrations
+# - Compress fonts with subsetting
+# - Enable gzip/brotli compression on server
+
+# Font Optimization
+# - Use variable fonts where possible
+# - Subset fonts to only include used characters
+# - Preload critical fonts
+# - Use font-display: swap
+
+# Code Optimization
+# - Avoid large dependencies (use smaller alternatives)
+# - Use const constructors extensively
+# - Minimize runtime type checks
+# - Use code generation instead of reflection
+
+# Recommended Build Command:
+# flutter build web --release \
+#   --web-renderer canvaskit \
+#   --dart-define=FLUTTER_WEB_CANVASKIT_URL=https://unpkg.com/canvaskit-wasm@latest/bin/ \
+#   --tree-shake-icons \
+#   --pwa-strategy=offline-first
+
+# Bundle Analysis:
+# flutter build web --analyze-size
+
+# Deferred Loading Example:
+# import 'screens/heavy_screen.dart' deferred as heavy_screen;
+# 
+# void loadHeavyScreen() async {
+#   await heavy_screen.loadLibrary();
+#   Navigator.push(context, MaterialPageRoute(builder: (_) => heavy_screen.HeavyScreen()));
+# }
+
+# Lazy Loading Widgets:
+# class LazyWidget extends StatelessWidget {
+#   final Future<Widget> Function() loader;
+#   final Widget placeholder;
+#   
+#   const LazyWidget({required this.loader, this.placeholder = const CircularProgressIndicator()});
+#   
+#   @override
+#   Widget build(BuildContext context) {
+#     return FutureBuilder<Widget>(
+#       future: loader(),
+#       builder: (context, snapshot) {
+#         if (snapshot.hasData) return snapshot.data!;
+#         return placeholder;
+#       },
+#     );
+#   }
+# }
+
+# Performance Budget Targets:
+# - Initial JS bundle: < 500KB gzipped
+# - Total JS bundle: < 2MB gzipped
+# - WASM bundle: < 3MB gzipped
+# - First Contentful Paint: < 1.5s
+# - Time to Interactive: < 3.5s
+# - Lighthouse Performance Score: > 90
