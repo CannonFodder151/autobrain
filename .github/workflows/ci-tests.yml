@@ -33,7 +33,7 @@ jobs:
           POSTGRES_PASSWORD: autobrain
           POSTGRES_DB: autobrain
         ports:
-          - "5432:5432"
+          - 5432/tcp
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -54,10 +54,51 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run health_demo test (the CI gate)
+      - name: AUT-1467 — no merge-conflict markers in shipped source
+        run: |
+          set -euo pipefail
+          if grep -R -n -E '^(<<<<<<<|=======|>>>>>>>)' backend/app ai/app; then
+            echo "::error::merge-conflict markers found in app source"
+            exit 1
+          fi
+          echo "no conflict markers"
+
+      - name: AUT-1467 — compileall backend/app
+        working-directory: backend
+        run: python -m compileall -q app
+
+      - name: AUT-1467 — import app.main (catches import-time SyntaxError/NameError)
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          SECRET_KEY: "ci-test-secret"
+          ENVIRONMENT: "development"
+          POSTGRES_USER: "ci-test-postgres-user"
+          POSTGRES_PASSWORD: "ci-test-postgres-password"
+          POSTGRES_DB: "ci-test-postgres-db"
+          MINIO_ACCESS_KEY: "ci-test-minio-access-key"
+          MINIO_SECRET_KEY: "ci-test-minio-secret-key"
+          MINIO_BUCKET: "ci-test-minio-bucket"
+        run: python -c "import app.main; print('app.main imported OK')"
+
+      - name: AUT-1467 — passkey unit tests
+        working-directory: backend
+        env:
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          SECRET_KEY: "ci-test-secret"
+          ENVIRONMENT: "development"
+          POSTGRES_USER: "ci-test-postgres-user"
+          POSTGRES_PASSWORD: "ci-test-postgres-password"
+          POSTGRES_DB: "ci-test-postgres-db"
+          MINIO_ACCESS_KEY: "ci-test-minio-access-key"
+          MINIO_SECRET_KEY: "ci-test-minio-secret-key"
+          MINIO_BUCKET: "ci-test-minio-bucket"
+        run: pytest tests/test_aut3447_passkey.py tests/test_f7e8d9c0b1a2_passkey_unique.py -q --maxfail=1 --tb=short
+
+      - name: Run health_demo test (the CI gate)
+        working-directory: backend
+        env:
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -72,7 +113,7 @@ jobs:
       - name: Collect backend tests (no silent import errors)
         working-directory: backend
         env:
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -90,7 +131,7 @@ jobs:
       - name: Run full backend test suite
         working-directory: backend
         env:
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -229,7 +270,7 @@ jobs:
           POSTGRES_PASSWORD: autobrain
           POSTGRES_DB: postgres
         ports:
-          - "5432:5432"
+          - 5432/tcp
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -253,8 +294,8 @@ jobs:
       - name: Migration chain reaches head; migration-only changes apply
         working-directory: backend
         env:
-          ALEMBIC_TEST_ADMIN_URL: "postgresql://autobrain:autobrain@localhost:5432/postgres"
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          ALEMBIC_TEST_ADMIN_URL: "postgresql://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/postgres"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
