@@ -11,6 +11,10 @@ Live OBD-II logging via a Bluetooth OBD2 adapter is an in-progress roadmap item 
 > library + manual VIN entry remain. Sections below marked "shipped" that
 > describe the generic adapter are historical.
 
+See the versioned [Tested-Adapter Catalog](./tested-adapters.md) for supported
+and legacy adapter statuses, known issues, non-affiliate purchase links, and
+known bad-clone identifiers.
+
 ## Phone-free trip logging (firmware PoC)
 
 See [`README.md`](https://github.com/CannonFodder151/autobrain-obd2-diy) and `DECISION.md` in the private firmware repo `CannonFodder151/autobrain-obd2-diy` for the full build-vs-buy picture (AUT-363 research → AUT-369 firmware PoC). Short version: ESP32 DIY board (US$15–30) with TWAI CAN + DS3231 RTC captures phone-dead trips to on-board flash; Freematics ONE+ (US$135) is the reference buy path. Firmware is written and compile-verified for the DIY path.
