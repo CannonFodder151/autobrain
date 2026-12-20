@@ -15,11 +15,12 @@ from app.models.vehicle import Vehicle
 
 
 class _FakeUser:
-    def __init__(self, user_id: str, *, obd_enabled: bool = True) -> None:
+    def __init__(self, user_id: str, *, obd_enabled: bool = True, role: str = "user") -> None:
         self.id = user_id
         self.is_active = True
         self.token_version = 0
         self.obd_enabled = obd_enabled
+        self.role = role
 
 
 class _FakeVehicle:
@@ -63,8 +64,8 @@ class _StubDB:
         return None
 
 
-def _setup(*, obd_enabled: bool = True, status: str = "active"):
-    user = _FakeUser("alice-ws", obd_enabled=obd_enabled)
+def _setup(*, obd_enabled: bool = True, role: str = "user", status: str = "active"):
+    user = _FakeUser("alice-ws", obd_enabled=obd_enabled, role=role)
     vehicle = _FakeVehicle(user.id)
     session = _FakeSession(vehicle.id, status=status)
     db = _StubDB(user, vehicle, session)
@@ -120,6 +121,14 @@ def test_ws_rejects_disabled_vehicle_and_stopped_session() -> None:
     try:
         bad = ctx["url"].replace(ctx["sid"], "missing-session")
         _expect_close(client, bad + f"?token={ctx['token']}", 4404)
+    finally:
+        _close(client)
+
+
+def test_ws_rejects_demo_role() -> None:
+    client, _, ctx = _setup(role="demo")
+    try:
+        _expect_close(client, ctx["url"] + f"?token={ctx['token']}", 4403)
     finally:
         _close(client)
 

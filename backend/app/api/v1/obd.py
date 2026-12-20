@@ -451,7 +451,7 @@ async def live_session_ws(
     except HTTPException:
         await ws.close(code=4404)
         return
-    if not user.obd_enabled:
+    if user.role == "demo" or not user.obd_enabled:
         await ws.close(code=4403)
         return
     session = await db.get(ObdSession, session_id)
