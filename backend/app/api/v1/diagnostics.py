@@ -21,8 +21,10 @@ from app.schemas.diagnostic import (
     DiagnosticRequest,
     DiagnosticResponse,
 )
+from app.schemas.obd import CoverageOut
 from app.services.ai_client import run_diagnostics
 from app.services.ai_fallbacks import diagnose_fallback
+from app.services.obd_coverage import add_coverage_event, compute_coverage
 from app.services.obd_dtc import enrich_codes
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/diagnostics", tags=["diagnostics"])
@@ -51,6 +53,14 @@ async def diagnose(
 ) -> DiagnosticResponse:
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     await require_ai_vehicle(db, vehicle, user)
+    enhanced = payload.requested_coverage == "enhanced"
+    coverage = compute_coverage(
+        vehicle,
+        enhanced_requested=enhanced,
+        adapter_supported=payload.adapter_supported,
+        firmware_supported=payload.firmware_supported,
+        runtime_reason=payload.runtime_reason,
+    )
     context = payload.vehicle_context or {}
     context.setdefault("vehicle", {
         "make": vehicle.make, "model": vehicle.model, "year": vehicle.year,
@@ -76,10 +86,15 @@ async def diagnose(
         parts_needed=json.dumps(result.get("parts_needed", [])),
     )
     db.add(record)
+    if enhanced:
+        add_coverage_event(db, "enhanced_request", vehicle, coverage)
+        if coverage["tier"] == "limited":
+            add_coverage_event(db, "unsupported_enhanced_request", vehicle, coverage)
+    add_coverage_event(db, "tier_shown", vehicle, coverage)
     await db.commit()
     await db.refresh(record)
     queue_embedding("diagnostic", str(record.id))
-    return DiagnosticResponse(**result)
+    return DiagnosticResponse(**{**result, "coverage": CoverageOut(**coverage)})
 
 
 @router.get("", response_model=list[DiagnosticOut])

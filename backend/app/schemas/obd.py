@@ -1,9 +1,26 @@
 """OBD-II code, live session and snapshot schemas."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+
+class CoverageOut(BaseModel):
+    tier: Literal["generic", "enhanced", "limited"]
+    reasonCode: str | None = None
+    reasonMessage: str | None = None
+    coverageVersion: str
+    descriptionSource: Literal[
+        "manufacturer", "generic_dictionary", "generic_pattern_fallback"
+    ] | None = None
+
+
+class CoverageMetricsOut(BaseModel):
+    coverageVersion: str
+    pctSessionsWithEnhancedData: float
+    unsupportedRequestRate: float
+    vehiclesCovered: int
 
 
 class ObdCodeCreate(BaseModel):
@@ -22,6 +39,8 @@ class ObdCodeOut(BaseModel):
     vehicle_id: str
     code: str
     description: str | None
+    descriptionSource: str | None = None
+    coverage: CoverageOut | None = None
     source: str
     is_resolved: bool
     created_at: datetime
@@ -36,6 +55,7 @@ class ObdVinRequest(BaseModel):
 class ObdSettingsOut(BaseModel):
     enabled: bool
     auto_connect: bool
+    coverage: CoverageOut | None = None
 
 
 class ObdCodesReadRequest(BaseModel):
@@ -92,6 +112,7 @@ class ObdSessionOut(BaseModel):
     status: str
     started_at: datetime
     ended_at: datetime | None
+    coverage: CoverageOut | None = None
 
     model_config = {"from_attributes": True}
 

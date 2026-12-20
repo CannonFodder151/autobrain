@@ -81,15 +81,15 @@ GENERIC_DTC_DESCRIPTIONS: dict[str, str] = {
 }
 
 
+# Phase 0: no licensed manufacturer-specific definitions are ingested.
+MANUFACTURER_DTC_DESCRIPTIONS: dict[str, str] = {}
+
+
 def normalize_dtc(code: str) -> str:
     return (code or "").strip().upper()
 
 
-def describe_dtc(code: str) -> str:
-    """Return a readable description for a generic DTC code."""
-    code = normalize_dtc(code)
-    if code in GENERIC_DTC_DESCRIPTIONS:
-        return GENERIC_DTC_DESCRIPTIONS[code]
+def _describe_fallback(code: str) -> str:
     if not _DTC_RE.match(code):
         return f"Unrecognized diagnostic trouble code {code}"
 
@@ -122,6 +122,29 @@ def describe_dtc(code: str) -> str:
     return "Network communication fault"
 
 
+def describe_dtc_with_source(code: str) -> tuple[str, str]:
+    """Return (description, provenance) for a DTC code.
+
+    Provenance is one of ``manufacturer``, ``generic_dictionary`` or
+    ``generic_pattern_fallback``.
+    """
+    code = normalize_dtc(code)
+    if code in MANUFACTURER_DTC_DESCRIPTIONS:
+        return MANUFACTURER_DTC_DESCRIPTIONS[code], "manufacturer"
+    if code in GENERIC_DTC_DESCRIPTIONS:
+        return GENERIC_DTC_DESCRIPTIONS[code], "generic_dictionary"
+    return _describe_fallback(code), "generic_pattern_fallback"
+
+
+def description_source_for(code: str) -> str:
+    return describe_dtc_with_source(code)[1]
+
+
+def describe_dtc(code: str) -> str:
+    """Return a readable description for a generic DTC code."""
+    return describe_dtc_with_source(code)[0]
+
+
 def enrich_codes(codes: list[str]) -> list[dict[str, str]]:
     """Return unique normalized codes with descriptions, preserving order."""
     seen: set[str] = set()
@@ -132,4 +155,22 @@ def enrich_codes(codes: list[str]) -> list[dict[str, str]]:
             continue
         seen.add(code)
         out.append({"code": code, "description": describe_dtc(code)})
+    return out
+
+
+def enrich_codes_with_provenance(codes: list[str]) -> list[dict[str, str]]:
+    """Like ``enrich_codes`` but includes ``descriptionSource`` provenance."""
+    seen: set[str] = set()
+    out: list[dict[str, str]] = []
+    for raw in codes:
+        code = normalize_dtc(raw)
+        if not code or code in seen:
+            continue
+        seen.add(code)
+        description, source = describe_dtc_with_source(code)
+        out.append({
+            "code": code,
+            "description": description,
+            "descriptionSource": source,
+        })
     return out

@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, String, Text, func
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -74,4 +74,28 @@ class ObdSnapshot(Base):
     data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     captured_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, server_default=func.now(), nullable=False
+    )
+
+
+class ObdCoverageEvent(Base):
+    """Privacy-safe coverage telemetry (AUT-401 Phase 0).
+
+    Never stores a raw VIN; only make/model/year and a salted hash are kept.
+    """
+
+    __tablename__ = "obd_coverage_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    event: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+    tier: Mapped[str | None] = mapped_column(String(16))
+    reason_code: Mapped[str | None] = mapped_column(String(40))
+    description_source: Mapped[str | None] = mapped_column(String(32))
+    coverage_version: Mapped[str | None] = mapped_column(String(16))
+    vehicle_make: Mapped[str | None] = mapped_column(String(80))
+    vehicle_model: Mapped[str | None] = mapped_column(String(80))
+    vehicle_year: Mapped[int | None] = mapped_column(Integer)
+    vehicle_hash: Mapped[str | None] = mapped_column(String(64))
+    session_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now(), nullable=False, index=True
     )

@@ -5,7 +5,7 @@ from app.models.device import Device
 from app.models.dongle_firmware import DongleFirmware, DongleInstalledFirmware
 from app.models.vehicle import Vehicle, VehicleEvent
 from app.models.logbook import LogEntry
-from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
+from app.models.obd import ObdCode, ObdCoverageEvent, ObdSample, ObdSession, ObdSnapshot
 from app.models.service import ServiceRecord, ServiceItem
 from app.models.product_event import ProductEvent
 from app.models.fuel import FuelLog
@@ -46,6 +46,7 @@ __all__ = [
     "ObdSession",
     "ObdSample",
     "ObdSnapshot",
+    "ObdCoverageEvent",
     "ServiceRecord",
     "ServiceItem",
     "ProductEvent",

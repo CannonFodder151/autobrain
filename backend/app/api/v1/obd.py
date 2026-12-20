@@ -10,7 +10,7 @@ never silently on connect.
 import csv
 import io
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, Response
@@ -24,6 +24,8 @@ from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.schemas.obd import (
+    CoverageMetricsOut,
+    CoverageOut,
     FreezeFrameIn,
     FreezeFrameOut,
     LiveSampleIn,
@@ -44,10 +46,16 @@ from app.schemas.obd import (
     ReadinessOut,
 )
 from app.schemas.vehicle import VehicleOut
-from app.services.obd_dtc import describe_dtc, normalize_dtc
+from app.services.obd_coverage import (
+    add_coverage_event,
+    compute_coverage,
+    coverage_metrics,
+)
+from app.services.obd_dtc import describe_dtc, description_source_for, normalize_dtc
 from app.services.ownership import get_accessible_vehicle
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/obd", tags=["obd"])
+coverage_router = APIRouter(prefix="/obd", tags=["obd"])
 
 
 def _require_obd(user: User, vehicle: Vehicle) -> None:
@@ -72,6 +80,31 @@ def _sample_from_in(session_id: str, payload: LiveSampleIn) -> ObdSample:
     )
 
 
+def _code_out(row: ObdCode, vehicle: Vehicle) -> ObdCodeOut:
+    return ObdCodeOut(
+        id=row.id,
+        vehicle_id=row.vehicle_id,
+        code=row.code,
+        description=row.description,
+        descriptionSource=None if row.source == "manual" else description_source_for(row.code),
+        coverage=CoverageOut(**compute_coverage(vehicle)),
+        source=row.source,
+        is_resolved=row.is_resolved,
+        created_at=row.created_at,
+    )
+
+
+def _session_out(session: ObdSession, vehicle: Vehicle) -> ObdSessionOut:
+    return ObdSessionOut(
+        id=session.id,
+        vehicle_id=session.vehicle_id,
+        status=session.status,
+        started_at=session.started_at,
+        ended_at=session.ended_at,
+        coverage=CoverageOut(**compute_coverage(vehicle)),
+    )
+
+
 async def _get_session(db: AsyncSession, vehicle_id: str, session_id: str) -> ObdSession:
     session = await db.get(ObdSession, session_id)
     if not session or session.vehicle_id != vehicle_id:
@@ -85,8 +118,12 @@ async def obd_settings(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ObdSettingsOut:
-    await get_accessible_vehicle(db, vehicle_id, user)
-    return ObdSettingsOut(enabled=user.obd_enabled, auto_connect=user.obd_auto_connect)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    return ObdSettingsOut(
+        enabled=user.obd_enabled,
+        auto_connect=user.obd_auto_connect,
+        coverage=CoverageOut(**compute_coverage(vehicle)),
+    )
 
 
 @router.post("/vin", response_model=VehicleOut)
@@ -104,6 +141,46 @@ async def set_obd_vin(
     return vehicle
 
 
+# --- Coverage-aware diagnostics (AUT-401 Phase 0) ---
+
+@router.get("/coverage", response_model=CoverageOut)
+async def vehicle_coverage(
+    vehicle_id: str,
+    requested: Literal["generic", "enhanced"] = Query("generic"),
+    adapter_supported: bool | None = Query(default=None),
+    firmware_supported: bool | None = Query(default=None),
+    runtime_reason: Literal["module_no_response", "timeout"] | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CoverageOut:
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    _require_obd(user, vehicle)
+    enhanced = requested == "enhanced"
+    coverage = compute_coverage(
+        vehicle,
+        enhanced_requested=enhanced,
+        adapter_supported=adapter_supported,
+        firmware_supported=firmware_supported,
+        runtime_reason=runtime_reason,
+    )
+    if enhanced:
+        add_coverage_event(db, "enhanced_request", vehicle, coverage)
+        if coverage["tier"] == "limited":
+            add_coverage_event(db, "unsupported_enhanced_request", vehicle, coverage)
+    add_coverage_event(db, "tier_shown", vehicle, coverage)
+    await db.commit()
+    return CoverageOut(**coverage)
+
+
+
+@coverage_router.get("/coverage/metrics", response_model=CoverageMetricsOut)
+async def get_coverage_metrics(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CoverageMetricsOut:
+    return CoverageMetricsOut(**(await coverage_metrics(db)))
+
+
 # --- Fault codes ---
 
 
@@ -113,13 +190,13 @@ async def list_codes(
     q: str | None = Query(default=None, max_length=16),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[ObdCode]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+) -> list[ObdCodeOut]:
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     stmt = select(ObdCode).where(ObdCode.vehicle_id == vehicle_id)
     if q:
         stmt = stmt.where(ObdCode.code.ilike(f"%{q.upper()}%"))
     stmt = stmt.order_by(ObdCode.created_at.desc())
-    return list((await db.scalars(stmt)).all())
+    return [_code_out(row, vehicle) for row in (await db.scalars(stmt)).all()]
 
 
 @router.post("/codes", response_model=ObdCodeOut, status_code=201)
@@ -128,7 +205,7 @@ async def add_code(
     payload: ObdCodeCreate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
-) -> ObdCode:
+) -> ObdCodeOut:
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     _require_obd(user, vehicle)
     code = normalize_dtc(payload.code)
@@ -141,7 +218,7 @@ async def add_code(
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    return row
+    return _code_out(row, vehicle)
 
 
 @router.post("/codes/read", response_model=list[ObdCodeOut])
@@ -150,7 +227,7 @@ async def read_codes(
     payload: ObdCodesReadRequest,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
-) -> list[ObdCode]:
+) -> list[ObdCodeOut]:
     """Persist codes read from the vehicle, enriching missing descriptions."""
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     _require_obd(user, vehicle)
@@ -187,7 +264,7 @@ async def read_codes(
     await db.commit()
     for row in result:
         await db.refresh(row)
-    return result
+    return [_code_out(row, vehicle) for row in result]
 
 
 @router.post("/codes/clear", response_model=ObdClearOut)
@@ -220,8 +297,8 @@ async def update_code(
     payload: ObdCodeUpdate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
-) -> ObdCode:
-    await get_accessible_vehicle(db, vehicle_id, user)
+) -> ObdCodeOut:
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -229,7 +306,7 @@ async def update_code(
         setattr(code, key, value)
     await db.commit()
     await db.refresh(code)
-    return code
+    return _code_out(code, vehicle)
 
 
 @router.delete("/codes/{code_id}", status_code=204)
@@ -267,14 +344,18 @@ async def start_session(
     vehicle_id: str,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
-) -> ObdSession:
+) -> ObdSessionOut:
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     _require_obd(user, vehicle)
     session = ObdSession(vehicle_id=vehicle_id, status="active", started_at=datetime.now(timezone.utc))
     db.add(session)
     await db.commit()
     await db.refresh(session)
-    return session
+    coverage = compute_coverage(vehicle)
+    add_coverage_event(db, "session_started", vehicle, coverage, session_id=session.id)
+    add_coverage_event(db, "tier_shown", vehicle, coverage, session_id=session.id)
+    await db.commit()
+    return _session_out(session, vehicle)
 
 
 @router.get("/sessions", response_model=list[ObdSessionOut])
@@ -283,15 +364,15 @@ async def list_sessions(
     limit: int = Query(50, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[ObdSession]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+) -> list[ObdSessionOut]:
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     rows = await db.scalars(
         select(ObdSession)
         .where(ObdSession.vehicle_id == vehicle_id)
         .order_by(ObdSession.started_at.desc())
         .limit(limit)
     )
-    return list(rows.all())
+    return [_session_out(row, vehicle) for row in rows.all()]
 
 
 @router.get("/sessions/{session_id}", response_model=ObdSessionOut)
@@ -300,9 +381,10 @@ async def get_session(
     session_id: str,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> ObdSession:
-    await get_accessible_vehicle(db, vehicle_id, user)
-    return await _get_session(db, vehicle_id, session_id)
+) -> ObdSessionOut:
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    session = await _get_session(db, vehicle_id, session_id)
+    return _session_out(session, vehicle)
 
 
 @router.post("/sessions/{session_id}/stop", response_model=ObdSessionOut)
@@ -311,16 +393,19 @@ async def stop_session(
     session_id: str,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
-) -> ObdSession:
+) -> ObdSessionOut:
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     _require_obd(user, vehicle)
     session = await _get_session(db, vehicle_id, session_id)
     if session.status != "stopped":
         session.status = "stopped"
         session.ended_at = datetime.now(timezone.utc)
+        add_coverage_event(
+            db, "session_completed", vehicle, compute_coverage(vehicle), session_id=session.id
+        )
         await db.commit()
         await db.refresh(session)
-    return session
+    return _session_out(session, vehicle)
 
 
 @router.post("/sessions/{session_id}/samples", response_model=list[LiveSampleOut], status_code=201)
@@ -447,7 +532,7 @@ async def live_session_ws(
         await ws.close(code=4401)
         return
     try:
-        await get_accessible_vehicle(db, vehicle_id, user)
+        ws_vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     except HTTPException:
         await ws.close(code=4404)
         return
@@ -462,7 +547,10 @@ async def live_session_ws(
         await ws.close(code=4409)
         return
     await ws.accept()
-    await ws.send_json({"event": "connected", "payload": {"session_id": session.id}})
+    await ws.send_json({
+        "event": "connected",
+        "payload": {"session_id": session.id, "coverage": compute_coverage(ws_vehicle)},
+    })
     try:
         while True:
             raw = await ws.receive_text()

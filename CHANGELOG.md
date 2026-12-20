@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1651)
+- feat(obd): AUT-401 Phase 0 coverage-aware diagnostics API — versioned coverage (`coverage-v1`), honest `generic`/`enhanced`/`limited` tiers on OBD and diagnostic responses, explicit unsupported reason codes with user-safe messages, DTC description provenance labels, privacy-safe coverage telemetry (no raw VIN) with metric queries, and `ENHANCED_COVERAGE_ENABLED` feature flag (default off)
+
 ## [0.3.338] - 2026-12-20
 
 ### Added (AUT-1652)
