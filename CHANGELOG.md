@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.339] - 2026-12-20
+
 ### Fixed (AUT-856)
 - fix(ci): add pytest-cov to AI requirements for health score coverage gate
 
