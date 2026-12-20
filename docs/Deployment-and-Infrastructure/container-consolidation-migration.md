@@ -41,10 +41,44 @@ Rules:
 - Any future request to "tidy up" EP2 requires a new, explicit board directive
   from Nathan. This exception is only lifted by that directive.
 
+## Current Hosted Stack Architecture (EP5 — Oracle Cloud 152.69.188.133)
+
+**Portainer stack:** `autobrain-hosted` (stack 122, endpoint 5)  
+**Compose file:** `docker-compose.hosted.yml` (INLINE stack, GitConfig: null)  
+**Network:** `172.18.0.0/16` (static IPs: backend `.15`, frontend `.14`)  
+**Secrets:** bind-mounted from `/data/autobrain/secrets` (read-only, root:1000, 0640) via `docker/lib-load-secrets.sh` (AUT-1533)
+
+### Service List (9 long-running containers)
+
+| Service | Image | Ports | Key Details |
+|---------|-------|-------|-------------|
+| `postgres` | `pgvector/pgvector:pg17@sha256:ac08538c...` | 5432 (internal) | Healthcheck via TCP (`pg_isready -h 127.0.0.1`) |
+| `redis` | `redis:7.2.5-alpine@sha256:6aaf3f5e...` | 6379 (internal) | `requirepass` from secret file (AB-INFRA-004) |
+| `minio` | `quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z` | 9000, 9001 (console) | Quay mirror (Docker Hub rate limits); bucket init in entrypoint (AUT-1242/C2) |
+| `backend` | `ghcr.io/cannonfodder151/autobrain-backend:hosted@sha256:0c524c1e...` | 8000 (API), 8001 (AI) | Runs uvicorn (API + AI) + celery worker -B; `shm_size: 256m` for Chromium; static IP `.15` |
+| `dongle-server` | `ghcr.io/cannonfodder151/autobrain-dongle-server:hosted@sha256:c5768948...` | 8000 (internal) | Firmware distribution + serial whitelist (AUT-1673) |
+| `frontend` | `ghcr.io/cannonfodder151/autobrain-frontend:hosted@sha256:74691fe7...` | `127.0.0.1:8086:8080` | nginx-unprivileged; healthcheck probes backend `/health`; static IP `.14` |
+| `hub` | `ghcr.io/cannonfodder151/autobrain-federation-hub:hosted@sha256:d1d9bde1...` | 8000 (internal) | Community Garage federation (AUT-333); private repo/image |
+| `9router` | `decolua/9router:0.5.55@sha256:f00fe389...` | `0.0.0.0:20128:20128` | AI router; firewall allows internal subnet + dev egress IP only (AUT-1754) |
+| `backup` | `ghcr.io/cannonfodder151/autobrain-backup:hosted@sha256:e76fac3c...` | `127.0.0.1:8080:8080` | Backup GUI; renamed from `autobrain-backup` (AUT-3944) |
+
+**Excluded:** `gh-runner` runs as separate Portainer stack `gh-runner-autobrain-arm64` (stack 123) on the external `autobrain-hosted_default` network (AUT-4911).
+
+### Image Pinning & Deployment
+
+- All app images are **digest-pinned** (AUT-5132/AUT-5669). Pins advance when `build-hosted.yml` publishes fresh multi-arch (amd64+arm64) digests and runs `scripts/update-compose-pins.py`.
+- Portainer stack 122 is an **INLINE stack** — it stores the compose verbatim. A `pullImage=true` redeploy re-resolves the same immutable digests; it does NOT fetch new images.
+- To ship new images you **must UPLOAD** the updated compose via `scripts/sync-compose-to-portainer.py` (the CI gate enforces this).
+
+### Network & Firewall
+
+- Default network subnet pinned to `172.18.0.0/16` (AUT-372) so nginx-proxy-manager (npm) caches a stable frontend IP.
+- 9router binds `0.0.0.0:20128` but host firewall (`fw-keeper`) restricts to internal docker subnet (`172.18.0.0/16`) + dev egress IP (`103.232.252.9`). Backend reaches it via docker DNS `http://9router:20128/v1`.
+
 ## Scope
 
 - **Target:** `docker-compose.hosted.yml` (Portainer stack `autobrain-hosted`,
-  endpoint 5, Oracle Cloud VM <HOSTED_VM_IP>).
+  endpoint 5, Oracle Cloud VM 152.69.188.133).
 - **Changes:**
   - Merge standalone Celery `worker` service into `backend` (AUT-3153).
   - Merge standalone `ai` gateway service into `backend` (AUT-3824).
@@ -98,17 +132,23 @@ Rules:
       command still exports it for `config.py` (which reads the plain var).
 - [ ] Confirm backup off-site keys are seeded:
       `backup_offsite_gui_key`, `backup_offsite_ingest_key`.
+- [ ] Confirm Store-native IAP (AUT-6078) secret files are seeded:
+      `iap_google_service_account_json`, `iap_apple_private_key`.
+      Defaults for `IAP_APPLE_ISSUER_ID` and `IAP_APPLE_KEY_ID` are in the compose
+      file; override via Portainer stack env if needed.
 
 ## Deploy (promotion order — do not skip tiers)
 
 1. **Demo** → verify `/health`, backend logs, Celery worker+beat startup,
    AI gateway on :8001, fuel-poll tasks, backup-offsite task, MinIO bucket private.
 2. **Default** → same verification.
-3. **Hosted** (Portainer EP5) → re-apply `docker-compose.hosted.yml` with
-   `pullImage=true` (via `scripts/upgrade-instances.sh` or the Portainer API),
-   then verify.
+3. **Hosted** (Portainer EP5) → upload the updated `docker-compose.hosted.yml`
+   to Portainer stack 122 (`autobrain-hosted`) via
+   `scripts/sync-compose-to-portainer.py` (or the Portainer UI), then redeploy
+   with `pullImage=true` and verify. Stack 122 is INLINE, so `pullImage=true`
+   alone reuses the previously uploaded compose and immutable digests.
 
-The compose re-apply removes the standalone `worker`, `ai`, `market-data`, `backup-agent` containers and recreates `backend` with the merged command.
+The compose update removes the standalone `worker`, `ai`, `market-data`, `backup-agent` containers and recreates `backend` with the merged command.
 
 ## Verify
 
@@ -131,6 +171,10 @@ The compose re-apply removes the standalone `worker`, `ai`, `market-data`, `back
       default `http://backup:8080`) or explicitly `http://backup:8080` — a
       stale `http://autobrain-backup:8080` override silently stops hourly
       pushes (AUT-3944).
+- [ ] `BACKUP_OFFSITE_HOST_ALLOWLIST` (AUT-3977) includes the backup host
+      (`backup` by default). If you override `BACKUP_OFFSITE_URL`, you must
+      also add the new hostname to this allowlist or the backend will refuse
+      to boot (fail-closed SSRF guard).
 - [ ] An hourly snapshot appears in the GUI backup list (task
       `offsite-backup-hourly`, `crontab(minute=0)`).
 - [ ] `python3 scripts/check-compose-consolidation.py` passes.
@@ -154,3 +198,8 @@ If the merged backend fails health or task execution:
 - **Align the dev `ai` service** to run the full `docker/ai/entrypoint.sh`
   (market-data + AI gateway) instead of the gateway-only command override,
   so dev parity matches prod/hosted.
+- **CI triage receiver removed (AUT-5718):** the dead `POST /api/v1/ci/webhook`
+  receiver and its `CI_TRIAGE_*`/`PAPERCLIP_*` env wiring were dropped from the
+  hosted backend config. CI triage is now woken exclusively by the Paperclip
+  routine trigger (`.github/workflows/ci-triage-webhook.yml` fires via
+  `secrets.CI_TRIAGE_WEBHOOK_URL`). Nothing POSTs to this backend for CI triage.
