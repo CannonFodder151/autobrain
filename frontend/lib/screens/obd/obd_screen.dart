@@ -69,7 +69,17 @@ class _ObdScreenState extends State<ObdScreen> {
           as Map<String, dynamic>;
       final bleId = await DongleSettings.loadBleId();
       final dongleCfg = await DongleSettings.load();
-      final coverage = CoverageInfo.fromPayload(codesRaw) ??
+      Object? coverageRaw;
+      try {
+        coverageRaw =
+            await api.get('/vehicles/${widget.vehicleId}/obd/coverage');
+      } catch (e) {
+        // Older backends may not expose the coverage endpoint yet — keep the
+        // existing generic flow rather than inferring a tier client-side.
+        debugPrint('ObdScreen coverage fetch failed: ${e.runtimeType}: $e');
+      }
+      final coverage = CoverageInfo.fromPayload(coverageRaw) ??
+          CoverageInfo.fromPayload(codesRaw) ??
           CoverageInfo.fromPayload(settingsRaw) ??
           CoverageInfo.fromPayload(vehicle);
       if (!mounted) return;
