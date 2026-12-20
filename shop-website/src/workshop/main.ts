@@ -11,10 +11,4 @@ document.addEventListener('DOMContentLoaded', () => {
       a.classList.add('active');
     });
   });
-
-  const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement | null;
-  if (dateInput) {
-    const today = new Date().toISOString().split('T')[0];
-    dateInput.min = today;
-  }
 });
