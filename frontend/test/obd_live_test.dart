@@ -356,6 +356,23 @@ void main() {
       expect(kml, contains('2 PID samples, 2 GPS fixes.'));
     });
 
+    test('CSV and KML redact GPS when includeLocation is false', () {
+      final r = ObdSessionRecorder();
+      r.start(at: t0);
+      r.add(sample(ts: t0), latitude: -33.8688, longitude: 151.2093);
+      final csv = r.toCsv(includeLocation: false);
+      expect(csv.split('\n').first,
+          'timestamp_utc,rpm,speed,coolant,load,maf,throttle,iat');
+      expect(csv, isNot(contains('latitude')));
+      expect(csv, isNot(contains('-33.8688')));
+      expect(csv, isNot(contains('151.2093')));
+      final kml = r.toKml(includeLocation: false);
+      expect(kml, isNot(contains('<LineString>')));
+      expect(kml, isNot(contains('151.2093')));
+      expect(kml, isNot(contains('-33.8688')));
+      expect(kml, contains('Location excluded. 1 PID samples.'));
+    });
+
     test('KML stays valid without GPS and excludes out-of-range fixes', () {
       final r = ObdSessionRecorder();
       r.start(at: t0);
@@ -597,6 +614,8 @@ void main() {
         },
         now: () => t0.add(Duration(seconds: locCalls)),
       );
+      expect(c.recordLocation, isFalse);
+      c.setRecordLocation(true);
       c.startRecording();
       await Future<void>.delayed(Duration.zero);
       expect(c.recording, isTrue);
@@ -621,12 +640,97 @@ void main() {
         locationProvider: () async => throw StateError('gps denied'),
         now: () => t0,
       );
+      c.setRecordLocation(true);
       c.startRecording();
       await Future<void>.delayed(Duration.zero);
       expect(c.latitude, isNull);
       c.recorder.add(sample(ts: t0));
       expect(c.recorder.sampleCount, 1);
       expect(c.recorder.samples.single.hasGps, isFalse);
+      c.dispose();
+    });
+
+    test('GPS recording is off by default (no location call or coords)',
+        () async {
+      final stream = StreamController<String>();
+      var locCalls = 0;
+      final c = ObdLiveController(
+        vehicleId: 'v1',
+        bleId: 'dev',
+        streamFactory: (_) => stream.stream,
+        locationProvider: () async {
+          locCalls++;
+          return {'latitude': -33.8, 'longitude': 151.2};
+        },
+        now: () => t0,
+      );
+      expect(c.recordLocation, isFalse);
+      c.startRecording();
+      await Future<void>.delayed(Duration.zero);
+      c.startLive();
+      stream.add('{"rpm":900}');
+      await Future<void>.delayed(Duration.zero);
+      expect(locCalls, 0);
+      expect(c.latitude, isNull);
+      expect(c.longitude, isNull);
+      expect(c.recorder.samples.single.hasGps, isFalse);
+      c.stopRecording();
+      final saved = <String, List<int>>{};
+      final exp = ObdLiveController(
+        vehicleId: 'v1',
+        exportSaver: (name, bytes) async => saved[name] = bytes,
+        now: () => t0,
+      );
+      exp.startRecording();
+      exp.recorder.add(sample(ts: t0), latitude: -33.8, longitude: 151.2);
+      exp.stopRecording();
+      await exp.shareRecording('csv');
+      expect(utf8.decode(saved.values.single), isNot(contains('-33.8')));
+      await exp.shareRecording('kml');
+      expect(utf8.decode(saved.values.last), isNot(contains('<LineString>')));
+      exp.setExportLocation(true);
+      await exp.shareRecording('kml');
+      expect(utf8.decode(saved.values.last), contains('<LineString>'));
+      await c.stopLive();
+      await stream.close();
+      c.dispose();
+      exp.dispose();
+    });
+
+    test('disabling GPS mid-recording clears coords and stops provider calls',
+        () async {
+      final stream = StreamController<String>();
+      var locCalls = 0;
+      var clock = t0;
+      final c = ObdLiveController(
+        vehicleId: 'v1',
+        bleId: 'dev',
+        streamFactory: (_) => stream.stream,
+        locationProvider: () async {
+          locCalls++;
+          return {'latitude': -33.8, 'longitude': 151.2};
+        },
+        now: () => clock,
+      );
+      c.setRecordLocation(true);
+      c.startRecording();
+      await Future<void>.delayed(Duration.zero);
+      expect(c.latitude, -33.8);
+      c.startLive();
+      stream.add('{"rpm":900}');
+      await Future<void>.delayed(Duration.zero);
+      expect(c.recorder.samples.single.hasGps, isTrue);
+      final callsBefore = locCalls;
+      clock = t0.add(const Duration(seconds: 10));
+      c.setRecordLocation(false);
+      expect(c.latitude, isNull);
+      expect(c.longitude, isNull);
+      stream.add('{"rpm":1200}');
+      await Future<void>.delayed(Duration.zero);
+      expect(locCalls, callsBefore);
+      expect(c.recorder.samples.last.hasGps, isFalse);
+      await c.stopLive();
+      await stream.close();
       c.dispose();
     });
 

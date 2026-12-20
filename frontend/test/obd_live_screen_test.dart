@@ -113,6 +113,69 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('GPS opt-in defaults off, shows indicator, redacts exports',
+      (tester) async {
+    final stream = StreamController<String>();
+    var locCalls = 0;
+    final saved = <String, List<int>>{};
+    final c = ObdLiveController(
+      vehicleId: 'v1',
+      bleId: 'dev',
+      streamFactory: (_) => stream.stream,
+      diagnosticsLoader: (_) async => const ObdDiagnosticsSnapshot(),
+      locationProvider: () async {
+        locCalls++;
+        return {'latitude': -33.8, 'longitude': 151.2};
+      },
+      exportSaver: (name, bytes) async => saved[name] = bytes,
+      now: () => t0,
+    );
+    await pumpScreen(tester, controller: c);
+    expect(find.text('Record GPS location'), findsOneWidget);
+    expect(find.textContaining('Off by default'), findsOneWidget);
+    expect(c.recordLocation, isFalse);
+
+    await tester.tap(find.byKey(const Key('record-toggle')));
+    await tester.pump();
+    expect(find.byKey(const Key('gps-recording-indicator')), findsNothing);
+    expect(locCalls, 0);
+
+    await tester.tap(find.byKey(const Key('gps-opt-in')));
+    await tester.pump();
+    await tester.pump();
+    expect(c.recordLocation, isTrue);
+    expect(c.latitude, -33.8);
+    expect(find.byKey(const Key('gps-recording-indicator')), findsOneWidget);
+    expect(find.text('GPS recording active'), findsOneWidget);
+
+    stream.add('{"rpm":900,"speed":10}');
+    await tester.pump();
+    await tester.pump();
+    expect(c.recorder.samples.single.hasGps, isTrue);
+
+    await tester.tap(find.byKey(const Key('record-toggle')));
+    await tester.pump();
+    expect(find.byKey(const Key('gps-recording-indicator')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('export-csv')));
+    await tester.pump();
+    final csv = utf8.decode(saved.values.single);
+    expect(csv, isNot(contains('latitude')));
+    expect(csv, isNot(contains('-33.8')));
+    expect(csv, isNot(contains('151.2')));
+
+    await tester.ensureVisible(find.byKey(const Key('export-location-toggle')));
+    await tester.tap(find.byKey(const Key('export-location-toggle')));
+    await tester.pump();
+    expect(c.exportLocation, isTrue);
+    await tester.tap(find.byKey(const Key('export-kml')));
+    await tester.pump();
+    expect(utf8.decode(saved.values.last), contains('<LineString>'));
+
+    unawaited(stream.close());
+    c.dispose();
+  });
+
   testWidgets('customize sheet toggles dashboard gauges and persists',
       (tester) async {
     final stream = StreamController<String>();
