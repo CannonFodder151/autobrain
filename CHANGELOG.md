@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.330] - 2026-12-20
+
 ### Fixed (AUT-1088)
 - fix(ci): respect CI `DATABASE_URL` in `backend/tests/conftest.py` (normalize to asyncpg, fall back to localhost:5432 instead of hardcoding 172.22.0.1:5433), fixing backend test connection failures
 
