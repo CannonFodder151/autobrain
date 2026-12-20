@@ -586,6 +586,10 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
       return const Center(child: CircularProgressIndicator());
     }
     return ListView(
+      // Hosted inside the OBD tab's scrolling ListView (AUT-1586): avoid an
+      // unbounded nested viewport.
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
         Card(

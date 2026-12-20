@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1586)
+- feat(obd): unsupported adapter/vehicle compatibility UX — guidance card for supported AutoBrain ESP32 BLE dongle + ISO 15765-4 CAN 11-bit vehicles, explicit "No supported adaptor found" empty state, and clear no-data message for unsupported protocols (manual VIN + fault-code library remain usable)
+
 ## [0.3.334] - 2026-12-20
 
 ### Security (AUT-1509)

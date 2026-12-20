@@ -256,6 +256,14 @@ class _ObdScreenState extends State<ObdScreen> {
   String get _adapterLabel =>
       'AutoBrain OBD2 ESP32 adaptor (${_bleId ?? 'not paired'})';
 
+  /// AUT-1586 / AUT-1585: accepted limitations surfaced verbatim in the UI.
+  static const _noObdDataStatus =
+      'No OBD data — this vehicle may use an unsupported protocol '
+      '(pre-2008 non-CAN or 29-bit CAN).';
+  static const _noAdaptorStatus =
+      'No supported AutoBrain adaptor found. Check the adaptor is powered on '
+      '(ignition on), within range, and is the AutoBrain OBD2 ESP32 adaptor.';
+
   /// One BLE pass: pull trips + codes, relay trips to the server with the
   /// stored device key, and save any new fault codes into the vehicle's
   /// library. [manual] runs the pairing flow when no dongle is confirmed yet;
@@ -299,14 +307,18 @@ class _ObdScreenState extends State<ObdScreen> {
 
       final saved = await _saveDeviceCodes(result.dtc);
       if (!mounted) return;
+      final noData =
+          result.trips.isEmpty && saved == 0 && result.dtc.trim().isEmpty;
       setState(() {
-        _adapterStatus = [
-          if (result.trips.isNotEmpty)
-            '${result.trips.length} trip(s): $relayed',
-          if (saved > 0) '$saved new code(s) saved',
-          if (result.trips.isEmpty && saved == 0 && result.dtc.isEmpty)
-            'Connected — nothing new on the adaptor.',
-        ].join(' · ');
+        _adapterStatus = noData
+            ? _noObdDataStatus
+            : [
+                if (result.trips.isNotEmpty)
+                  '${result.trips.length} trip(s): $relayed',
+                if (saved > 0) '$saved new code(s) saved',
+                if (result.trips.isEmpty && saved == 0)
+                  'Connected — no new codes on the adaptor.',
+              ].join(' · ');
         if (saved > 0) _load();
       });
     } catch (e) {
@@ -346,6 +358,7 @@ class _ObdScreenState extends State<ObdScreen> {
     try {
       final candidates = await DongleBle.scan();
       if (!mounted) return null;
+      if (candidates.isEmpty) return await _showNoAdaptorFound();
       final choice = await showDialog<DonglePeripheral>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -377,10 +390,36 @@ class _ObdScreenState extends State<ObdScreen> {
       );
       if (choice != null) await DongleSettings.saveBleId(choice.deviceId);
       return choice?.deviceId;
+    } on DongleBleNotFoundException {
+      if (!mounted) return null;
+      return _showNoAdaptorFound();
     } catch (e) {
       if (mounted) setState(() => _adapterStatus = _errorText(e));
       return null;
     }
+  }
+
+  /// AUT-1586: explicit empty state when no supported AutoBrain dongle is
+  /// found, instead of an empty picker or a silent failure.
+  Future<String?> _showNoAdaptorFound() async {
+    setState(() => _adapterStatus = _noAdaptorStatus);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('No supported adaptor found'),
+        content: const Text('No AutoBrain OBD2 ESP32 adaptor was found.\n\n'
+            'Check that:\n'
+            '• the adaptor is plugged in and powered on (ignition on);\n'
+            '• your phone is within range of the adaptor;\n'
+            '• it is the AutoBrain adaptor — commercial ELM327, OBDLink and '
+            'KiWi BLE adapters cannot be paired.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+    return null;
   }
 
   Future<void> _clearDeviceCodes() async {
@@ -502,6 +541,22 @@ class _ObdScreenState extends State<ObdScreen> {
                         ),
                       ),
                       if (_syncing) const LinearProgressIndicator(),
+                      const SizedBox(height: 8),
+                      const Card(
+                        child: ListTile(
+                          leading:
+                              Icon(Icons.info_outline, color: Colors.blueGrey),
+                          title:
+                              Text('Only the AutoBrain OBD2 ESP32 adaptor is '
+                                  'supported'),
+                          subtitle: Text(
+                              'Commercial ELM327, OBDLink and KiWi BLE '
+                              'adapters cannot be paired.\n'
+                              'Supported vehicles: 2008+ CAN 11-bit '
+                              '(ISO 15765-4, 500/250 kbps). Pre-2008 non-CAN '
+                              'and 29-bit CAN vehicles may show no OBD data.'),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       const Card(
                         child: ListTile(

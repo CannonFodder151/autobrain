@@ -104,3 +104,8 @@ class DongleBleException implements Exception {
   @override
   String toString() => message;
 }
+
+/// A scan completed but found no supported AutoBrain dongle (AUT-1586).
+class DongleBleNotFoundException extends DongleBleException {
+  DongleBleNotFoundException(super.message);
+}

@@ -153,9 +153,10 @@ class BleImpl {
       }
     }
     if (dongles.isEmpty) {
-      throw DongleBleException(
-          'No $_peripheralHint dongle found. Make sure it is powered on and '
-          'in range, then try again.');
+      throw DongleBleNotFoundException(
+          'No $_peripheralHint dongle found. Make sure it is powered on, '
+          'ignition on, and in range; only the AutoBrain OBD2 ESP32 adaptor '
+          'is supported.');
     }
     return [
       for (final r in dongles.values)
