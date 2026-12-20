@@ -3,10 +3,12 @@ and fuel, plus user-profile JSON export/import."""
 
 import csv
 import io
+import json
 import zipfile
+from datetime import date, datetime, timezone
 
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
@@ -27,13 +29,41 @@ def _photo_csv(photo_keys) -> str:
     return "; ".join(_photo_names(photo_keys))
 
 
-def export_zip(csv_bytes: bytes, images: dict[str, bytes]) -> bytes:
-    """Bundle a CSV (with image references) and the referenced image files."""
+SERVICE_EXPORT_SCHEMA_VERSION = "1.0"
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+def _iso(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            value = value.astimezone(timezone.utc)
+        return value.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(value)
+
+def export_zip(
+    csv_bytes: bytes,
+    images: dict[str, bytes],
+    manifest: dict | None = None,
+) -> bytes:
+    """Bundle a CSV (with image references), referenced images, and optional manifest."""
+    files = [("export.csv", csv_bytes)] + [(f"images/{name}", data) for name, data in images.items()]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("export.csv", csv_bytes)
-        for name, data in images.items():
-            zf.writestr(f"images/{name}", data)
+        for path, data in files:
+            zf.writestr(path, data)
+        if manifest is not None:
+            meta = dict(manifest)
+            modified_at = meta.get("generated_at") or utc_now_iso()
+            meta["files"] = [
+                {"path": path, "bytes": len(data), "modified_at": modified_at}
+                for path, data in files
+            ]
+            zf.writestr("manifest.json", json.dumps(meta, indent=2))
     return buf.getvalue()
 
 
@@ -51,16 +81,44 @@ def _items_text(r) -> str:
     return "; ".join(parts)
 
 
-def export_service_history_csv(records: list, label: str) -> bytes:
+def _items_breakdown(r) -> str:
+    """Structured item details for the appended CSV/PDF fields."""
+    if not getattr(r, "items", None):
+        return ""
+    parts = []
+    for it in r.items:
+        bits = [str(getattr(it, "name", "") or "")]
+        if getattr(it, "part_no", None):
+            bits.append(f"part_no={it.part_no}")
+        bits.append(f"qty={getattr(it, 'quantity', 1)}")
+        bits.append(f"unit_cost={getattr(it, 'unit_cost', 0.0)}")
+        bits.append(f"kind={getattr(it, 'kind', 'item')}")
+        parts.append(" | ".join(bits))
+    return "; ".join(parts)
+
+def export_service_history_csv(
+    records: list,
+    label: str,
+    generated_at: str | None = None,
+    schema_version: str = SERVICE_EXPORT_SCHEMA_VERSION,
+) -> bytes:
+    generated_at = generated_at or utc_now_iso()
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["AutoBrain Service History", label])
-    writer.writerow([])
-    writer.writerow(["Date", "Odometer (km)", "Type", "Workshop", "Cost", "Currency", "Items", "Notes", "Images"])
+    writer.writerow(["Generated At", generated_at, "Schema Version", schema_version])
+    writer.writerow(["Date", "Odometer (km)", "Type", "Workshop", "Cost", "Currency", "Items", "Notes", "Images",
+                     "ID", "Status", "Completed Date", "Created At", "Next Due (km)", "Next Due Date",
+                     "AI Prediction", "Item Breakdown"])
     for r in records:
         writer.writerow(
             [r.service_date, r.odometer_km, r.service_type, r.workshop or "",
-             r.cost, r.currency, _items_text(r), (r.notes or ""), _photo_csv(r.photo_keys)]
+             r.cost, r.currency, _items_text(r), (r.notes or ""), _photo_csv(r.photo_keys),
+             getattr(r, "id", ""), getattr(r, "status", ""),
+             _iso(getattr(r, "completed_date", None)), _iso(getattr(r, "created_at", None)),
+             getattr(r, "next_due_km", None) if getattr(r, "next_due_km", None) is not None else "",
+             _iso(getattr(r, "next_due_date", None)),
+             getattr(r, "ai_prediction", None) or "", _items_breakdown(r)]
         )
     return b"\xef\xbb\xbf" + buf.getvalue().encode("utf-8")
 
@@ -78,16 +136,51 @@ def _get_white_style():
     return WHITE_STYLE
 
 
-def export_service_history_pdf(records: list, label: str, rego: str = "") -> bytes:
+def export_service_history_pdf(
+    records: list,
+    label: str,
+    rego: str = "",
+    generated_at: str | None = None,
+    schema_version: str = SERVICE_EXPORT_SCHEMA_VERSION,
+) -> bytes:
     title = f"Service History — {label} — {rego}" if rego else f"Service History — {label}"
+    generated_at = generated_at or utc_now_iso()
+    rows = []
+    for r in records:
+        next_due = " / ".join(
+            str(v) for v in (
+                f"{r.next_due_km} km" if getattr(r, "next_due_km", None) is not None else "",
+                _iso(getattr(r, "next_due_date", None)),
+            ) if v
+        )
+        rows.append([
+            str(r.service_date), str(r.odometer_km), r.service_type,
+            r.workshop or "", f"{r.cost:,.2f} {r.currency}",
+            getattr(r, "status", "") or "", next_due, r.notes or "",
+        ])
+    details = []
+    for r in records:
+        details.extend([
+            Paragraph(f"Record ID: {getattr(r, 'id', '')}", getSampleStyleSheet()["BodyText"]),
+            Paragraph(
+                f"Completed: {_iso(getattr(r, 'completed_date', None))} | "
+                f"Created: {_iso(getattr(r, 'created_at', None))}",
+                getSampleStyleSheet()["BodyText"],
+            ),
+            Paragraph(f"AI prediction: {getattr(r, 'ai_prediction', None) or ''}",
+                      getSampleStyleSheet()["BodyText"]),
+            Paragraph(f"Item breakdown: {_items_breakdown(r)}",
+                      getSampleStyleSheet()["BodyText"]),
+            Spacer(1, 6),
+        ])
+    footer = f"Generated at: {generated_at} | Schema version: {schema_version}"
     return _pdf_table(
         title=title,
-        header=["Date", "Odometer (km)", "Type", "Workshop", "Cost", "Items"],
-        rows=[
-            [str(r.service_date), str(r.odometer_km), r.service_type,
-             r.workshop or "", f"{r.cost:,.2f} {r.currency}", _items_text(r)]
-            for r in records
-        ],
+        header=["Date", "Odometer (km)", "Type", "Workshop", "Cost", "Status", "Next Due", "Notes"],
+        rows=rows,
+        extra_story=details,
+        footer=footer,
+        use_landscape=True,
     )
 
 
@@ -115,9 +208,17 @@ def export_build_sheet_pdf(mods: list, label: str, rego: str = "") -> bytes:
     )
 
 
-def _pdf_table(title: str, header: list[str], rows: list[list]) -> bytes:
+def _pdf_table(
+    title: str,
+    header: list[str],
+    rows: list[list],
+    extra_story: list | None = None,
+    footer: str | None = None,
+    use_landscape: bool = False,
+) -> bytes:
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=28, rightMargin=28, topMargin=28, bottomMargin=28)
+    pagesize = landscape(A4) if use_landscape else A4
+    doc = SimpleDocTemplate(buf, pagesize=pagesize, leftMargin=28, rightMargin=28, topMargin=28, bottomMargin=32)
     styles = getSampleStyleSheet()
     story = [Paragraph(title, styles["Title"]), Spacer(1, 12)]
 
@@ -145,7 +246,18 @@ def _pdf_table(title: str, header: list[str], rows: list[list]) -> bytes:
         )
     )
     story.append(table)
-    doc.build(story)
+    if extra_story:
+        story.append(Spacer(1, 12))
+        story.extend(extra_story)
+    if footer:
+        def _draw_footer(canvas, _doc):
+            canvas.saveState()
+            canvas.setFont("Helvetica", 8)
+            canvas.drawString(28, 16, footer)
+            canvas.restoreState()
+        doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
+    else:
+        doc.build(story)
     return buf.getvalue()
 
 

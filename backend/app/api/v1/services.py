@@ -25,7 +25,13 @@ from app.schemas.service import (
 )
 from app.services.ai_client import predict_service
 from app.services.ai_fallbacks import predict_service_fallback
-from app.services.export import export_service_history_csv, export_service_history_pdf, export_zip
+from app.services.export import (
+    SERVICE_EXPORT_SCHEMA_VERSION,
+    export_service_history_csv,
+    export_service_history_pdf,
+    export_zip,
+    utc_now_iso,
+)
 from app.services.product_events import record_event
 from app.services.rate_limit import require_ai_rate_limit
 from app.services.service_records import (
@@ -116,22 +122,30 @@ async def export(
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     records = await list_completed_services(db, vehicle_id)
     label = f"{vehicle.make or ''} {vehicle.model or ''}".strip() or vehicle.nickname
+    generated_at = utc_now_iso()
+    # Minimal product telemetry: format, count, internal vehicle id only (no VIN/PII).
+    logger.info(
+        "service_history_exported",
+        format=fmt,
+        record_count=len(records),
+        vehicle_id=vehicle.id,
+    )
     if fmt == "csv":
-        content = export_service_history_csv(records, label)
+        content = export_service_history_csv(records, label, generated_at=generated_at)
         return Response(
             content=content,
             media_type="text/csv",
             headers={"Content-Disposition": f'attachment; filename="service-history-{vehicle.id}.csv"'},
         )
     if fmt == "pdf":
-        pdf = export_service_history_pdf(records, label, vehicle.rego or "")
+        pdf = export_service_history_pdf(records, label, vehicle.rego or "", generated_at=generated_at)
         return Response(
             content=pdf,
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="service-history-{vehicle.id}.pdf"'},
         )
-    # fmt == "zip": CSV (with Image column) + the receipt/scan images
-    content = export_service_history_csv(records, label)
+    # fmt == "zip": CSV (with Image column) + the receipt/scan images + manifest
+    content = export_service_history_csv(records, label, generated_at=generated_at)
     images: dict[str, bytes] = {}
     for r in records:
         for k in (r.photo_keys or []):
@@ -139,7 +153,14 @@ async def export(
                 images[k.rsplit("/", 1)[-1]] = await get_object(k)
             except Exception:
                 continue
-    zipped = export_zip(content, images)
+    manifest = {
+        "schema_version": SERVICE_EXPORT_SCHEMA_VERSION,
+        "generated_at": generated_at,
+        "vehicle_label": label,
+        "format": "zip",
+        "record_count": len(records),
+    }
+    zipped = export_zip(content, images, manifest=manifest)
     return Response(
         content=zipped,
         media_type="application/zip",
