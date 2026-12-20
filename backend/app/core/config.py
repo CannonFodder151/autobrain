@@ -155,6 +155,10 @@ class Settings(BaseSettings):
     REGO_RATE_LIMIT_PER_HOUR: int = 20
     REGO_RATE_WINDOW_SECONDS: int = 3600
 
+    # AUT-401 Phase 0: enhanced coverage rollout flag. Off = generic-only
+    # responses with an honest generic coverage badge; rollback is flag off.
+    ENHANCED_COVERAGE_ENABLED: bool = False
+
     # External providers (optional)
     REGO_LOOKUP_URL: str = ""
     REGO_LOOKUP_API_KEY: str = ""

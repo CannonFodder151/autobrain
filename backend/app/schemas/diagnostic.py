@@ -1,14 +1,21 @@
 """Diagnostic schemas."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.schemas.obd import CoverageOut
 
 
 class DiagnosticRequest(BaseModel):
     symptoms: str = Field(min_length=3, max_length=4000)
     vehicle_context: dict | None = None
     obd_codes: list[str] = []
+    requested_coverage: Literal["generic", "enhanced"] = "generic"
+    adapter_supported: bool | None = None
+    firmware_supported: bool | None = None
+    runtime_reason: Literal["module_no_response", "timeout"] | None = None
 
 
 class DiagnosticItem(BaseModel):
@@ -31,6 +38,7 @@ class DiagnosticResponse(BaseModel):
     parts_needed: list[str] = []
     recommended_actions: list[str] = []
     model: str  # which AI path produced it
+    coverage: CoverageOut | None = None
 
 
 class DiagnosticOut(BaseModel):
