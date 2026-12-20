@@ -134,10 +134,12 @@ services:
     # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
     # removed its Docker Hub images and quay.io/minio/minio requires auth, so
     # anonymous pulls fail ("access to the requested resource is not authorized").
-    # elestio/minio mirrors the official image layout (minio + mc, root user);
-    # this digest is an elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z
-    # (built 2025-10-15, Go 1.24.6), not a newer MinIO release.
-    image: elestio/minio@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
+    # AUT-1552: elestio/minio's arm64 manifest actually ships amd64 binaries
+    # (exec format error on the aarch64 Oracle VM hosted host), so it is
+    # unusable on EP5. pgsty/minio mirrors the official layout (minio + mc as
+    # mcli, /bin/sh) and its arm64 manifest carries genuine aarch64 binaries.
+    # Release RELEASE.2026-08-04T00-00-00Z; multi-arch index digest below.
+    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     restart: unless-stopped
     # AUT-1242-C2: bucket init folded into the server entrypoint to drop the
     # one-shot minio-init sidecar. Start minio in the background, wait for it
