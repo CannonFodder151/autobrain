@@ -54,6 +54,11 @@ jobs:
             if (p + 0 < 80) { printf "FAIL: obd_diag.h line coverage %.2f%% < 80%%\n", p; exit 1 }
             printf "PASS: obd_diag.h line coverage %.2f%% >= 80%%\n", p
           }'
+      - name: Bench simulator + soak parser checks (AUT-1600)
+        working-directory: firmware/esp32-diy/tools/bench
+        run: |
+          python3 ecu_sim.py --self-test
+          python3 test_bench.py
       - name: Upload gcov report
         if: always()
         uses: actions/upload-artifact@v4
