@@ -107,7 +107,7 @@ See [`openapi.json`](openapi.json) in the repo root for the full specification.
 |---------|-------|-------|
 | postgres | `pgvector/pgvector:pg17` (pinned by digest) | healthcheck `pg_isready`; volume `postgres-data` |
 | redis | `redis:7-alpine` | healthcheck `redis-cli ping`; volume `redis-data` |
-| minio | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | pinned (AUT-322); healthcheck `mc ready local`; volume `minio-data` |
+| minio | `elestio/minio@sha256:25348a25...` | digest-pinned (AUT-1087); healthcheck `mc ready local`; volume `minio-data` |
 | backend | `autobrain-backend:<tag>` | API on `:8000` (internal); **Celery worker+beat merged in** (AUT-3153); `/health` |
 | ai | `autobrain-ai:<tag>` | AI gateway on `:8001` (internal); `/health` |
 | frontend | `autobrain-frontend:<tag>` | nginx serves Flutter web + proxies `/api/*`, `/ws/*`, `/ai/*` |

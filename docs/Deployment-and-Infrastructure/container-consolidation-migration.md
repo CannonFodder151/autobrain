@@ -54,7 +54,7 @@ Rules:
 |---------|-------|-------|-------------|
 | `postgres` | `pgvector/pgvector:pg17@sha256:ac08538c...` | 5432 (internal) | Healthcheck via TCP (`pg_isready -h 127.0.0.1`) |
 | `redis` | `redis:7.2.5-alpine@sha256:6aaf3f5e...` | 6379 (internal) | `requirepass` from secret file (AB-INFRA-004) |
-| `minio` | `quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z` | 9000, 9001 (console) | Quay mirror (Docker Hub rate limits); bucket init in entrypoint (AUT-1242/C2) |
+| `minio` | `elestio/minio@sha256:25348a25...` | 9000, 9001 (console) | Digest-pinned community mirror of official MinIO (AUT-1087); bucket init in entrypoint (AUT-1242/C2) |
 | `backend` | `ghcr.io/cannonfodder151/autobrain-backend:hosted@sha256:0c524c1e...` | 8000 (API), 8001 (AI) | Runs uvicorn (API + AI) + celery worker -B; `shm_size: 256m` for Chromium; static IP `.15` |
 | `dongle-server` | `ghcr.io/cannonfodder151/autobrain-dongle-server:hosted@sha256:c5768948...` | 8000 (internal) | Firmware distribution + serial whitelist (AUT-1673) |
 | `frontend` | `ghcr.io/cannonfodder151/autobrain-frontend:hosted@sha256:74691fe7...` | `127.0.0.1:8086:8080` | nginx-unprivileged; healthcheck probes backend `/health`; static IP `.14` |
