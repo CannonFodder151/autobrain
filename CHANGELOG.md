@@ -14,6 +14,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-459)
 - feat(phev): PHEV dual-source backend — first-class charge sessions (`/vehicles/{id}/electricity` CRUD + stats), combined kWh/100km + L/100km + $/100km metrics, unified charge/fuel/trip timeline, deterministic-first mode-switch recommendations with AI enhancement, and dual-source CSV export
 
+## [0.3.336] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): switch MinIO pin to arm64-capable `pgsty/minio` mirror — `elestio/minio`'s arm64 manifest ships amd64 binaries (`Exec format error` on the aarch64 Oracle VM), which left MinIO unhealthy and backend/frontend/dongle stuck in `created`
+
+## [0.3.335] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): map hosted compose `postgres-data`/`hub-data` volumes to the live EP5 external volumes (`autobrain-postgres-data`, `hub_data`) so a stack sync/redeploy preserves existing data instead of creating empty project-prefixed volumes
+
 ## [0.3.334] - 2026-12-20
 
 ### Security (AUT-1509)
