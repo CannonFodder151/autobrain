@@ -18,6 +18,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-0123456789-0123456789-012345678
 os.environ.setdefault("ADMIN_API_KEY", "test-admin-key-0123456789-0123456789")
 
 import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
 from fastapi import FastAPI, HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
@@ -303,6 +304,16 @@ def test_unit_access_log_filter_redacts_token() -> None:
 # --- integration tests (Postgres; MinIO/Redis stubbed) ---
 
 
+@pytest_asyncio.fixture(scope="module", loop_scope="session")
+async def schema():
+    """Ensure the real DB schema exists (full-suite CI starts with an empty DB)."""
+    from app import models as _models  # noqa: F401
+    from app.db.session import Base, engine
+
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+
+
 @pytest.fixture
 def fake_env(monkeypatch):
     store: dict[str, bytes] = {}
@@ -378,7 +389,7 @@ async def _seed_vehicle(db, owner: User, *, with_secret: bool = True):
 
 
 @pytest.mark.asyncio
-async def test_flow_create_public_fetch_revoke_and_privacy(fake_env) -> None:
+async def test_flow_create_public_fetch_revoke_and_privacy(schema, fake_env) -> None:
     async with SessionLocal() as db:
         owner = await _make_user(db, "hp-owner")
         other = await _make_user(db, "hp-other")
@@ -519,7 +530,7 @@ async def test_flow_create_public_fetch_revoke_and_privacy(fake_env) -> None:
 
 
 @pytest.mark.asyncio
-async def test_flow_expiry_returns_404(fake_env) -> None:
+async def test_flow_expiry_returns_404(schema, fake_env) -> None:
     async with SessionLocal() as db:
         owner = await _make_user(db, "hp-exp")
         vehicle = await _seed_vehicle(db, owner)
@@ -546,7 +557,7 @@ async def test_flow_expiry_returns_404(fake_env) -> None:
 
 
 @pytest.mark.asyncio
-async def test_flow_active_cap_and_oversize_rejection(fake_env, monkeypatch) -> None:
+async def test_flow_active_cap_and_oversize_rejection(schema, fake_env, monkeypatch) -> None:
     async with SessionLocal() as db:
         owner = await _make_user(db, "hp-cap")
         vehicle = await _seed_vehicle(db, owner)
@@ -587,7 +598,7 @@ async def test_flow_active_cap_and_oversize_rejection(fake_env, monkeypatch) -> 
 
 
 @pytest.mark.asyncio
-async def test_flow_cleanup_job_removes_expired_revoked_and_orphans(fake_env) -> None:
+async def test_flow_cleanup_job_removes_expired_revoked_and_orphans(schema, fake_env) -> None:
     async with SessionLocal() as db:
         owner = await _make_user(db, "hp-clean")
         vehicle = await _seed_vehicle(db, owner)
@@ -631,7 +642,7 @@ async def test_flow_cleanup_job_removes_expired_revoked_and_orphans(fake_env) ->
 
 
 @pytest.mark.asyncio
-async def test_flow_redis_down_public_fetch_fails_closed(fake_env, monkeypatch) -> None:
+async def test_flow_redis_down_public_fetch_fails_closed(schema, fake_env, monkeypatch) -> None:
     async def broken(key: str, ttl: int) -> int:
         raise RuntimeError("redis down")
 
