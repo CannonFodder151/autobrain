@@ -15,6 +15,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - fix(frontend): wrap backend-unreachable screen in MaterialApp so a failed boot probe renders the retry UI instead of crashing with a null-check error
 - test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
 
+## [0.3.331] - 2026-12-20
+
+### Fixed (AUT-1087)
+- fix(ci): pin MinIO to `elestio/minio@sha256:25348a25...` (official image layout; elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z built 2025-10-15) — upstream `minio/minio` Docker Hub images are gone and `quay.io/minio/minio` requires auth, breaking the Security pin guard and Portainer deploys
+- fix(ci): detect auto-bump by HEAD change in `build-shop.yml` (AUT-296) so Shop image builds skip cleanly when there are no unreleased changes instead of failing PR creation
+
 ## [0.3.330] - 2026-12-20
 
 ### Fixed (AUT-1088)
