@@ -33,7 +33,7 @@ jobs:
           POSTGRES_PASSWORD: autobrain
           POSTGRES_DB: autobrain
         ports:
-          - "5432:5432"
+          - 5432/tcp
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -57,7 +57,7 @@ jobs:
       - name: Run health_demo test (the CI gate)
         working-directory: backend
         env:
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -72,7 +72,7 @@ jobs:
       - name: Collect backend tests (no silent import errors)
         working-directory: backend
         env:
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -90,7 +90,7 @@ jobs:
       - name: Run full backend test suite
         working-directory: backend
         env:
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
@@ -229,7 +229,7 @@ jobs:
           POSTGRES_PASSWORD: autobrain
           POSTGRES_DB: postgres
         ports:
-          - "5432:5432"
+          - 5432/tcp
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -253,8 +253,8 @@ jobs:
       - name: Migration chain reaches head; migration-only changes apply
         working-directory: backend
         env:
-          ALEMBIC_TEST_ADMIN_URL: "postgresql://autobrain:autobrain@localhost:5432/postgres"
-          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
+          ALEMBIC_TEST_ADMIN_URL: "postgresql://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/postgres"
+          DATABASE_URL: "postgresql+asyncpg://autobrain:autobrain@localhost:${{ job.services.postgres.ports['5432'] }}/autobrain"
           SECRET_KEY: "ci-test-secret"
           ENVIRONMENT: "development"
           POSTGRES_USER: "ci-test-postgres-user"
