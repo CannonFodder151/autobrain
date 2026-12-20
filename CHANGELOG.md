@@ -16,6 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-1652)
 - feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
 
+### Added (AUT-1654)
+- feat(service-plan): explainable per-vehicle service-plan API with structured basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry, and default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0)
+
 ## [0.3.337] - 2026-12-20
 
 ### Added (AUT-1649)

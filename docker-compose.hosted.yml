@@ -194,6 +194,7 @@ services:
     environment:
       <<: [*db-env, *core-env, *router-env]
       PYTHONPATH: /app
+      SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
       SECRET_KEY_FILE: /run/secrets/backend_secret_key
       MINIO_PUBLIC_ENDPOINT: ${APP_BASE_URL:-https://hosted.autobrainservice.app}
       AI_ROUTER_TIMEOUT_SECONDS: 120

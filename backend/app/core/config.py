@@ -315,6 +315,10 @@ class Settings(BaseSettings):
     # instance turns it on. When off, the app hides the licence/upgrade page.
     LICENSE_ENABLED: bool = False
 
+    # AUT-400 Phase 0: explainable service-plan API. Default off; disabled
+    # returns 404. Rollback = set false (existing predict/CRUD unaffected).
+    SERVICE_PLAN_ENABLED: bool = False
+
     # Community Garage (AUT-294/332). Two admin controls + federation hub.
     # SOCIAL_FEATURE_ENABLED gates the whole feature ("Disabled by your admin"
     # when off); SOCIAL_FEDERATION_ENABLED gates hub participation (off = the
