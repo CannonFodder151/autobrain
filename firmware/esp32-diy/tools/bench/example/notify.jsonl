@@ -1,0 +1,12 @@
+{"t":1700000000.0,"mono":0.0,"valid":true,"payload":{"rpm":900,"speed":46,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000001.0,"mono":1.0,"valid":true,"payload":{"rpm":910,"speed":47,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000002.0,"mono":2.0,"valid":true,"payload":{"rpm":920,"speed":48,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000003.0,"mono":3.0,"valid":true,"payload":{"rpm":930,"speed":49,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000004.0,"mono":4.0,"valid":true,"payload":{"rpm":940,"speed":50,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000005.0,"mono":5.0,"valid":true,"payload":{"rpm":950,"speed":51,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000006.0,"mono":6.0,"valid":true,"payload":{"rpm":960,"speed":52,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000007.0,"mono":7.0,"valid":true,"payload":{"rpm":970,"speed":53,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000008.0,"mono":8.0,"valid":true,"payload":{"rpm":980,"speed":54,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000009.0,"mono":9.0,"valid":true,"payload":{"rpm":990,"speed":55,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000010.0,"mono":10.0,"valid":true,"payload":{"rpm":1000,"speed":56,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}
+{"t":1700000011.0,"mono":11.0,"valid":true,"payload":{"rpm":1010,"speed":57,"coolant":90,"load":50,"maf":9.0,"throttle":31,"iat":25}}

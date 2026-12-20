@@ -96,6 +96,8 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     API_V1_PREFIX: str = "/api/v1"
     DEBUG: bool = False
+    # AUT-401 Phase 0: gates enhanced coverage; default OFF. Rollback = set false.
+    ENHANCED_COVERAGE_ENABLED: bool = False
 
     # Security
     # JWT signing key (AUT-1181). No insecure default: unset/placeholder values
@@ -243,7 +245,7 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = "http://localhost:8000"
 
     # Versioning (local only; the GitHub update check was removed — AUT-461)
-    APP_VERSION: str = "0.3.334"  # mirror frontend/pubspec.yaml version
+    APP_VERSION: str = "0.3.337"  # mirror frontend/pubspec.yaml version
 
     # Scheduled backup (daily). When set, beats stores a full JSON snapshot to MinIO.
     BACKUP_ENABLED: bool = True

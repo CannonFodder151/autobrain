@@ -84,6 +84,9 @@ static void classify_vehicle_type(uint32_t trip_rows, uint32_t ev_mode_counts[3]
     Serial.printf("Vehicle type: %u (rows=%u)\n", g_vehicle_type, trip_rows);
 }
 
+// ---------- CAN ----------
+static bool can_ok = false;
+
 // Mode-22 OBD request; true on a valid 0x7E8 response within window.
 static bool pid_request_m22(uint16_t pid, uint8_t out[8], uint32_t timeout_ms = 80) {
     if (!can_ok) return false;
@@ -124,14 +127,6 @@ static bool ev_read_pack(int32_t out[4]) {
     return ok;
 }
 
-// Mode 01 PID 0x2F: fuel level for PHEVs (AUT-2706).
-static bool fuel_level_read(uint8_t out[8]) {
-    return pid_request(0x2F, out, 60);
-}
-
-// ---------- CAN ----------
-static bool can_ok = false;
-
 static void can_init() {
     twai_general_config_t g = TWAI_GENERAL_CONFIG_DEFAULT(
         (gpio_num_t)CAN_TX_PIN, (gpio_num_t)CAN_RX_PIN, TWAI_MODE_NORMAL);
@@ -158,13 +153,22 @@ static bool pid_request(uint8_t pid, uint8_t out[8], uint32_t timeout_ms = 80) {
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
-        if (autobrain::obd_response_id_ok(rx.identifier) &&
-            rx.data_length_code >= 3 && is_valid_pid_response(rx.data, pid)) {
-            memcpy(out, rx.data, 8);
+        if (!autobrain::obd_response_id_ok(rx.identifier)) continue;
+        size_t plen = 0;
+        const uint8_t* p =
+            autobrain::obd_payload(rx.data, rx.data_length_code, &plen);
+        if (!p || plen < 3) continue;
+        if (p[0] == 0x41 && p[1] == pid) {
+            memcpy(out, p, plen > 8 ? 8 : plen);
             return true;
         }
     }
     return false;
+}
+
+// Mode 01 PID 0x2F: fuel level for PHEVs (AUT-2706).
+static bool fuel_level_read(uint8_t out[8]) {
+    return pid_request(0x2F, out, 60);
 }
 
 // Generic 11-bit OBD request for modes 01/02/06. Normalises the response
@@ -527,6 +531,13 @@ static void run_trip() {
             any = true;
         }
 
+        // AUT-1600: bench telemetry for soak capture (heap, LittleFS, drops, rows).
+        Serial.printf("DIAG heap=%u lfs_used=%u lfs_total=%u dropped=%u csv_rows=%u\n",
+                      (unsigned)ESP.getFreeHeap(),
+                      (unsigned)LittleFS.usedBytes(),
+                      (unsigned)LittleFS.totalBytes(),
+                      (unsigned)ble.droppedNotifies(), (unsigned)rows);
+
         // Trip-gating invariant (sleep_heuristics.h): any activity resets the
         // quiet window, so sleep only becomes eligible between trips.
         quiet = next_quiet(quiet, any, SAMPLE_MS);
@@ -599,6 +610,7 @@ void setup() {
 
     Serial.printf("%s v%s boot — wake cause: %s\n", APP_NAME, APP_VERSION,
                   autobrain::wake_cause_str());
+    Serial.printf("BOOT reset_reason=%d\n", (int)esp_reset_reason());
 
     pinMode(ACC_PIN, INPUT_PULLDOWN);
     can_standby(false);  // transceiver back to high-speed mode before probing

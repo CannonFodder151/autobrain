@@ -14,6 +14,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-856)
 - ci(ai): add `pytest-cov==7.1.0` to `ai/requirements.txt` so the AI health score coverage gate runs instead of failing with unrecognized `--cov` args
 
+## [0.3.337] - 2026-12-20
+
+### Added (AUT-1649)
+- feat(coverage): publish versioned coverage registry v1 (`GET /api/v1/coverage/matrix`, generic-only with explicit `enhanced: none`) and `enhanced_coverage_enabled` feature flag default OFF for AUT-401 Phase 0
+
+## [0.3.336] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): switch MinIO pin to arm64-capable `pgsty/minio` mirror — `elestio/minio`'s arm64 manifest ships amd64 binaries (`Exec format error` on the aarch64 Oracle VM), which left MinIO unhealthy and backend/frontend/dongle stuck in `created`
+
+## [0.3.335] - 2026-12-20
+
 ### Fixed (AUT-1552)
 - fix(hosted): map hosted compose `postgres-data`/`hub-data` volumes to the live EP5 external volumes (`autobrain-postgres-data`, `hub_data`) so a stack sync/redeploy preserves existing data instead of creating empty project-prefixed volumes
 
