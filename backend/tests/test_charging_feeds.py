@@ -34,6 +34,7 @@ WA_PRICES = [
 QLD = {"stations": [
     {"id": "Q1", "name": "Evie Brisbane", "brand": "Evie", "address": "2 St",
      "latitude": -27.4, "longitude": 153.0, "connector_types": "CCS2,Type2", "max_power_kw": 150,
+     "last_updated": "2024-01-01T00:00:00",
      "prices": {"CCS2": 55.0, "Type2": 35.0}},
 ]}
 

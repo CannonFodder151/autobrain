@@ -238,6 +238,19 @@ def _parse_qld(raw: Any) -> tuple[list[dict], dict[str, list[tuple[str, float, d
             "connector_types": (_first(r, ["ConnectorTypes", "connector_types", "Connectors", "connectors"]) or None),
             "max_power_kw": _to_float(_first(r, ["MaxPowerKW", "max_power_kw", "PowerKW", "power_kw"])),
         })
+        nested_prices = r.get("prices")
+        if isinstance(nested_prices, dict):
+            site_updated = _first(r, ["LastUpdated", "last_updated", "PriceUpdatedDate", "price_updated_date"])
+            for raw_ct, raw_price in nested_prices.items():
+                ct = _normalise_connector_type(raw_ct)
+                if isinstance(raw_price, dict):
+                    price = _to_float(_first(raw_price, ["price", "PricePerKWh", "price_per_kwh", "price_per_kwh_cents"]))
+                    ts = _first(raw_price, ["LastUpdated", "last_updated", "effective_at"]) or site_updated
+                else:
+                    price = _to_float(raw_price)
+                    ts = site_updated
+                if ct and price is not None:
+                    prices.setdefault(sid, []).append((ct, price, _to_dt(ts)))
 
     for r in prices_raw:
         if not isinstance(r, dict):
