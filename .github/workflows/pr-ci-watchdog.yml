@@ -42,7 +42,7 @@ jobs:
   watchdog:
     name: PR/CI Watchdog - ${{ github.event.workflow_run.name }}
     if: ${{ github.event.workflow_run.conclusion == 'failure' }}
-    runs-on: [self-hosted, linux, x64, vm2]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       PAPERCLIP_API_URL: https://paperclip2.nathanmartina.com
