@@ -357,6 +357,7 @@ int main() {
         p = obd_payload(pcif, 8, &n);
         assert(p == pcif + 1 && n == 4 && p[0] == 0x41);
         assert(obd_payload(nullptr, 8, &n) == nullptr && n == 0);
+        assert(obd_payload(rawf, 8, nullptr) == rawf);
 
         // AUT-1572: malformed PCI rejected, never clamped/misparsed.
         uint8_t zero_len[8] = {0x00, 0x41, 0x0C, 0x0C, 0xE8, 0, 0, 0};
@@ -429,6 +430,7 @@ int main() {
         uint8_t wrong[8] = {0x41, 0x0C, 0, 0, 0, 0, 0, 0};
         assert(!parse_readiness_response(wrong, 8, &r));
         assert(!parse_readiness_response(nullptr, 8, &r));
+        assert(!parse_readiness_response(f, 8, nullptr));
     }
 
     // Mode 02 freeze frame
@@ -455,6 +457,9 @@ int main() {
         assert(ff.flags == 0xFF);
         assert(!parse_freeze_pid(fr, 8, 0x0D, &ff));  // wrong pid
         assert(!parse_freeze_pid(nullptr, 8, 0x0C, &ff));
+        uint8_t fu[8] = {0x42, 0x99, 0x00, 0, 0, 0, 0, 0};
+        assert(!parse_freeze_pid(fu, 8, 0x99, &ff));  // unknown PID
+        assert(!parse_freeze_pid(fu, 8, 0x99, nullptr));
 
         char fj[192];
         format_freeze_json(ff, fj, sizeof fj);
@@ -466,6 +471,7 @@ int main() {
         // PCI-prefixed freeze frame
         uint8_t fpc[8] = {0x05, 0x42, 0x02, 0x00, 0x03, 0x01, 0, 0};
         assert(is_valid_freeze_response(fpc, 0x02));
+        assert(!is_valid_freeze_response(fpc, 0x0C));
         FreezeFrame ff2;
         memset(&ff2, 0, sizeof ff2);
         assert(parse_freeze_pid(fpc, 8, 0x02, &ff2));
@@ -510,10 +516,15 @@ int main() {
         uint8_t m6mf[8] = {0x10, 0x14, 0x46, 0x01, 0x8A, 0x12, 0x34, 0x56};
         assert(parse_mode6_response(m6mf, 8, &t, 1) == 0);
         assert(parse_mode6_response(m6, 8, nullptr, 0) == 0);
+        uint8_t m6s[4] = {0x46, 0x01, 0x00, 0x00};
+        assert(parse_mode6_response(m6s, sizeof m6s, &t, 1) == 0);  // short
 
         // empty and multi-record JSON
         format_mode6_json(nullptr, 0, mj, sizeof mj);
         assert(strcmp(mj, "[]") == 0);
+        char tiny[8];
+        assert(format_mode6_json(&t, 1, tiny, sizeof tiny) == 0);  // truncation
+        assert(format_mode6_json(&t, 1, mj, 0) == 0);
         Mode6Test two[2] = {t, t2};
         format_mode6_json(two, 2, mj, sizeof mj);
         assert(strstr(mj, "},{") != NULL);
