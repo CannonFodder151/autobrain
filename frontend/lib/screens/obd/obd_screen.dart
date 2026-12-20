@@ -78,10 +78,18 @@ class _ObdScreenState extends State<ObdScreen> {
         // existing generic flow rather than inferring a tier client-side.
         debugPrint('ObdScreen coverage fetch failed: ${e.runtimeType}: $e');
       }
-      final coverage = CoverageInfo.fromPayload(coverageRaw) ??
+      var coverage = CoverageInfo.fromPayload(coverageRaw) ??
           CoverageInfo.fromPayload(codesRaw) ??
           CoverageInfo.fromPayload(settingsRaw) ??
           CoverageInfo.fromPayload(vehicle);
+      if (coverage == null) {
+        try {
+          final matrix = await api.get('/coverage/matrix');
+          coverage = CoverageInfo.fromMatrix(matrix);
+        } catch (e) {
+          debugPrint('ObdScreen matrix fetch failed: ${e.runtimeType}: $e');
+        }
+      }
       if (!mounted) return;
       setState(() {
         _enabled = (settings['enabled'] as bool?) ?? false;

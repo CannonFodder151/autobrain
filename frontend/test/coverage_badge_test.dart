@@ -68,6 +68,32 @@ void main() {
     });
   });
 
+  group('CoverageInfo.fromMatrix', () {
+    test('generic-only matrix provides honest generic badge + version', () {
+      final c = CoverageInfo.fromMatrix(const {
+        'coverageVersion': 'coverage-v1',
+        'rows': [
+          {'key': '*|*|*', 'tier': 'generic'},
+        ],
+      });
+      expect(c?.tier, 'generic');
+      expect(c?.coverageVersion, 'coverage-v1');
+    });
+
+    test('returns null when matrix has enhanced rows or no version', () {
+      expect(
+        CoverageInfo.fromMatrix(const {
+          'coverageVersion': 'coverage-v2',
+          'rows': [
+            {'key': 'toyota|corolla|2020', 'tier': 'enhanced'},
+          ],
+        }),
+        isNull,
+      );
+      expect(CoverageInfo.fromMatrix(const {'rows': []}), isNull);
+    });
+  });
+
   group('CoverageNotice', () {
     Future<void> pump(WidgetTester tester, CoverageInfo coverage) async {
       await tester.pumpWidget(MaterialApp(

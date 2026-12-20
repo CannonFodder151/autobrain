@@ -64,4 +64,19 @@ class CoverageInfo {
     }
     return null;
   }
+
+  /// Fallback for Phase 0 when the per-vehicle coverage endpoint is not
+  /// deployed yet: the versioned matrix is server-provided and declares
+  /// generic-only rows (`enhancedCoverage: none`). Never infers enhanced.
+  static CoverageInfo? fromMatrix(Object? payload) {
+    if (payload is! Map) return null;
+    final version = _str(
+        payload['coverageVersion'] ?? payload['coverage_version']);
+    final rows = payload['rows'];
+    if (version == null || rows is! List) return null;
+    final hasGeneric = rows.any((r) => r is Map && r['tier'] == 'generic');
+    final hasEnhanced = rows.any((r) => r is Map && r['tier'] == 'enhanced');
+    if (!hasGeneric || hasEnhanced) return null;
+    return CoverageInfo(tier: 'generic', coverageVersion: version);
+  }
 }
