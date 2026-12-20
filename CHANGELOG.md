@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-405 / AUT-1674)
+- feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
+
 ## [0.3.336] - 2026-12-20
 
 ### Fixed (AUT-1552)
