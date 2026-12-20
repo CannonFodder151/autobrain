@@ -8,8 +8,10 @@ import '../../core/models.dart';
 import '../../services/dongle/dongle_ble.dart';
 import '../../services/dongle/dongle_relay.dart';
 import '../../services/dongle/dongle_settings.dart';
+import '../../services/obd/obd_live.dart';
 import '../../services/obd/obd_trip_monitor.dart';
 import '../diagnostics/add_diagnostic_screen.dart';
+import 'obd_live_screen.dart';
 import '../settings/dongle_wifi_panel.dart';
 
 String _errorText(Object e) => e is ApiException ? e.message : '$e';
@@ -234,6 +236,61 @@ class _ObdScreenState extends State<ObdScreen> {
             vehicleId: widget.vehicleId, initialCodes: codes),
       ),
     );
+  }
+
+  Future<void> _showCodeDetails(ObdCode c) async {
+    final description = obdCodeDescription(c.code, c.description);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(c.code,
+                      style: Theme.of(ctx)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 8),
+                  Chip(label: Text(obdCodeCategory(c.code))),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(description, style: Theme.of(ctx).textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Text('Source: ${c.source}',
+                  style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(ctx).pop('diagnose'),
+                      icon: const Icon(Icons.smart_toy),
+                      label: const Text('Diagnose with AI'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (action == 'diagnose' && mounted) {
+      await _diagnoseCodes([c.code]);
+    }
   }
 
   // ---------- Adapter connect / trip sync / DTC (AUT-1573) ----------
@@ -527,6 +584,22 @@ class _ObdScreenState extends State<ObdScreen> {
                               onPressed: _setVin, child: const Text('Set VIN')),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.speed),
+                          title: const Text('Live data & diagnostics'),
+                          subtitle: const Text(
+                              'Gauges, graphs, freeze frame, readiness, Mode 6'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ObdLiveScreen(vehicleId: widget.vehicleId),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       Row(
                         children: [
@@ -554,6 +627,7 @@ class _ObdScreenState extends State<ObdScreen> {
                         for (final c in _codes)
                           Card(
                             child: ListTile(
+                              onTap: () => _showCodeDetails(c),
                               leading: Icon(
                                 c.isResolved
                                     ? Icons.check_circle
@@ -564,7 +638,8 @@ class _ObdScreenState extends State<ObdScreen> {
                               title: Text(c.code,
                                   style: const TextStyle(
                                       fontWeight: FontWeight.bold)),
-                              subtitle: Text(c.description ?? c.source),
+                              subtitle: Text(
+                                  obdCodeDescription(c.code, c.description)),
                               trailing: PopupMenuButton<String>(
                                 onSelected: (v) {
                                   if (v == 'diagnose') {

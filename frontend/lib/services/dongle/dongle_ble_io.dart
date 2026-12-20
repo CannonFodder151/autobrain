@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../obd/obd_live.dart';
 import 'dongle_ble.dart';
 import 'dongle_provisioning.dart';
 
@@ -44,6 +45,11 @@ const _serialCharUuid = '6E400009-B5A3-F393-E0A9-E50E24DCCA9E';
 // OTA write characteristic (future). For now, we only READ installed info.
 // When OTA arrives, it will use a dedicated chunked-write characteristic.
 // const _otaCharUuid = '6E40000A-B5A3-F393-E0A9-E50E24DCCA9E';
+// AUT-441 / AUT-422: live PID stream + diagnostic snapshots.
+const _liveCharUuid = '6E40000B-B5A3-F393-E0A9-E50E24DCCA9E';
+const _freezeCharUuid = '6E40000C-B5A3-F393-E0A9-E50E24DCCA9E';
+const _readinessCharUuid = '6E40000D-B5A3-F393-E0A9-E50E24DCCA9E';
+const _mode6CharUuid = '6E40000E-B5A3-F393-E0A9-E50E24DCCA9E';
 // Must stay below the firmware's TRIP_CHUNK_MAX (460).
 const _chunkSize = 440;
 const _maxTripBytes = 2 * 1024 * 1024; // sanity cap per trip CSV
@@ -121,6 +127,144 @@ class BleImpl {
     } catch (e) {
       throw DongleBleException(
           'Could not provision the dongle: ${e.toString().trim()}');
+    } finally {
+      if (device.isConnected) {
+        await device.disconnect().catchError((_) {});
+      }
+    }
+  }
+
+  /// AUT-422: connects to the confirmed dongle and returns a stream of raw
+  /// live PID JSON notifications from characteristic 6E40000B. Cancelling the
+  /// stream subscription disconnects the dongle.
+  static Stream<String> livePidStream(String deviceId) {
+    late StreamController<String> ctrl;
+    BluetoothDevice? device;
+    StreamSubscription<List<int>>? sub;
+    var cancelled = false;
+
+    Future<void> cleanup() async {
+      try {
+        await sub?.cancel();
+      } catch (_) {}
+      sub = null;
+      final d = device;
+      device = null;
+      if (d != null && d.isConnected) {
+        await d.disconnect().catchError((_) {});
+      }
+    }
+
+    Future<void> start() async {
+      try {
+        if (!supported) {
+          throw DongleBleException(
+              'Live OBD data is only available in the mobile app.');
+        }
+        final d = await _findDongle(deviceId);
+        if (cancelled) return;
+        device = d;
+        await d.connect(timeout: const Duration(seconds: 15));
+        if (cancelled) {
+          await cleanup();
+          return;
+        }
+        BluetoothCharacteristic? live;
+        for (final s in await d.discoverServices()) {
+          if (s.uuid.toString().toUpperCase() != _serviceUuid) continue;
+          for (final c in s.characteristics) {
+            if (c.uuid.toString().toUpperCase() == _liveCharUuid) live = c;
+          }
+        }
+        if (live == null) {
+          throw DongleBleException(
+              'This dongle firmware does not support live OBD data yet. '
+              'Update the board firmware first.');
+        }
+        sub = live.onValueReceived.listen(
+          (v) {
+            if (!ctrl.isClosed) {
+              ctrl.add(utf8.decode(v, allowMalformed: true).trim());
+            }
+          },
+          onError: (Object e) {
+            if (!ctrl.isClosed) {
+              ctrl.addError(DongleBleException('Live data stream error: $e'));
+            }
+          },
+        );
+        await live.setNotifyValue(true);
+        if (cancelled) {
+          await cleanup();
+          return;
+        }
+        try {
+          final initial =
+              utf8.decode(await live.read(), allowMalformed: true).trim();
+          if (initial.isNotEmpty && !ctrl.isClosed) ctrl.add(initial);
+        } catch (_) {
+          // Read may be empty until the first sample; notifications still flow.
+        }
+      } catch (e) {
+        await cleanup();
+        if (!cancelled && !ctrl.isClosed) {
+          ctrl.addError(e is DongleBleException
+              ? e
+              : DongleBleException(
+                  'Could not start live OBD data: ${e.toString().trim()}'));
+          await ctrl.close();
+        }
+      }
+    }
+
+    ctrl = StreamController<String>(
+      onListen: start,
+      onCancel: () async {
+        cancelled = true;
+        await cleanup();
+      },
+    );
+    return ctrl.stream;
+  }
+
+  /// AUT-422: reads the persisted freeze frame, readiness monitors and Mode 6
+  /// results from characteristics 6E40000C/D/E in one BLE connection.
+  static Future<ObdDiagnosticsSnapshot> readDiagnostics(String deviceId) async {
+    if (!supported) {
+      throw DongleBleException(
+          'OBD diagnostics are only available in the mobile app.');
+    }
+    final device = await _findDongle(deviceId);
+    try {
+      await device.connect(timeout: const Duration(seconds: 15));
+      BluetoothCharacteristic? freeze, readiness, mode6;
+      for (final s in await device.discoverServices()) {
+        if (s.uuid.toString().toUpperCase() != _serviceUuid) continue;
+        for (final c in s.characteristics) {
+          final uuid = c.uuid.toString().toUpperCase();
+          if (uuid == _freezeCharUuid) freeze = c;
+          if (uuid == _readinessCharUuid) readiness = c;
+          if (uuid == _mode6CharUuid) mode6 = c;
+        }
+      }
+      if (freeze == null && readiness == null && mode6 == null) {
+        throw DongleBleException(
+            'This dongle firmware does not expose freeze frame, readiness '
+            'or Mode 6 data yet. Update the board firmware first.');
+      }
+      final freezeJson = freeze == null ? '' : await _readText(freeze);
+      final readinessJson = readiness == null ? '' : await _readText(readiness);
+      final mode6Json = mode6 == null ? '' : await _readText(mode6);
+      return ObdDiagnosticsSnapshot.parse(
+        freezeJson: freezeJson,
+        readinessJson: readinessJson,
+        mode6Json: mode6Json,
+      );
+    } on DongleBleException {
+      rethrow;
+    } catch (e) {
+      throw DongleBleException(
+          'Could not read OBD diagnostics: ${e.toString().trim()}');
     } finally {
       if (device.isConnected) {
         await device.disconnect().catchError((_) {});

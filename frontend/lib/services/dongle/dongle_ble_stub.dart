@@ -2,6 +2,7 @@
 /// See [dongle_ble_io.dart] for the flutter_blue_plus implementation.
 library;
 
+import '../obd/obd_live.dart';
 import 'dongle_ble.dart';
 
 class BleImpl {
@@ -25,6 +26,14 @@ class BleImpl {
 
   static Future<void> clearCodes(String deviceId) {
     throw DongleBleException('Dongle sync is only supported on the app.');
+  }
+
+  static Stream<String> livePidStream(String deviceId) => Stream.error(
+      DongleBleException('Live OBD data is only supported on the mobile app.'));
+
+  static Future<ObdDiagnosticsSnapshot> readDiagnostics(String deviceId) {
+    throw DongleBleException(
+        'OBD diagnostics are only supported on the mobile app.');
   }
 
   static Future<({String model, String firmwareVersion, String serialNumber})>
