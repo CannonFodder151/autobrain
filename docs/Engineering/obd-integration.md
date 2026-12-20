@@ -2,6 +2,28 @@
 
 Live OBD-II logging via a Bluetooth OBD2 adapter is an in-progress roadmap item for the Android & iPhone apps. The backend/API seam and a "Work in progress" UI already landed; this page captures the plan and next steps (mirror of the Outline doc).
 
+## Compatibility limits (AUT-1585 scope decision, UX in AUT-1586)
+
+Supported configuration is deliberately narrow:
+
+- **Adapter:** only the custom **AutoBrain OBD2 ESP32 BLE** dongle. Commercial
+  **ELM327 / OBDLink / KiWi** BLE adapters cannot be paired.
+- **Vehicle network:** **ISO 15765-4 CAN 11-bit** (500 or 250 kbps), typically
+  **2008+** vehicles.
+
+Accepted, documented limitations (not supported; the app shows explicit
+unsupported-adapter / unsupported-vehicle guidance instead):
+
+- Non-CAN vehicles: **ISO 9141-2, KWP2000, J1850** (typically pre-2008).
+- **29-bit CAN** vehicles.
+- **Multi-frame ISO-TP Mode 6** responses.
+
+When a supported dongle connects but the vehicle returns no OBD data, the OBD
+screen reports "No OBD data — this vehicle may use an unsupported protocol
+(pre-2008 non-CAN or 29-bit CAN)" rather than failing silently or inventing
+codes. Manual VIN entry and the fault-code library remain usable for those
+vehicles. Expansion beyond these limits is tracked in **AUT-1587**.
+
 > **Direction change (AUT-427):** the app no longer supports **generic ELM327**
 > adapters (VGate iCar Pro, OBDLink, etc.). Only the custom-built AutoBrain
 > OBD2 adapter is supported, and trip start/stop comes from the phone-side
