@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1468)
+- fix(passkey): remove merge-conflict markers from passkey service and car-check tests so backend imports and pytest collection succeed again
+
 ## [0.3.327] - 2026-11-28
 
 ### Fixed (AUT-1091)
