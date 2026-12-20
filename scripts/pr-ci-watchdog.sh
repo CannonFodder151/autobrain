@@ -40,13 +40,14 @@ now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # Map a failed workflow name to the agent that should own its fix.
 owner_agent_for_workflow() {
   case "$1" in
-    "Backend tests") echo "Backend Engineer" ;;
+    "Backend tests"|"Backend — pytest smoke (model metadata + alembic heads)"|"AI tests") echo "Backend Engineer" ;;
     "PR Checks") echo "Frontend Engineer" ;;
-    "Security — PR gate (secrets, IaC, deps, flutter)"|"Security — full-resolution dependency scan"|"Security — rego-lookup-api PR dependency gate") echo "Security Officer" ;;
-    "Publish images to Docker Hub"|"Build hosted images (multi-arch)"|"Build Shop images (private registry)"|"Upgrade instance chain (AUT-4982)") echo "DevOps Engineer" ;;
+    "Security — PR gate (secrets, IaC, deps, flutter)"|"Security — full-resolution dependency scan"|"Security — rego-lookup-api PR dependency gate"|"Security — base image CVE scan (trivy)") echo "Security Officer" ;;
+    "Publish images to Docker Hub"|"Build hosted images (multi-arch)"|"Build Shop images (private registry)"|"Upgrade instance chain (AUT-4982)"|"Build rego-lookup-api arm64 (native)"|"Pipeline stages (demo -> default -> hosted)") echo "DevOps Engineer" ;;
     "Compose structural checks") echo "Platform Engineer" ;;
     "Sync mobile app") echo "Mobile Release Engineer" ;;
     "Visual regression (desktop 1280/1440/1920)") echo "Frontend Engineer" ;;
+    "Code Review") echo "Code Reviewer" ;;
     *) echo "DevOps Engineer" ;;
   esac
 }
@@ -196,7 +197,9 @@ issue_create_out=$(gh issue create \
   --repo "$FAILED_REPO" \
   --title "$ISSUE_TITLE" \
   --body "$ISSUE_BODY" \
-  --label "ci-failure,mttr:open,watchdog:auto-created" \
+  --label "ci-failure" \
+  --label "mttr:open" \
+  --label "watchdog:auto-created" \
   2>&1) || {
   log "ERROR: gh issue create failed: $issue_create_out"
   exit 1
@@ -235,40 +238,88 @@ PAPERDESC
 )
 
 # Try to create a Paperclip issue via the control plane API.
-# Auth: use a service account PAT if available, otherwise skip gracefully.
-PAPERCLIP_ISSUE_URL=""
-if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
-  # Build jq args conditionally for assigneeAgentId
-  jq_args=(--arg title "$PAPERCLIP_ISSUE_TITLE" --arg desc "$PAPERCLIP_ISSUE_DESC" --arg status "todo" --arg companyId "$PAPERCLIP_COMPANY_ID")
-  jq_filter='{title:$title,description:$desc,status:$status,company_id:$companyId}'
-  if [ -n "$PAPERCLIP_OWNER_AGENT_ID" ]; then
-    jq_args+=(--arg assigneeAgentId "$PAPERCLIP_OWNER_AGENT_ID")
-    jq_filter='{title:$title,description:$desc,status:$status,company_id:$companyId,assigneeAgentId:$assigneeAgentId}'
-  fi
+  # Auth: use a service account PAT if available, otherwise skip gracefully.
+  PAPERCLIP_ISSUE_URL=""
+  if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
+    # Build jq args conditionally for assigneeAgentId (match auto-triage.py format)
+    jq_args=(--arg title "$PAPERCLIP_ISSUE_TITLE" --arg desc "$PAPERCLIP_ISSUE_DESC" --arg status "todo" --arg priority "high")
+    jq_filter='{title:$title,description:$desc,status:$status,priority:$priority}'
+    if [ -n "$PAPERCLIP_OWNER_AGENT_ID" ]; then
+      jq_args+=(--arg assigneeAgentId "$PAPERCLIP_OWNER_AGENT_ID")
+      jq_filter='{title:$title,description:$desc,status:$status,priority:$priority,assigneeAgentId:$assigneeAgentId}'
+    fi
 
-  paperclip_resp=$(curl -sS --max-time 30 \
-    -X POST "$PAPERCLIP_API_URL/api/companies/$PAPERCLIP_COMPANY_ID/issues" \
-    -H "Authorization: Bearer $PAPERCLIP_SERVICE_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || echo "{}"
+    log "Calling Paperclip API to create issue for agent: $OWNER_AGENT ($PAPERCLIP_OWNER_AGENT_ID)"
+    paperclip_resp=$(curl -sS --max-time 30 -w "\n%{http_code}" \
+      -X POST "$PAPERCLIP_API_URL/api/companies/$PAPERCLIP_COMPANY_ID/issues" \
+      -H "Authorization: Bearer $PAPERCLIP_SERVICE_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || paperclip_resp="{}"
+    
+    # Extract HTTP status code (last line) and response body
+    http_code=$(echo "$paperclip_resp" | tail -1)
+    paperclip_body=$(echo "$paperclip_resp" | sed '$d')
 
-  PAPERCLIP_ISSUE_URL=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('url',''))" 2>/dev/null || echo "")
-  if [ -n "$PAPERCLIP_ISSUE_URL" ]; then
-    log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
-    [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
+    log "Paperclip API response: HTTP $http_code"
+    [ -n "$paperclip_body" ] && log "Paperclip API body: $paperclip_body"
+
+    PAPERCLIP_ISSUE_IDENTIFIER=$(echo "$paperclip_body" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('identifier',''))" 2>/dev/null || echo "")
+    if [ -n "$PAPERCLIP_ISSUE_IDENTIFIER" ]; then
+      PAPERCLIP_ISSUE_URL="${PAPERCLIP_API_URL%/api}/issues/${PAPERCLIP_ISSUE_IDENTIFIER}"
+      log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
+      [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
+    else
+      log "WARNING: Paperclip issue creation failed (HTTP $http_code): $paperclip_body"
+      # Try to extract error message
+      error_msg=$(echo "$paperclip_body" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error', d.get('message', 'Unknown error')))" 2>/dev/null || echo "Unknown error")
+      log "Error detail: $error_msg"
+    fi
   else
-    log "WARNING: Paperclip issue creation returned no URL: $paperclip_resp"
+    log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"
   fi
-else
-  log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"
-fi
 
-# --- step 5: set GitHub Action outputs -------------------------------------
+# --- step 5: record MTTR tracking --------------------------------------------
 
-echo "github_issue_url=$GITHUB_ISSUE_URL" >> "$GITHUB_OUTPUT"
-echo "github_issue_number=$GITHUB_ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
-echo "paperclip_issue_url=$PAPERCLIP_ISSUE_URL" >> "$GITHUB_OUTPUT"
-echo "owner_agent=$OWNER_AGENT" >> "$GITHUB_OUTPUT"
-[ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && echo "owner_agent_id=$PAPERCLIP_OWNER_AGENT_ID" >> "$GITHUB_OUTPUT"
+  log "Recording MTTR tracking data"
+  MTTR_FILE=".github/mttr-tracking.json"
+  if [ -f "$MTTR_FILE" ]; then
+    mttr_data=$(cat "$MTTR_FILE")
+  else
+    mttr_data='{"incidents":[],"summary":{}}'
+  fi
 
-log "Watchdog complete. GitHub issue: $GITHUB_ISSUE_URL"
+  incident_json=$(jq -nc \
+    --arg repo "$FAILED_REPO" \
+    --arg run_id "$FAILED_RUN_ID" \
+    --arg workflow "$FAILED_WORKFLOW" \
+    --arg conclusion "failure" \
+    --arg created_at "$(gh_api "repos/$FAILED_REPO/actions/runs/$FAILED_RUN_ID" --jq '.created_at' 2>/dev/null || echo "")" \
+    --arg detected_at "$(now_iso)" \
+    --arg issue_id "$GITHUB_ISSUE_NUMBER" \
+    --arg owner_agent "$OWNER_AGENT" \
+    --arg paperclip_issue_url "$PAPERCLIP_ISSUE_URL" \
+    '{repo:$repo, run_id:($run_id|tonumber), workflow:$workflow, conclusion:$conclusion, created_at:$created_at, detected_at:$detected_at, issue_id:$issue_id, owner_agent:$owner_agent, paperclip_issue_url:$paperclip_issue_url, resolved_at:null, mttr_minutes:null, lead_time_minutes:null}')
+
+  updated_mttr=$(echo "$mttr_data" | jq --argjson incident "$incident_json" '.incidents += [$incident]')
+  echo "$updated_mttr" > "$MTTR_FILE"
+  log "MTTR tracking recorded for issue #$GITHUB_ISSUE_NUMBER"
+
+  # --- step 6: update GitHub issue with Paperclip URL if created ---------------
+
+  if [ -n "$PAPERCLIP_ISSUE_URL" ]; then
+    log "Updating GitHub issue with Paperclip issue URL"
+    # Add Paperclip issue link to the issue body
+    updated_body=$(echo "$ISSUE_BODY" | sed "s/cc: @$OWNER_AGENT/cc: @$OWNER_AGENT\n\n**Paperclip Issue:** $PAPERCLIP_ISSUE_URL/")
+    gh issue edit "$GITHUB_ISSUE_NUMBER" --repo "$FAILED_REPO" --body "$updated_body" 2>/dev/null || log "WARNING: Failed to update GitHub issue with Paperclip URL"
+  fi
+
+  # --- step 7: set GitHub Action outputs -------------------------------------
+
+  echo "github_issue_url=$GITHUB_ISSUE_URL" >> "$GITHUB_OUTPUT"
+  echo "github_issue_number=$GITHUB_ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+  echo "paperclip_issue_url=$PAPERCLIP_ISSUE_URL" >> "$GITHUB_OUTPUT"
+  echo "owner_agent=$OWNER_AGENT" >> "$GITHUB_OUTPUT"
+  [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && echo "owner_agent_id=$PAPERCLIP_OWNER_AGENT_ID" >> "$GITHUB_OUTPUT"
+
+  log "Watchdog complete. GitHub issue: $GITHUB_ISSUE_URL"
+  [ -n "$PAPERCLIP_ISSUE_URL" ] && log "Paperclip issue: $PAPERCLIP_ISSUE_URL"

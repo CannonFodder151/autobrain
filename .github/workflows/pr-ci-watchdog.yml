@@ -11,21 +11,26 @@ on:
   workflow_run:
     workflows:
       - "Backend tests"
+      - "Backend — pytest smoke (model metadata + alembic heads)"
       - "PR Checks"
       - "Security — PR gate (secrets, IaC, deps, flutter)"
       - "Security — full-resolution dependency scan"
+      - "Security — base image CVE scan (trivy)"
+      - "Security — rego-lookup-api PR dependency gate"
       - "Publish images to Docker Hub"
       - "Build hosted images (multi-arch)"
       - "Build Shop images (private registry)"
-      - "Compose structural checks"
       - "Upgrade instance chain (AUT-4982)"
-      - "Security — rego-lookup-api PR dependency gate"
+      - "Build rego-lookup-api arm64 (native)"
+      - "Compose structural checks"
+      - "Pipeline stages (demo -> default -> hosted)"
+      - "Code Review"
       - "Sync mobile app"
       - "Visual regression (desktop 1280/1440/1920)"
     types: [completed]
 
 permissions:
-  contents: read
+  contents: write
   actions: read
   issues: write
 
@@ -37,7 +42,7 @@ jobs:
   watchdog:
     name: PR/CI Watchdog - ${{ github.event.workflow_run.name }}
     if: ${{ github.event.workflow_run.conclusion == 'failure' }}
-    runs-on: [self-hosted, linux, x64, vm2]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       PAPERCLIP_API_URL: https://paperclip2.nathanmartina.com
@@ -70,6 +75,19 @@ jobs:
           FAILED_REPO: ${{ github.repository }}
         run: |
           ./scripts/pr-ci-watchdog.sh
+
+      - name: Commit and push MTTR tracking update
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet .github/mttr-tracking.json; then
+            git add .github/mttr-tracking.json
+            git commit -m "chore: update MTTR tracking for ${{ github.event.workflow_run.name }} failure [skip ci]"
+            git push
+          else
+            echo "No MTTR changes to commit"
+          fi
 
       - name: Post Discord notification on watchdog completion
         if: always()

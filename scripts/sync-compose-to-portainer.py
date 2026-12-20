@@ -58,6 +58,10 @@ HOSTED_ENDPOINT = 5
 # endpoint (autobrain-hosted, plate-api-scraper, 9router, ...) reports Type=2,
 # so creation uses the same value instead of guessing from the enum.
 COMPOSE_STACK_TYPE = 2
+# openresty in front of Portainer returns 504 at its ~90s ceiling while
+# Portainer may still be pulling/recreating the stack. Poll this long for the
+# new digests before declaring the PUT lost.
+PUT_504_GRACE_SECONDS = 300
 
 
 def parse_env_file(path):
@@ -81,7 +85,7 @@ def compose_pin_source(content):
     doc = yaml.safe_load(content) or {}
     return doc.get("x-autobrain-pin-source")
 
-def report(args, content, services, env=None):
+def report(args, content, services, env=None, drift_wait=0):
     """Post-deploy audit: 200 is not health (AUT-4946), healthy is not
     deployed (AUT-5132), then the digest trail."""
     try:
@@ -108,16 +112,21 @@ def report(args, content, services, env=None):
     # instead of passing silently.
     specs = compose_service_specs(
         content, {e["name"]: e.get("value", "") for e in (env or [])})
-    try:
-        live = endpoint_containers(args)
-    except urllib.error.HTTPError as e:
-        print(f"WARNING: could not read containers for the digest check -> "
-              f"HTTP {e.code}", file=sys.stderr)
-        live = []
-    drift = (verify_image_digests(args,
-                                  {s: specs[s]["image"] for s in specs
-                                   if "image" in specs[s]}, live)
-             + verify_commands(args, specs, live))
+    deadline = time.monotonic() + drift_wait
+    while True:
+        try:
+            live = _stack_containers(args, endpoint_containers(args))
+        except urllib.error.HTTPError as e:
+            print(f"WARNING: could not read containers for the digest check -> "
+                  f"HTTP {e.code}", file=sys.stderr)
+            live = []
+        drift = (verify_image_digests(args,
+                                      {s: specs[s]["image"] for s in specs
+                                       if "image" in specs[s]}, live)
+                 + verify_commands(args, specs, live))
+        if not drift or time.monotonic() >= deadline:
+            break
+        time.sleep(10)
     if drift:
         print(f"ERROR: stack {args.stack!r} is running but does NOT match "
               f"{args.file} — the deploy did not land:", file=sys.stderr)
@@ -216,7 +225,7 @@ def out_of_window_allowed():
         "1", "true", "yes")
 
 
-def _api(args, path, method="GET", body=None, timeout=30):
+def _api(args, path, method="GET", body=None, timeout=180):
     """Call the Portainer API and return parsed JSON."""
     headers = {"X-API-Key": args.api_key, "Accept": "application/json"}
     data = None
@@ -493,6 +502,15 @@ def _service_of(c):
     return (c.get("Labels") or {}).get("com.docker.compose.service") or ""
 
 
+def _stack_containers(args, containers):
+    """Only this stack's containers: EP2 hosts several stacks whose service
+    names collide (frontend/backend/redis/...), so matching on the service
+    label alone verifies another stack's containers against this compose."""
+    return [c for c in containers
+            if (c.get("Labels") or {}).get("com.docker.compose.project")
+            == args.stack]
+
+
 def _published_ports(c):
     return {p["PublicPort"] for p in c.get("Ports") or []
             if p.get("PublicPort")}
@@ -534,7 +552,7 @@ def cleanup_orphaned_created(args, services):
                     method="DELETE",
                     headers={"X-API-Key": args.api_key, "Accept": "application/json"},
                 )
-                with urllib.request.urlopen(req, timeout=30) as r:
+                with urllib.request.urlopen(req, timeout=180) as r:
                     r.read()
                 deleted.append(name)
             except urllib.error.HTTPError as e:
@@ -593,7 +611,7 @@ def cleanup_legacy_containers(args, services, wanted_ports):
                 headers={"X-API-Key": args.api_key,
                          "Accept": "application/json"},
             )
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 r.read()
         except urllib.error.HTTPError as e:
             print(f"WARNING: failed to remove legacy container {name}: "
@@ -614,7 +632,7 @@ def verify_running(args, services, attempts=20, delay=5):
     all four image-push workflows.
     """
     for _ in range(attempts):
-        containers = endpoint_containers(args)
+        containers = _stack_containers(args, endpoint_containers(args))
         running = {_service_of(c) for c in containers
                    if c.get("State") == "running"
                    and _service_of(c) in services}
@@ -625,7 +643,7 @@ def verify_running(args, services, attempts=20, delay=5):
         if not missing and not stuck:
             return []
         time.sleep(delay)
-    containers = endpoint_containers(args)
+    containers = _stack_containers(args, endpoint_containers(args))
     running = {_service_of(c) for c in containers
                if c.get("State") == "running"
                and _service_of(c) in services}
@@ -687,7 +705,7 @@ def main():
         f"{api}/stacks",
         headers={"X-API-Key": args.api_key, "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         stacks = json.load(r)
     ids = [s for s in stacks if s.get("Name") == args.stack]
     if not ids:
@@ -707,7 +725,7 @@ def main():
         f"{api}/stacks/{stack_id}",
         headers={"X-API-Key": args.api_key, "Accept": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         current = json.load(r)
     env = current.get("Env") or []
     if not env:
@@ -784,9 +802,19 @@ def main():
     # "HTTP Error 500" hid the actual cause ("compose build operation failed:
     # listing workers for Build") for a whole day of red CI.
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
+        with urllib.request.urlopen(req, timeout=180) as r:
             r.read()
     except urllib.error.HTTPError as e:
+        if e.code == 504:
+            # AUT-1533: openresty cuts the connection at ~90s, but Portainer
+            # may still finish the stack update server-side. Do not re-PUT
+            # (that races an in-flight update and re-pulls everything); poll
+            # verification until the new digests land.
+            print(f"WARNING: Portainer PUT /stacks/{stack_id} hit the proxy "
+                  f"90s ceiling (HTTP 504); polling for the update to land",
+                  file=sys.stderr)
+            return report(args, content, services, env,
+                          drift_wait=PUT_504_GRACE_SECONDS)
         body = e.read().decode("utf-8", "replace")
         print(f"ERROR: Portainer PUT /stacks/{stack_id} -> HTTP {e.code}", file=sys.stderr)
         print(body, file=sys.stderr)

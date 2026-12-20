@@ -14,6 +14,81 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-738)
 - test: override `get_db` dependency and make `_override_user` sync so `test_advisor_upgrade_route_envelope` runs self-contained without a real database connection in CI
 
+## [0.3.333] - 2026-12-20
+
+### Fixed (AUT-1465)
+- chore(deploy): bump demo/default compose digest pins to the clean 0.3.331 images (backend 0bece3ed, ai 1c17d8e8, demo frontend 1236e1c5, default frontend d9784f38) — removes the broken 0.3.327 digest pin that caused the default.autobrainservice.app crash loop
+
+### Fixed (AUT-1467)
+- ci: add merge-conflict-marker, compileall, app.main import and passkey regression gates
+- ci: post-build backend container smoke test (/health, /api/v1/auth/config, login 401, no Celery VersionMismatch)
+- ci: external synthetic monitor for default/demo/hosted health with Discord alerts
+
+## [0.3.332] - 2026-12-20
+
+### Fixed (AUT-328)
+- fix(frontend): wrap backend-unreachable screen in MaterialApp so a failed boot probe renders the retry UI instead of crashing with a null-check error
+- test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
+
+## [0.3.331] - 2026-12-20
+
+### Fixed (AUT-1087)
+- fix(ci): pin MinIO to `elestio/minio@sha256:25348a25...` (official image layout; elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z built 2025-10-15) — upstream `minio/minio` Docker Hub images are gone and `quay.io/minio/minio` requires auth, breaking the Security pin guard and Portainer deploys
+- fix(ci): detect auto-bump by HEAD change in `build-shop.yml` (AUT-296) so Shop image builds skip cleanly when there are no unreleased changes instead of failing PR creation
+
+## [0.3.330] - 2026-12-20
+
+### Fixed (AUT-1088)
+- fix(ci): respect CI `DATABASE_URL` in `backend/tests/conftest.py` (normalize to asyncpg, fall back to localhost:5432 instead of hardcoding 172.22.0.1:5433), fixing backend test connection failures
+
+## [0.3.329] - 2026-12-20
+
+### Fixed (AUT-1466)
+- fix(backend): bump redis-py 5.2.1 -> 6.4.0 to satisfy Celery/kombu Redis transport requirement (>=6.1.0) and eliminate VersionMismatch crash on Default
+
+## [0.3.328] - 2026-12-20
+
+### Fixed (AUT-1451)
+- fix(ci): resolve merge conflict markers in `backend/tests/test_car_check_ai.py` and `backend/app/services/passkey.py` introduced by PR #1441 merge, which caused backend CI tests to fail with SyntaxError
+
+## [0.3.327] - 2026-11-28
+
+### Fixed (AUT-1091)
+- fix(ci): prevent `auto-bump.sh` from modifying `CHANGELOG.md` when no unreleased changes exist
+
+### Added (AUT-743)
+- docs(secrets): add Kubernetes section and rotation procedures to secret-file-pattern.md
+
+### Fixed (AUT-1151)
+- fix(env): update `.env.example` stale backup DNS references to backup service
+
+## [0.3.326] - 2026-11-28
+
+### Added (AUT-1031)
+- feat(deps): Configure Dependabot for automated dependency updates across all ecosystems (Docker, Python, npm, pub, GitHub Actions)
+- feat(deps): Add auto-merge workflow for Dependabot patch/minor PRs with passing CI
+
+## [0.3.325] - 2026-11-27
+
+### Security (AUT-895)
+- Pin floating base image tags to immutable digests to fix trivy scan findings (GH #1050):
+  - `docker/runner/Dockerfile`: pin `ghcr.io/actions/actions-runner:latest` to `sha256:6d0b2d80d80f143f77dcb676e50920100bbb547e39e883454d57f45ab8c31300`
+  - `docker/frontend/Dockerfile`: pin `ghcr.io/cirruslabs/flutter:3.38.2` to `sha256:f207a06162d1335cf44e4cc8ed997d605ab41dbd88fdc70e528fb32f2c663ef0`
+
+## [0.3.324] - 2026-11-26
+
+### Added (AUT-6415)
+- feat(docker): merge dongle-server + backup GUI into backend container (AUT-6415)
+
+### Fixed (AUT-4821)
+- fix(backup): `run_backup_offsite` now raises `RuntimeError` when `_push_offsite` returns `False`, so Celery reports FAIL instead of SUCCESS on a silent no-op; regression test added in `test_backup_offsite.py::test_push_failure_raises` (AUT-4821)
+
+### Added (AUT-3857)
+- feat(health-score): Vehicle Health Score deterministic-first module with rule-based fallback + 9Router enrichment; `GET /vehicles/{id}/health-score` endpoint (AUT-3857)
+
+### Added (AUT-322)
+- chore(mobile): mobile release v0.3.311+253 — `release-mobile.yml` `promote_to_production` flag now promotes the closed-testing release to Google Play production (staged rollout 10% → 50% → 100%); shared changelog entry for mobile GitHub Release (AUT-322)
+
 ## [0.3.323] - 2026-11-22
 
 ### Added (AUT-670)

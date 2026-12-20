@@ -65,7 +65,15 @@ for df in PYTHON_DOCKERFILES:
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
+# Only the nginx runtime FROM line is the gated image; the frontend Dockerfile also
+# pins a Flutter build-stage base via ARG FLUTTER_IMAGE (AUT-1524).
+nginx_docker_pins = set(
+    re.findall(
+        r"^FROM\s+nginxinc/nginx-unprivileged:\S*@sha256:([0-9a-f]{64})",
+        read(NGINX_DOCKERFILE),
+        re.M,
+    )
+)
 if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
         f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "

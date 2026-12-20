@@ -76,12 +76,13 @@ services:
       retries: 10
 
   minio:
-    # Pinned to immutable release (AUT-322). digest sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    # AUT-1737: pinned BY DIGEST to harden against Supply-chain base image CVEs.
-    # Docker Hub has no minio release newer than RELEASE.2025-09-07T16-13-09Z in this
-    # environment; upgrade to a patched image is blocked until upstream publishes it.
-    # AUT-3196: bucket init folded into entrypoint (matching hosted compose).
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
+    # removed its Docker Hub images and quay.io/minio/minio requires auth, so
+    # anonymous pulls fail ("access to the requested resource is not authorized").
+    # elestio/minio mirrors the official image layout (minio + mc, root user);
+    # this digest is an elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z
+    # (built 2025-10-15, Go 1.24.6), not a newer MinIO release.
+    image: elestio/minio@sha256:25348a257f1ece1b192f25f6cd9854618fa86422ac87b494b5d4e629c556d4bd
     restart: unless-stopped
     entrypoint: >
       /bin/sh -c "
