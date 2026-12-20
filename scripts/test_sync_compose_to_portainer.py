@@ -29,6 +29,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import urllib.error
 from datetime import datetime
 from unittest.mock import patch
 
@@ -85,6 +86,8 @@ class _Responder:
         for (route_method, fragment), payload in sorted(
                 self.routes.items(), key=lambda kv: -len(kv[0][1])):
             if route_method == method and fragment in url:
+                if isinstance(payload, BaseException):
+                    raise payload
                 body = json.dumps(payload).encode()
                 return contextlib.nullcontext(_FakeResponse(body))
         raise AssertionError(f"unexpected {method} {url}")
@@ -661,6 +664,41 @@ class TestCreateStack(SyncComposeTestBase):
 
         self.assertEqual(rc, 6)
         self.assertIn("is NOT healthy", err)
+
+class TestProxyTimeout504(SyncComposeTestBase):
+    """AUT-1533: openresty returns 504 at 90s while Portainer may still apply."""
+
+    def _put_504(self):
+        return urllib.error.HTTPError(
+            "https://portainer.example.com/api/stacks/42", 504,
+            "Gateway Time-out", {}, io.BytesIO(b"<html>504</html>"))
+
+    def test_504_verifies_instead_of_retrying_put(self):
+        r = _Responder(self.healthy_routes([
+            _container("autobrain-hosted-backend-1", "backend"),
+            _container("autobrain-hosted-frontend-1", "frontend"),
+        ]))
+        r.routes[("PUT", "/api/stacks/42")] = self._put_504()
+
+        rc, out, err = self.run_main(r)
+
+        self.assertEqual(rc, 0)
+        self.assertIn("HTTP 504", err)
+        self.assertEqual(r.methods_for("/api/stacks/42").count("PUT"), 1)
+        self.assertIn("stack=autobrain-hosted", out)
+
+    def test_504_fails_when_deploy_never_lands(self):
+        r = _Responder(self.healthy_routes([
+            _container("autobrain-hosted-backend-1", "backend"),
+            _container("autobrain-hosted-frontend-1", "frontend"),
+        ], backend_digest=OLD_BACKEND_DIGEST))
+        r.routes[("PUT", "/api/stacks/42")] = self._put_504()
+
+        with patch.object(scp, "PUT_504_GRACE_SECONDS", 0):
+            rc, _, err = self.run_main(r)
+
+        self.assertEqual(rc, 7)
+        self.assertIn("deploy did not land", err)
 
 if __name__ == "__main__":
     unittest.main()
