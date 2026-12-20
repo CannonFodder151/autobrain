@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1563)
+- feat(backend): unified ingestion APIs — receipt review/correct, CSV preview/commit, and duplicate hints
+
 ## [0.3.333] - 2026-12-20
 
 ### Fixed (AUT-1465)
