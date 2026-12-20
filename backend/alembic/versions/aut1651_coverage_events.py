@@ -1,7 +1,7 @@
 """OBD coverage telemetry events (AUT-401 Phase 0)
 
 Revision ID: aut1651cov
-Revises: aut1568obd
+Revises: aut1654_product_events
 Create Date: 2026-12-20 14:30:00.000000
 
 """
@@ -11,7 +11,7 @@ from alembic import context, op
 import sqlalchemy as sa
 
 revision: str = "aut1651cov"
-down_revision: Union[str, Sequence[str], None] = "aut1568obd"
+down_revision: Union[str, Sequence[str], None] = "aut1654_product_events"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -24,7 +24,6 @@ from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.schemas.obd import (
-    CoverageMatrixOut,
     CoverageMetricsOut,
     CoverageOut,
     FreezeFrameIn,
@@ -50,7 +49,6 @@ from app.schemas.vehicle import VehicleOut
 from app.services.obd_coverage import (
     add_coverage_event,
     compute_coverage,
-    coverage_matrix,
     coverage_metrics,
 )
 from app.services.obd_dtc import describe_dtc, description_source_for, normalize_dtc
@@ -82,13 +80,14 @@ def _sample_from_in(session_id: str, payload: LiveSampleIn) -> ObdSample:
     )
 
 
-def _code_out(row: ObdCode) -> ObdCodeOut:
+def _code_out(row: ObdCode, vehicle: Vehicle) -> ObdCodeOut:
     return ObdCodeOut(
         id=row.id,
         vehicle_id=row.vehicle_id,
         code=row.code,
         description=row.description,
         descriptionSource=None if row.source == "manual" else description_source_for(row.code),
+        coverage=CoverageOut(**compute_coverage(vehicle)),
         source=row.source,
         is_resolved=row.is_resolved,
         created_at=row.created_at,
@@ -119,8 +118,12 @@ async def obd_settings(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ObdSettingsOut:
-    await get_accessible_vehicle(db, vehicle_id, user)
-    return ObdSettingsOut(enabled=user.obd_enabled, auto_connect=user.obd_auto_connect)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    return ObdSettingsOut(
+        enabled=user.obd_enabled,
+        auto_connect=user.obd_auto_connect,
+        coverage=CoverageOut(**compute_coverage(vehicle)),
+    )
 
 
 @router.post("/vin", response_model=VehicleOut)
@@ -169,12 +172,6 @@ async def vehicle_coverage(
     return CoverageOut(**coverage)
 
 
-@coverage_router.get("/coverage", response_model=CoverageMatrixOut)
-async def get_coverage_matrix(
-    user: User = Depends(get_current_user),
-) -> CoverageMatrixOut:
-    return CoverageMatrixOut(**coverage_matrix())
-
 
 @coverage_router.get("/coverage/metrics", response_model=CoverageMetricsOut)
 async def get_coverage_metrics(
@@ -194,12 +191,12 @@ async def list_codes(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ObdCodeOut]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     stmt = select(ObdCode).where(ObdCode.vehicle_id == vehicle_id)
     if q:
         stmt = stmt.where(ObdCode.code.ilike(f"%{q.upper()}%"))
     stmt = stmt.order_by(ObdCode.created_at.desc())
-    return [_code_out(row) for row in (await db.scalars(stmt)).all()]
+    return [_code_out(row, vehicle) for row in (await db.scalars(stmt)).all()]
 
 
 @router.post("/codes", response_model=ObdCodeOut, status_code=201)
@@ -221,7 +218,7 @@ async def add_code(
     db.add(row)
     await db.commit()
     await db.refresh(row)
-    return _code_out(row)
+    return _code_out(row, vehicle)
 
 
 @router.post("/codes/read", response_model=list[ObdCodeOut])
@@ -267,7 +264,7 @@ async def read_codes(
     await db.commit()
     for row in result:
         await db.refresh(row)
-    return [_code_out(row) for row in result]
+    return [_code_out(row, vehicle) for row in result]
 
 
 @router.post("/codes/clear", response_model=ObdClearOut)
@@ -301,7 +298,7 @@ async def update_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdCodeOut:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -309,7 +306,7 @@ async def update_code(
         setattr(code, key, value)
     await db.commit()
     await db.refresh(code)
-    return _code_out(code)
+    return _code_out(code, vehicle)
 
 
 @router.delete("/codes/{code_id}", status_code=204)

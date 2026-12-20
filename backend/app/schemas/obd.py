@@ -16,15 +16,6 @@ class CoverageOut(BaseModel):
     ] | None = None
 
 
-class CoverageMatrixOut(BaseModel):
-    coverageVersion: str
-    phase: str
-    enhancedCoverage: str
-    tiers: dict[str, str]
-    entries: list[dict[str, Any]]
-    reasonCodes: dict[str, str]
-
-
 class CoverageMetricsOut(BaseModel):
     coverageVersion: str
     pctSessionsWithEnhancedData: float
@@ -49,6 +40,7 @@ class ObdCodeOut(BaseModel):
     code: str
     description: str | None
     descriptionSource: str | None = None
+    coverage: CoverageOut | None = None
     source: str
     is_resolved: bool
     created_at: datetime
@@ -63,6 +55,7 @@ class ObdVinRequest(BaseModel):
 class ObdSettingsOut(BaseModel):
     enabled: bool
     auto_connect: bool
+    coverage: CoverageOut | None = None
 
 
 class ObdCodesReadRequest(BaseModel):

@@ -124,10 +124,15 @@ def test_tier_mapping_and_all_unsupported_reason_codes(monkeypatch) -> None:
 
     assert compute_coverage(v, enhanced_requested=True, enabled=True)["reasonCode"] == "make_not_covered"
 
-    registry = [
-        {"make": "Toyota", "models": ["Corolla"], "years": [2020], "status": "verified"},
-        {"make": "Mazda", "models": ["3"], "years": [2021], "status": "pending"},
-    ]
+    registry = {
+        "coverageVersion": "coverage-v1",
+        "rows": [
+            {"key": "toyota|corolla|2020", "make": "toyota", "model": "corolla", "year": "2020",
+             "tier": "enhanced", "enhanced": "verified", "status": "verified"},
+            {"key": "mazda|3|2021", "make": "mazda", "model": "3", "year": "2021",
+             "tier": "enhanced", "enhanced": "pending", "status": "pending"},
+        ],
+    }
     ok = compute_coverage(v, enhanced_requested=True, enabled=True, registry=registry)
     assert ok["tier"] == "enhanced" and ok["coverageVersion"] == obd_coverage.COVERAGE_VERSION
     # Normal (not explicitly enhanced) responses reflect verified registry when flag is on,
@@ -150,6 +155,7 @@ def test_tier_mapping_and_all_unsupported_reason_codes(monkeypatch) -> None:
         "model_year_not_covered", "license_unavailable", "module_no_response", "timeout",
     }
     assert set(REASON_CODES) == seen
+    assert obd_coverage.COVERAGE_VERSION == "coverage-v1"
     assert all(REASON_MESSAGES[r] for r in REASON_CODES)
     assert vehicles_covered(registry) == 1
     assert vehicles_covered() == 0
@@ -179,18 +185,17 @@ def test_description_provenance_labels(monkeypatch) -> None:
 @pytest.mark.asyncio
 async def test_api_coverage_matrix_flag_off_and_unsupported_paths(monkeypatch) -> None:
     monkeypatch.setattr(settings, "ENHANCED_COVERAGE_ENABLED", False)
-    monkeypatch.setattr(obd_coverage, "ENHANCED_COVERAGE_MATRIX", [])
     world = await _make_world()
     headers = {"Authorization": f"Bearer {world['token']}"}
     base = world["base"]
 
     async with _client() as client:
-        matrix = await client.get("/api/v1/obd/coverage", headers=headers)
+        matrix = await client.get("/api/v1/coverage/matrix", headers=headers)
         assert matrix.status_code == 200, matrix.text
         m = matrix.json()
-        assert m["coverageVersion"] == obd_coverage.COVERAGE_VERSION
+        assert m["coverageVersion"] == "coverage-v1"
         assert m["enhancedCoverage"] == "none"
-        assert m["entries"] == []
+        assert m["rows"][0]["tier"] == "generic"
         assert set(m["reasonCodes"]) == set(REASON_CODES)
 
         generic = await client.get(f"{base}/coverage", headers=headers)
@@ -221,8 +226,13 @@ async def test_api_coverage_matrix_flag_off_and_unsupported_paths(monkeypatch) -
         assert r.status_code == 200
         assert r.json()["reasonCode"] == "make_not_covered"
 
-        registry = [{"make": "Toyota", "models": ["Corolla"], "years": [2020], "status": "verified"}]
-        monkeypatch.setattr(obd_coverage, "ENHANCED_COVERAGE_MATRIX", registry)
+        registry = {
+            "coverageVersion": "coverage-v1",
+            "rows": [{"key": "toyota|corolla|2020", "make": "toyota", "model": "corolla",
+                      "year": "2020", "tier": "enhanced", "enhanced": "verified",
+                      "status": "verified"}],
+        }
+        monkeypatch.setattr(obd_coverage, "get_coverage_matrix", lambda: registry)
         r = await client.get(f"{base}/coverage?requested=enhanced", headers=headers)
         assert r.status_code == 200
         assert r.json()["tier"] == "enhanced"
@@ -236,6 +246,12 @@ async def test_api_coverage_matrix_flag_off_and_unsupported_paths(monkeypatch) -
         assert r.json()["reasonCode"] == "model_year_not_covered"
 
         monkeypatch.setattr(settings, "ENHANCED_COVERAGE_ENABLED", False)
+        monkeypatch.setattr(obd_coverage, "get_coverage_matrix", lambda: obd_coverage._PUBLISHED)
+
+        settings_resp = await client.get(f"{base}/settings", headers=headers)
+        assert settings_resp.status_code == 200, settings_resp.text
+        assert settings_resp.json()["coverage"]["tier"] == "generic"
+        assert settings_resp.json()["coverage"]["coverageVersion"] == "coverage-v1"
 
         started = await client.post(f"{base}/sessions", headers=headers)
         assert started.status_code == 201, started.text
@@ -263,6 +279,11 @@ async def test_api_coverage_matrix_flag_off_and_unsupported_paths(monkeypatch) -
             "generic_dictionary", "generic_pattern_fallback",
         ]
         assert read.json()[0]["description"] == "Cylinder 1 misfire detected"
+        assert read.json()[0]["coverage"]["tier"] == "generic"
+        assert read.json()[0]["coverage"]["coverageVersion"] == "coverage-v1"
+        codes = await client.get(f"{base}/codes", headers=headers)
+        assert codes.status_code == 200, codes.text
+        assert codes.json()[0]["coverage"]["coverageVersion"] == "coverage-v1"
 
 
 @pytest.mark.asyncio
@@ -323,7 +344,7 @@ async def test_diagnostics_enhanced_request_and_telemetry_privacy(monkeypatch) -
             "coverageVersion", "pctSessionsWithEnhancedData",
             "unsupportedRequestRate", "vehiclesCovered",
         }
-        assert m["coverageVersion"] == obd_coverage.COVERAGE_VERSION
+        assert m["coverageVersion"] == "coverage-v1"
         assert m["pctSessionsWithEnhancedData"] == 0.0
         assert m["vehiclesCovered"] == 0
 

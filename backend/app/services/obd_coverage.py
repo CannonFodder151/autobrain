@@ -1,9 +1,8 @@
 """Coverage-aware OBD-II diagnostic capability (AUT-401 Phase 0).
 
-Phase 0 ships honest generic/diagnostic coverage labels, a versioned matrix,
-explicit unsupported reason codes and privacy-safe telemetry. No licensed or
-manufacturer-specific data is ingested here; the matrix is intentionally empty
-until a legal/licensing-approved source is available (AUT-1625).
+Uses the published versioned coverage registry (AUT-1649). Phase 0 ships
+honest generic/limited labels and explicit unsupported reason codes only; no
+licensed or manufacturer-specific data is ingested here.
 """
 
 from __future__ import annotations
@@ -16,20 +15,14 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.models.obd import ObdCoverageEvent
+from app.services.coverage_registry import get_coverage_matrix
 
 logger = get_logger(__name__)
 
-COVERAGE_VERSION = "1.0"
-
-# Phase 0: generic OBD-II only. Enhanced rows will be added only after legal
-# approval + adapter/firmware verification, with status="verified".
-ENHANCED_COVERAGE_MATRIX: list[dict[str, Any]] = []
-
-TIER_DESCRIPTIONS: dict[str, str] = {
-    "generic": "Standard OBD-II data plus generic DTC descriptions.",
-    "enhanced": "Manufacturer-specific data verified for this make/model/year and adapter.",
-    "limited": "Adapter connected, but the requested enhanced capability is unavailable.",
-}
+_PUBLISHED = get_coverage_matrix()
+COVERAGE_VERSION: str = _PUBLISHED["coverageVersion"]
+TIER_DESCRIPTIONS: dict[str, str] = _PUBLISHED["tiers"]
+REASON_CODES: tuple[str, ...] = tuple(_PUBLISHED["reasonCodes"])
 
 REASON_MESSAGES: dict[str, str] = {
     "adapter_unsupported": "This adapter does not support enhanced diagnostics for this vehicle.",
@@ -40,8 +33,6 @@ REASON_MESSAGES: dict[str, str] = {
     "module_no_response": "The requested vehicle module did not respond.",
     "timeout": "The vehicle did not respond in time. Retry with the ignition on.",
 }
-
-REASON_CODES = tuple(REASON_MESSAGES)
 
 TELEMETRY_EVENTS = (
     "session_started",
@@ -71,50 +62,48 @@ def _norm(value: Any) -> str:
     return str(value or "").strip().lower()
 
 
-def _limited(reason: str, description_source: str | None = None) -> dict[str, Any]:
+def _matrix(registry: dict[str, Any] | None) -> dict[str, Any]:
+    return get_coverage_matrix() if registry is None else registry
+
+
+def _limited(reason: str, version: str, description_source: str | None = None) -> dict[str, Any]:
     out: dict[str, Any] = {
         "tier": "limited",
         "reasonCode": reason,
         "reasonMessage": REASON_MESSAGES[reason],
-        "coverageVersion": COVERAGE_VERSION,
+        "coverageVersion": version,
     }
     if description_source:
         out["descriptionSource"] = description_source
     return out
 
 
-def _registry_match(
-    vehicle: Any, entries: list[dict[str, Any]]
-) -> tuple[dict[str, Any] | None, str | None]:
-    make = _norm(getattr(vehicle, "make", None))
-    model = _norm(getattr(vehicle, "model", None))
-    year = getattr(vehicle, "year", None)
+def _matches(value: Any, pattern: Any) -> bool:
+    return pattern == "*" or _norm(pattern) == _norm(value)
 
-    make_matches = [e for e in entries if _norm(e.get("make")) == make] if make else []
+
+def _registry_match(
+    vehicle: Any, matrix: dict[str, Any]
+) -> tuple[dict[str, Any] | None, str | None]:
+    rows = [r for r in matrix.get("rows", []) if r.get("tier") == "enhanced"]
+    make_matches = [r for r in rows if _matches(getattr(vehicle, "make", None), r.get("make"))]
     if not make_matches:
         return None, "make_not_covered"
 
-    model_matches = []
-    for entry in make_matches:
-        models = entry.get("models")
-        if not models or model in {_norm(m) for m in models}:
-            model_matches.append(entry)
+    model_matches = [r for r in make_matches if _matches(getattr(vehicle, "model", None), r.get("model"))]
     if not model_matches:
         return None, "model_year_not_covered"
 
+    year = getattr(vehicle, "year", None)
     if year is None:
         return None, "model_year_not_covered"
-    year_matches = []
-    for entry in model_matches:
-        years = entry.get("years") or []
-        if int(year) in {int(y) for y in years if y is not None}:
-            year_matches.append(entry)
+    year_matches = [r for r in model_matches if _matches(year, r.get("year"))]
     if not year_matches:
         return None, "model_year_not_covered"
 
-    for entry in year_matches:
-        if entry.get("status") == "verified":
-            return entry, None
+    for row in year_matches:
+        if row.get("status") == "verified":
+            return row, None
     return None, "license_unavailable"
 
 
@@ -125,7 +114,7 @@ def compute_coverage(
     adapter_supported: bool | None = None,
     firmware_supported: bool | None = None,
     runtime_reason: str | None = None,
-    registry: list[dict[str, Any]] | None = None,
+    registry: dict[str, Any] | None = None,
     enabled: bool | None = None,
     description_source: str | None = None,
 ) -> dict[str, Any]:
@@ -136,68 +125,54 @@ def compute_coverage(
     Never silently falls back; every non-enhanced explicit request returns
     ``limited`` with an explicit reason code.
     """
+    matrix = _matrix(registry)
+    version = matrix.get("coverageVersion", COVERAGE_VERSION)
     flag_on = settings.ENHANCED_COVERAGE_ENABLED if enabled is None else enabled
-    entries = ENHANCED_COVERAGE_MATRIX if registry is None else registry
 
     if not enhanced_requested:
         tier = "generic"
         if flag_on:
-            entry, reason = _registry_match(vehicle, entries)
+            entry, reason = _registry_match(vehicle, matrix)
             if entry is not None and reason is None:
                 tier = "enhanced"
-        out: dict[str, Any] = {"tier": tier, "coverageVersion": COVERAGE_VERSION}
+        out: dict[str, Any] = {"tier": tier, "coverageVersion": version}
         if description_source:
             out["descriptionSource"] = description_source
         return out
 
     if adapter_supported is False:
-        return _limited("adapter_unsupported", description_source)
+        return _limited("adapter_unsupported", version, description_source)
     if firmware_supported is False:
-        return _limited("firmware_unsupported", description_source)
+        return _limited("firmware_unsupported", version, description_source)
     if runtime_reason:
         if runtime_reason not in ("module_no_response", "timeout"):
             raise ValueError(f"unsupported runtime reason: {runtime_reason}")
-        return _limited(runtime_reason, description_source)
+        return _limited(runtime_reason, version, description_source)
     if not flag_on:
-        return _limited("license_unavailable", description_source)
+        return _limited("license_unavailable", version, description_source)
 
-    entry, reason = _registry_match(vehicle, entries)
+    entry, reason = _registry_match(vehicle, matrix)
     if reason:
-        return _limited(reason, description_source)
+        return _limited(reason, version, description_source)
     assert entry is not None
-    out = {"tier": "enhanced", "coverageVersion": COVERAGE_VERSION}
+    out = {"tier": "enhanced", "coverageVersion": version}
     if description_source:
         out["descriptionSource"] = description_source
     return out
 
 
-def coverage_matrix(registry: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    entries = ENHANCED_COVERAGE_MATRIX if registry is None else registry
-    verified = [e for e in entries if e.get("status") == "verified"]
-    return {
-        "coverageVersion": COVERAGE_VERSION,
-        "phase": "phase0",
-        "enhancedCoverage": "available" if verified else "none",
-        "tiers": TIER_DESCRIPTIONS,
-        "entries": entries,
-        "reasonCodes": REASON_MESSAGES,
-    }
+def coverage_matrix() -> dict[str, Any]:
+    return get_coverage_matrix()
 
 
-def vehicles_covered(registry: list[dict[str, Any]] | None = None) -> int:
-    """Unique verified make/model/year keys in the coverage registry."""
-    entries = ENHANCED_COVERAGE_MATRIX if registry is None else registry
-    keys: set[tuple[str, str, int | None]] = set()
-    for entry in entries:
-        if entry.get("status") != "verified":
-            continue
-        make = _norm(entry.get("make"))
-        models = entry.get("models") or [None]
-        years = entry.get("years") or [None]
-        for model in models:
-            for year in years:
-                keys.add((make, _norm(model), int(year) if year is not None else None))
-    return len(keys)
+def vehicles_covered(registry: dict[str, Any] | None = None) -> int:
+    """Count verified enhanced rows in the coverage registry (Phase 0: 0)."""
+    matrix = _matrix(registry)
+    return sum(
+        1
+        for row in matrix.get("rows", [])
+        if row.get("tier") == "enhanced" and row.get("status") == "verified"
+    )
 
 
 def vehicle_hash(vin: str | None) -> str | None:
