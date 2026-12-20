@@ -3,16 +3,15 @@
 import sqlalchemy as sa
 from alembic import op
 
-# Build the vector dimension from config so the schema can't drift from
-# EMBEDDING_DIMENSION (env.py already imports app settings for the DB URL).
-from app.core.config import settings  # noqa: E402
+# EMBEDDING_DIMENSION is a constant (1536 = text-embedding-3-small output size).
+# Using a literal here avoids importing app.settings at module level, which
+# requires env vars and breaks offline tests (test_alembic_heads.py).
+_DIM = 1536
 
 revision = "g7h8i9j0k1l2"
 down_revision = "e6f7a8b9c0d1"
 branch_labels = None
 depends_on = None
-
-_DIM = settings.EMBEDDING_DIMENSION
 
 
 def upgrade() -> None:

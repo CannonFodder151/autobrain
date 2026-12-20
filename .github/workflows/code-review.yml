@@ -105,7 +105,7 @@ jobs:
           fi
 
       - name: Report to Discord #updates
-        if: always()
+        if: always() && github.event.pull_request.number != ''
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
