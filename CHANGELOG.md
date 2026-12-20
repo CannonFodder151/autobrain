@@ -11,11 +11,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1666)
+- feat(history-pack): add gated shareable service-history packs (`HISTORY_PACK_ENABLED`, default off) with expiring 256-bit tokens, owner revoke, PII/VIN/photo-minimised allowlist packs, public fail-closed rate limits, cleanup job and documented rollback
+
+## [0.3.338] - 2026-12-20
+
 ### Added (AUT-1652)
 - feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
 
-### Added (AUT-1666)
-- feat(history-pack): add gated shareable service-history packs (`HISTORY_PACK_ENABLED`, default off) with expiring 256-bit tokens, owner revoke, PII/VIN/photo-minimised allowlist packs, public fail-closed rate limits, cleanup job and documented rollback
+### Added (AUT-1654)
+- feat(service-plan): explainable per-vehicle service-plan API with structured basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry, and default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0)
 
 ## [0.3.337] - 2026-12-20
 
