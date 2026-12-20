@@ -97,7 +97,16 @@ jobs:
         run: |
           set -euo pipefail
           echo "=== Starting hosted tier redeploy ==="
-          UPGRADE_TIERS="autobrain-hosted|5|https://hosted.autobrainservice.app/health|POSTGRES_USER=autobrain,POSTGRES_DB=autobrain" ./scripts/upgrade-instances.sh
+          # AUT-1525: sync the git compose into Portainer before deploying.
+          # upgrade-instances.sh re-applies the stale inline stack verbatim
+          # (old minio/minio image) and bypasses the AUT-2409 deploy window;
+          # sync-compose-to-portainer.py enforces the window and verifies the
+          # running digests. Out of window it SKIPs (exit 0).
+          PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install --quiet pyyaml
+          python3 scripts/sync-compose-to-portainer.py \
+            --stack autobrain-hosted \
+            --endpoint 5 \
+            --file docker-compose.hosted.yml
           echo "=== Hosted tier redeploy completed ==="
       - name: Test gate — hosted health
         run: |

@@ -72,7 +72,8 @@
           {
             "group": "Mobile",
             "pages": [
-              "Engineering/mobile-release"
+              "Engineering/mobile-release",
+              "Engineering/mobile-app-split"
             ]
           },
           {

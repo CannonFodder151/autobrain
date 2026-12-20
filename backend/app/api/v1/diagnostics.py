@@ -23,6 +23,7 @@ from app.schemas.diagnostic import (
 )
 from app.services.ai_client import run_diagnostics
 from app.services.ai_fallbacks import diagnose_fallback
+from app.services.obd_dtc import enrich_codes
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/diagnostics", tags=["diagnostics"])
 
@@ -56,7 +57,12 @@ async def diagnose(
         "engine": vehicle.engine, "odometer_km": vehicle.odometer_km,
         "vehicle_type": vehicle.vehicle_type,
     })
-    symptoms_payload = {"symptoms": payload.symptoms, **context, "obd_codes": payload.obd_codes}
+    symptoms_payload = {
+        "symptoms": payload.symptoms,
+        **context,
+        "obd_codes": payload.obd_codes,
+        "dtc_details": enrich_codes(payload.obd_codes),
+    }
     result = await run_diagnostics(symptoms_payload)
     if not result:
         result = diagnose_fallback(payload.symptoms, context.get("vehicle"), payload.obd_codes)
