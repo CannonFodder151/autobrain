@@ -37,8 +37,32 @@ class LivePidSample {
   final double throttle;
   final double iat;
 
-  /// Parses one BLE notification. Returns null for malformed JSON or a JSON
-  /// object that carries none of the known PID keys.
+  /// Wide sanity bounds per PID; rejects non-finite or absurd BLE values.
+  static const _bounds = <String, (double, double)>{
+    'rpm': (0, 20000),
+    'speed': (0, 500),
+    'coolant': (-60, 150),
+    'load': (0, 100),
+    'maf': (0, 1000),
+    'throttle': (0, 100),
+    'iat': (-60, 150),
+  };
+
+  /// Missing keys default to zero; present keys must be finite numbers within
+  /// the PID's sanity bounds, otherwise the whole sample is malformed.
+  static double? _pid(Map<String, dynamic> j, String key) {
+    if (!j.containsKey(key)) return 0;
+    final v = j[key];
+    if (v is! num) return null;
+    final d = v.toDouble();
+    if (!d.isFinite) return null;
+    final (lo, hi) = _bounds[key]!;
+    if (d < lo || d > hi) return null;
+    return d;
+  }
+
+  /// Parses one BLE notification. Returns null for malformed JSON, non-finite
+  /// or out-of-range PID values, or a JSON object with none of the PID keys.
   static LivePidSample? tryParse(String raw, {DateTime? timestamp}) {
     try {
       final decoded = jsonDecode(raw.trim());
@@ -54,15 +78,21 @@ class LivePidSample {
         'iat'
       ];
       if (!keys.any(j.containsKey)) return null;
+      final values = <String, double>{};
+      for (final key in keys) {
+        final v = _pid(j, key);
+        if (v == null) return null;
+        values[key] = v;
+      }
       return LivePidSample(
         timestamp: (timestamp ?? DateTime.now()).toUtc(),
-        rpm: _num(j['rpm']),
-        speed: _num(j['speed']),
-        coolant: _num(j['coolant']),
-        load: _num(j['load']),
-        maf: _num(j['maf']),
-        throttle: _num(j['throttle']),
-        iat: _num(j['iat']),
+        rpm: values['rpm']!,
+        speed: values['speed']!,
+        coolant: values['coolant']!,
+        load: values['load']!,
+        maf: values['maf']!,
+        throttle: values['throttle']!,
+        iat: values['iat']!,
       );
     } catch (_) {
       return null;
@@ -328,6 +358,9 @@ class Mode6Test {
   final int value;
   final String raw;
 
+  /// Upper bound on rows accepted from one Mode 6 notification.
+  static const maxItems = 256;
+
   String get midHex => mid.toRadixString(16).toUpperCase().padLeft(2, '0');
   String get tidHex => tid.toRadixString(16).toUpperCase().padLeft(2, '0');
 
@@ -337,6 +370,7 @@ class Mode6Test {
       if (decoded is! List) return const [];
       final out = <Mode6Test>[];
       for (final item in decoded) {
+        if (out.length >= maxItems) break;
         if (item is! Map) continue;
         final j = Map<String, dynamic>.from(item);
         if (!j.containsKey('mid') && !j.containsKey('tid')) continue;

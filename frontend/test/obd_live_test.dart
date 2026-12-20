@@ -69,6 +69,29 @@ void main() {
       final s = LivePidSample.tryParse('  {"rpm":900}\n', timestamp: t0);
       expect(s!.rpm, 900);
     });
+
+    test('rejects non-finite, non-numeric and absurd PID values', () {
+      expect(LivePidSample.tryParse('{"rpm":"1000"}'), isNull);
+      expect(LivePidSample.tryParse('{"rpm":null}'), isNull);
+      expect(LivePidSample.tryParse('{"rpm":1e400}'), isNull);
+      expect(LivePidSample.tryParse('{"rpm":-1}'), isNull);
+      expect(LivePidSample.tryParse('{"rpm":999999}'), isNull);
+      expect(LivePidSample.tryParse('{"coolant":-100}'), isNull);
+      expect(LivePidSample.tryParse('{"coolant":999}'), isNull);
+      expect(LivePidSample.tryParse('{"load":150}'), isNull);
+      expect(LivePidSample.tryParse('{"throttle":101}'), isNull);
+      expect(LivePidSample.tryParse('{"rpm":1500,"speed":"bad"}'), isNull);
+    });
+
+    test('accepts extended but sane values within bounds', () {
+      final s = LivePidSample.tryParse(
+        '{"rpm":9000,"speed":300,"coolant":-40,"load":100,"maf":250,'
+        '"throttle":100,"iat":-40}',
+        timestamp: t0,
+      )!;
+      expect(s.rpm, 9000);
+      expect(s.maf, 250);
+    });
   });
 
   group('ObdPid metrics', () {
@@ -255,6 +278,15 @@ void main() {
       );
       expect(Mode6Test.parseList('bad'), isEmpty);
       expect(Mode6Test.parseList('{}'), isEmpty);
+    });
+
+    test('caps parsed list length', () {
+      final rows = List.generate(
+        Mode6Test.maxItems * 3,
+        (i) => '{"mid":1,"tid":${i % 256},"value":$i,"raw":""}',
+      ).join(',');
+      final list = Mode6Test.parseList('[$rows]');
+      expect(list, hasLength(Mode6Test.maxItems));
     });
   });
 
@@ -451,6 +483,7 @@ void main() {
       c.startLive();
       expect(c.streaming, isTrue);
       stream.add('bad');
+      stream.add('{"rpm":1e400}');
       stream.add('{"rpm":1000,"speed":10}');
       stream.add('{"rpm":2000,"speed":20}');
       stream.add('{"rpm":3000,"speed":30}');
@@ -458,7 +491,7 @@ void main() {
       expect(c.latest!.rpm, 3000);
       expect(c.history, hasLength(2));
       expect(c.history.first.rpm, 2000);
-      expect(c.malformedCount, 1);
+      expect(c.malformedCount, 2);
       expect(c.error, isNull);
       await c.stopLive();
       expect(c.streaming, isFalse);
