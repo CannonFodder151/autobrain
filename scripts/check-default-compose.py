@@ -38,9 +38,9 @@ SERVICES = ("ai", "backend", "frontend")
 # container's ImageID. A pin that drifts here is a silent version change into
 # the tier, which is the bug this file exists to prevent.
 EXPECTED_DIGESTS = {
-    "ai": "cannonfodder151/autobrain-ai@sha256:3d28cae3cf2d22a547bc09971deef4c8a46fcee8e451528f343d50e9434d4845",
-    "backend": "cannonfodder151/autobrain-backend@sha256:8ce8853d8aa3e371990a7c177050b10c09c0c7eb446822dfddd4ec2001e6191f",
-    "frontend": "cannonfodder151/autobrain-frontend:default@sha256:61b6ec31a1f7f3cbd6e566cb6e9bbdccd8eebc5b78b44dba515850e1100de1ff",
+    "ai": "cannonfodder151/autobrain-ai@sha256:1c17d8e8e38725c3e4993c3e4ee97832a3c1a4238d248228bc7031b3f7b372b8",
+    "backend": "cannonfodder151/autobrain-backend@sha256:0bece3edadcfaa829d4214f88ce42966afa69ff2fb6ad66a072b31424026f2c5",
+    "frontend": "cannonfodder151/autobrain-frontend:default@sha256:d9784f383b9f294ab61fa61a7103328a0cfd18f0a4e1583b340ccc30b3ae9397",
 }
 # The DNS names the tier resolves on the shared network. backend had none.
 EXTERNAL_NETWORK = "autobrain_default"
