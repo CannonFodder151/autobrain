@@ -65,7 +65,14 @@ for df in PYTHON_DOCKERFILES:
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
+# Only inspect FROM lines that actually pull the nginx runtime image; the
+# frontend Dockerfile also has a digest-pinned Flutter builder stage (AUT-1414).
+nginx_from_refs = re.findall(r"^FROM\s+(\S+)", read(NGINX_DOCKERFILE), re.M)
+nginx_docker_pins = {
+    DIGEST_RE.search(ref).group(1)
+    for ref in nginx_from_refs
+    if "nginx" in ref.lower() and DIGEST_RE.search(ref)
+}
 if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
         f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
