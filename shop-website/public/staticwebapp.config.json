@@ -1,7 +1,12 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/styles/*", "/assets/*", "/favicon.svg"]
+    "exclude": [
+      "/.auth/*",
+      "/styles/*",
+      "/assets/*",
+      "/favicon.svg"
+    ]
   },
   "globalHeaders": {
     "Content-Security-Policy": "default-src 'self' 'unsafe-inline' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none';",
@@ -14,6 +19,18 @@
     "404": {
       "rewrite": "/index.html",
       "statusCode": 200
+    },
+    "401": {
+      "redirect": "/.auth/login/aad",
+      "statusCode": 302
     }
-  }
+  },
+  "routes": [
+    {
+      "route": "/customer/*",
+      "allowedRoles": [
+        "authenticated"
+      ]
+    }
+  ]
 }

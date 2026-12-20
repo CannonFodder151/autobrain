@@ -134,8 +134,8 @@
             <p>Choose a service, pick a time, and we'll confirm your appointment instantly. No phone calls needed.</p>
             <form class="booking-form" id="booking-form">
               <div class="field">
-                <label>Service</label>
-                <select required>
+                <label for="booking-service">Service</label>
+                <select id="booking-service" name="service" required>
                   <option value="">Select a service</option>
                   <option>Scheduled Maintenance</option>
                   <option>Diagnostics & Repair</option>
@@ -146,12 +146,12 @@
                 </select>
               </div>
               <div class="field">
-                <label>Preferred Date</label>
-                <input type="date" required min="">
+                <label for="booking-date">Preferred Date</label>
+                <input id="booking-date" name="date" type="date" required min="">
               </div>
               <div class="field">
-                <label>Preferred Time</label>
-                <select required>
+                <label for="booking-time">Preferred Time</label>
+                <select id="booking-time" name="time" required>
                   <option value="">Select time</option>
                   <option>08:00 AM</option>
                   <option>09:00 AM</option>

@@ -144,7 +144,8 @@ input, select, textarea { font: inherit; color: inherit; }
 
 .btn:active { transform: translateY(0); }
 
-.mobile-menu-toggle { display: none; }
+.mobile-menu-toggle { display: none; flex-direction: column; gap: 4px; padding: 0.4rem; border: 0; background: transparent; cursor: pointer; }
+.mobile-menu-toggle span { width: 20px; height: 2px; background: var(--color-text); }
 
 /* ---------- Hero ---------- */
 .hero {
@@ -276,26 +277,41 @@ input, select, textarea { font: inherit; color: inherit; }
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.2);
-  background: rgba(255,255,255,0.1);
-  color: #fff;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  color: var(--color-text);
 }
 
-.field input::placeholder { color: #94a3b8; }
+.field input::placeholder,
+.field textarea::placeholder { color: var(--color-muted); }
 
 .field label {
   display: block;
   font-size: 0.8rem;
   font-weight: 600;
   margin-bottom: 0.35rem;
-  color: #94a3b8;
+  color: var(--color-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
+
+.booking .field input,
+.booking .field select,
+.booking .field textarea {
+  border-color: rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.1);
+  color: #fff;
+}
+
+.booking .field input::placeholder,
+.booking .field textarea::placeholder { color: #94a3b8; }
+
+.booking .field label { color: #94a3b8; }
 
 /* ---------- Testimonials ---------- */
 .testimonial-grid {
@@ -415,6 +431,19 @@ tr:hover td { background: var(--color-surface); }
   .stats { grid-template-columns: 1fr; }
   .booking-form { grid-template-columns: 1fr; }
   .nav-links { display: none; }
+  .nav-links.open {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    padding: 1rem;
+    background: #fff;
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-md);
+  }
+  .mobile-menu-toggle { display: inline-flex; }
   .footer-grid { grid-template-columns: 1fr; gap: 1.5rem; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .page { padding: 2rem 0; }

@@ -21,8 +21,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement | null;
   if (dateInput) {
-    const today = new Date().toISOString().split('T')[0];
-    dateInput.min = today;
+    const now = new Date();
+    dateInput.min = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
   }
 
   const links = document.querySelectorAll<HTMLAnchorElement>('.app-nav a');

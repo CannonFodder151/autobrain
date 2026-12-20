@@ -62,16 +62,16 @@
         <form id="customer-booking-form">
           <div style="display: grid; gap: 1rem; grid-template-columns: 1fr;">
             <div class="field">
-              <label>Vehicle</label>
-              <select required>
+              <label for="customer-vehicle">Vehicle</label>
+              <select id="customer-vehicle" name="vehicle" required>
                 <option value="">Select vehicle</option>
                 <option>2018 Subaru Outback (ABC-123)</option>
                 <option>2021 Toyota Camry (XYZ-789)</option>
               </select>
             </div>
             <div class="field">
-              <label>Service Type</label>
-              <select required>
+              <label for="customer-service">Service Type</label>
+              <select id="customer-service" name="service" required>
                 <option value="">Select service</option>
                 <option>Scheduled Maintenance</option>
                 <option>Diagnostics & Repair</option>
@@ -82,12 +82,12 @@
               </select>
             </div>
             <div class="field">
-              <label>Preferred Date</label>
-              <input type="date" required min="">
+              <label for="customer-date">Preferred Date</label>
+              <input id="customer-date" name="date" type="date" required min="">
             </div>
             <div class="field">
-              <label>Preferred Time</label>
-              <select required>
+              <label for="customer-time">Preferred Time</label>
+              <select id="customer-time" name="time" required>
                 <option value="">Select time</option>
                 <option>08:00 AM</option>
                 <option>09:00 AM</option>
@@ -99,8 +99,8 @@
               </select>
             </div>
             <div class="field" style="grid-column: 1;">
-              <label>Notes (optional)</label>
-              <textarea rows="3" placeholder="Any specific concerns?"></textarea>
+              <label for="customer-notes">Notes (optional)</label>
+              <textarea id="customer-notes" name="notes" rows="3" placeholder="Any specific concerns?"></textarea>
             </div>
             <div class="field" style="grid-column: 1;">
               <button type="submit" class="btn btn-primary" style="width: 100%;">Request Appointment</button>
