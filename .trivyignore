@@ -304,3 +304,24 @@ CVE-2026-97047   # gosu-stdlib: net/http trailer DoS; gosu does no HTTP
 CVE-2026-97048   # gosu-stdlib: net/http header parsing; gosu does no HTTP
 CVE-2026-97049   # gosu-stdlib: net/http Content-Disposition; gosu does no HTTP
 CVE-2026-97053   # gosu-stdlib: HTTPS proxy info leak; gosu does no HTTP/TLS
+
+# --- AUT-1509: nginx/nginx-unprivileged:stable-alpine (1.30.9, 4d4a6da0...) busybox CVEs ---
+# Bumped 2026-12-20 from nginxinc/nginx-unprivileged:stable-alpine@ed04ec1f... to
+# nginx/nginx-unprivileged:stable-alpine@4d4a6da0... (nginx 1.30.9, Alpine 3.24),
+# clearing 31 of 34 HIGH/CRITICAL findings (nginx, openssl, libexpat, libxml2,
+# libxslt, brotli, curl, zlib, musl). The 3 residual busybox CVEs are fixed in
+# busybox 1.37.0-r32..r35, but the newest upstream image (2026-12-14) still ships
+# 1.37.0-r31; suppress per policy. Time-boxed: re-check 2027-01-15.
+# Security Officer sign-off: APPROVED (AUT-1509).
+CVE-2026-124747  # busybox wget FTP resume overflow: only local HTTP healthcheck uses busybox wget
+CVE-2026-140044  # busybox httpd docroot leak: busybox httpd never started; nginx serves traffic
+CVE-2026-38754   # busybox ifsbreakup heap overflow: no untrusted shell input; only nginx runs
+
+# --- AUT-1509: python:3.13.18-slim-trixie (608ead88...) msgpack CVE ---
+# Bumped 2026-12-20 from python:3.13.16-slim-trixie@6906dca8... to
+# python:3.13.18-slim-trixie@608ead88..., clearing apt, openssl, zlib, certifi
+# findings. Residual CVE-2026-114613 is msgpack 1.1.2 in the base image (no tag
+# has >= 1.2.3). Same unreachable path as GHSA-6v7p-g79w-8964 above: nothing in
+# AutoBrain imports msgpack; Celery/kombu serializer is pinned to json.
+# Time-boxed: re-check 2027-01-15; drop when a python tag ships msgpack >= 1.2.3.
+CVE-2026-114613  # msgpack fix 1.2.3 not in image: NOT imported; celery serializer=json, unreachable

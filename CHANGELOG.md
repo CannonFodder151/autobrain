@@ -12,7 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Security (AUT-1509)
-- fix(security): bump pgvector base image to `pgvector/pgvector:pg17@sha256:5b07d56d...` (1.0.0-pg17, Debian 13.8) to clear 17 HIGH CVEs flagged by the trivy base-image scan; suppress 9 residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
+- fix(security): bump `pgvector/pgvector:pg17` to `1.0.0-pg17@sha256:5b07d56d...` (Debian 13.8), `nginx/nginx-unprivileged:stable-alpine` to `1.30.9@sha256:4d4a6da0...`, and python base images to `python:3.13.18-slim-trixie@sha256:608ead88...` to clear trivy base-image scan CVEs; suppress residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
 
 ### Fixed (AUT-1087)
 - fix(ci): pin MinIO to `elestio/minio@sha256:25348a25...` (official image layout; elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z built 2025-10-15) — upstream `minio/minio` Docker Hub images are gone and `quay.io/minio/minio` requires auth, breaking the Security pin guard and Portainer deploys
