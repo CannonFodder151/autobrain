@@ -16,6 +16,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (AUT-1568)
 - feat(obd): persist live OBD-II PID sessions with REST ingest + WebSocket streaming, CSV/KML export, freeze frame/readiness/Mode 6 snapshots, generic DTC description enrichment, and enriched DTC details in AI diagnostics
+
+### Added (AUT-1577)
+- test(obd): enforce >=80% OBD module coverage gate and add diagnostics API + OBD coverage tests
 ## [0.3.333] - 2026-12-20
 
 ### Fixed (AUT-1465)
