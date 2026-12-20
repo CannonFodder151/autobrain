@@ -1,7 +1,7 @@
 """charging-station tables for Electric Spy (AUT-412)
 
 Revision ID: aut412_charging_tables
-Revises: m3rge03_merge_build_flags_and_devices
+Revises: m3rge08
 Create Date: 2026-11-11 00:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "aut412_charging_tables"
-down_revision: Union[str, None] = "m3rge03_merge_build_flags_and_devices"
+down_revision: Union[str, None] = "m3rge08"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
