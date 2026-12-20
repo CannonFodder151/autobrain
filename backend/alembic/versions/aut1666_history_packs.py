@@ -1,7 +1,7 @@
 """add history_packs table (AUT-1666: shareable history packs)
 
 Revision ID: aut1666_history_packs
-Revises: aut1568obd
+Revises: aut1654_product_events
 Create Date: 2026-12-20 15:00:00.000000
 
 """
@@ -11,7 +11,7 @@ from alembic import context, op
 import sqlalchemy as sa
 
 revision: str = "aut1666_history_packs"
-down_revision: Union[str, Sequence[str], None] = "aut1568obd"
+down_revision: Union[str, Sequence[str], None] = "aut1654_product_events"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
