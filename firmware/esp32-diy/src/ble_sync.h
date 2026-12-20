@@ -127,6 +127,7 @@ public:
             BLE_CHAR_LIVE_UUID,
             NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::NOTIFY | NIMBLE_PROPERTY::READ_ENC);
         _live->setValue((uint8_t*)"", 0);
+        _live->setCallbacks(new LiveCallbacks());
         _freeze = svc->createCharacteristic(
             BLE_CHAR_FREEZE_UUID, NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::READ_ENC);
         _freeze->setValue((uint8_t*)"", 0);
@@ -154,10 +155,19 @@ public:
     }
 
     // AUT-441: live PID snapshot (JSON), refreshed every sample row.
+    // AUT-1572: notify only encrypted+bonded peers; unpaired subscribers get
+    // nothing even if they raced the CCCD write.
     void publishLive(const String& json) {
         if (!_live) return;
         _live->setValue((uint8_t*)json.c_str(), json.length());
-        _live->notify();
+        NimBLEServer* server = NimBLEDevice::getServer();
+        if (!server) return;
+        for (uint16_t handle : server->getPeerDevices()) {
+            NimBLEConnInfo info = server->getPeerInfoByHandle(handle);
+            if (!autobrain::ble_live_link_ok(info.isEncrypted(), info.isBonded()))
+                continue;
+            _live->notify((uint8_t*)json.c_str(), json.length(), handle);
+        }
     }
 
     void publishFreeze(const String& json) {
@@ -223,6 +233,22 @@ public:
             }
             idx.close();
             return found;
+        }
+    };
+
+    // AUT-1572: reject LIVE subscriptions from links that aren't encrypted
+    // and bonded (READ_ENC does not cover the CCCD). publishLive() also
+    // filters at notify time as defence in depth.
+    class LiveCallbacks : public NimBLECharacteristicCallbacks {
+    public:
+        void onSubscribe(NimBLECharacteristic*, NimBLEConnInfo& connInfo,
+                         uint16_t subValue) override {
+            if (subValue == 0) return;  // unsubscribe always allowed
+            if (autobrain::ble_live_link_ok(connInfo.isEncrypted(),
+                                            connInfo.isBonded()))
+                return;
+            NimBLEServer* server = NimBLEDevice::getServer();
+            if (server) server->disconnect(connInfo.getConnHandle());
         }
     };
 

@@ -98,7 +98,8 @@ static bool pid_request_m22(uint16_t pid, uint8_t out[8], uint32_t timeout_ms = 
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
-        if (rx.data_length_code >= 3 &&
+        if (autobrain::obd_response_id_ok(rx.identifier) &&
+            rx.data_length_code >= 3 &&
             autobrain::is_valid_mode22_response(rx.data, pid)) {
             memcpy(out, rx.data, 8);
             return true;
@@ -157,7 +158,8 @@ static bool pid_request(uint8_t pid, uint8_t out[8], uint32_t timeout_ms = 80) {
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
-        if (rx.data_length_code >= 3 && is_valid_pid_response(rx.data, pid)) {
+        if (autobrain::obd_response_id_ok(rx.identifier) &&
+            rx.data_length_code >= 3 && is_valid_pid_response(rx.data, pid)) {
             memcpy(out, rx.data, 8);
             return true;
         }
@@ -184,6 +186,7 @@ static bool obd_request(uint8_t service, uint8_t pid, uint8_t extra,
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
+        if (!autobrain::obd_response_id_ok(rx.identifier)) continue;
         size_t plen = 0;
         const uint8_t* p =
             autobrain::obd_payload(rx.data, rx.data_length_code, &plen);
@@ -269,7 +272,8 @@ static bool dtc_read_now() {
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
-        if (rx.data_length_code >= 3 && rx.data[1] == 0x43) {
+        if (autobrain::obd_response_id_ok(rx.identifier) &&
+            rx.data_length_code >= 3 && rx.data[1] == 0x43) {
             dtc_n = parse_dtc_response(rx.data, rx.data_length_code, dtc_codes, 16);
             dtc_valid = true;
             return true;
@@ -294,7 +298,8 @@ static const char* dtc_clear_now() {
     while ((int32_t)(end - millis()) > 0) {
         twai_message_t rx;
         if (twai_receive(&rx, pdMS_TO_TICKS(10)) != ESP_OK) continue;
-        if (rx.data_length_code >= 2 && rx.data[1] == 0x44) {
+        if (autobrain::obd_response_id_ok(rx.identifier) &&
+            rx.data_length_code >= 2 && rx.data[1] == 0x44) {
             dtc_n = 0;
             dtc_valid = true;
             dtc_store_save();
