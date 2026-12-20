@@ -1,4 +1,5 @@
 import { renderNav } from '../components/nav.js';
+import { customerAppointmentMessage, isoDateLocal } from '../lib/booking.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const nav = document.getElementById('nav-placeholder');
@@ -14,15 +15,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const date = fd.get('date') as string;
       const time = fd.get('time') as string;
       const notes = fd.get('notes') as string;
-      alert(`Appointment requested:\nVehicle: ${vehicle}\nService: ${service}\nDate: ${date} ${time}\nNotes: ${notes}\n\n(This frontend simulates booking; connect to the AutoBrain Shop booking API to confirm.)`);
+      alert(customerAppointmentMessage({ vehicle, service, date, time, notes }));
       form.reset();
     });
   }
 
   const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement | null;
   if (dateInput) {
-    const now = new Date();
-    dateInput.min = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+    dateInput.min = isoDateLocal();
   }
 
   const links = document.querySelectorAll<HTMLAnchorElement>('.app-nav a');

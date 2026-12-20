@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "lint": "eslint . --ext .ts,.js,.html"
+    "lint": "eslint . --ext .ts,.js,.html",
+    "test": "node --test tests/*.test.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",
