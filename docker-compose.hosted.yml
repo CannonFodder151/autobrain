@@ -499,12 +499,19 @@ services:
   # service below. One backup container, no poller sidecar.
 
 volumes:
-   postgres-data:
-   redis-data:
-   minio-data:
-   hub-data:
-   9router-data:
-     external: true
+  # AUT-1552: EP5's live data lives in the pre-existing volumes below. Keep
+  # them external + named so a stack sync never creates empty project-prefixed
+  # volumes and drops the hosted database/hub data.
+  postgres-data:
+    external: true
+    name: autobrain-postgres-data
+  redis-data:
+  minio-data:
+  hub-data:
+    external: true
+    name: hub_data
+  9router-data:
+    external: true
 
 # AUT-372: pin the default network subnet + a static frontend IP. The host-level
 # nginx-proxy-manager (npm) caches the resolved frontend container IP, so a
