@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1647)
+- fix(obd): tighten live sample/freeze-frame/readiness input validation — reject empty samples, NaN/Infinity, out-of-range coordinates, invalid DTCs, oversized/deep readiness monitors and unknown fields on REST (422) and WebSocket (`{"event":"error"}`) without persisting rows
+
 ## [0.3.336] - 2026-12-20
 
 ### Fixed (AUT-1552)
