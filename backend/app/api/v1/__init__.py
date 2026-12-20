@@ -12,6 +12,7 @@ from app.api.v1 import (
     devices,
     diagnostics,
     dongle_firmware,
+    electricity,
     engineer,
     fuel,
     fuel_prices,
@@ -24,6 +25,7 @@ from app.api.v1 import (
     obd,
     parts,
     passkey,
+    phev,
     rego_lookup,
     reminders,
     resale,
@@ -48,6 +50,8 @@ api_router.include_router(vehicles.router)
 api_router.include_router(shares.router)
 api_router.include_router(services.router)
 api_router.include_router(fuel.router)
+api_router.include_router(electricity.router)
+api_router.include_router(phev.router)
 api_router.include_router(fuel_servo.router)
 api_router.include_router(fuel_prices.router)
 api_router.include_router(diagnostics.router)
