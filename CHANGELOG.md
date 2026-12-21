@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-738)
 - test: override `get_db` dependency and make `_override_user` sync so `test_advisor_upgrade_route_envelope` runs self-contained without a real database connection in CI
 
+### Added (AUT-1659)
+- feat(notifications): per-vehicle reminder cadence settings UI on the web notifications screen (`service_reminder_repeat_days`, 0..90, default 0 = once per service cycle) with helper copy and out-of-range validation
+
 ## [0.3.341] - 2026-12-21
 
 ### Added (AUT-1658)
