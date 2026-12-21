@@ -66,6 +66,17 @@ async def list_invites(
     ]
 
 
+@router.get("/{share_id}", response_model=ShareInviteOut)
+async def get_share(
+    share_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Get a single share the current user is party to (404 otherwise)."""
+    share = await _get_share(db, share_id, user)
+    return await _invite_out(db, share)
+
+
 @router.post("/{share_id}/accept", response_model=ShareInviteOut)
 async def accept_share(
     share_id: str,

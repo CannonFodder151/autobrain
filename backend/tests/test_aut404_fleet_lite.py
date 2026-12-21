@@ -486,7 +486,7 @@ async def test_analytics_per_vehicle_tco_accuracy():
         )
         # seed completed service
         await c.post(
-            f"/api/v1/vehicles/{vid}/service",
+            f"/api/v1/vehicles/{vid}/services",
             json={
                 "service_date": "2026-08-15",
                 "service_type": "oil change",
