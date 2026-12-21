@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.services.rate_limit import require_ai_rate_limit
 from app.core.logging import get_logger
 from app.core.storage import delete_object, detect_mime, ensure_bucket, upload_object
@@ -42,7 +42,7 @@ async def upload_receipt(
     _: User = Depends(require_ai_rate_limit),
 ) -> Receipt:
     """Upload a receipt for AI OCR + parts extraction."""
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 15MB)")
@@ -90,7 +90,7 @@ async def delete_receipt(
     user: User = Depends(require_write),
 ) -> None:
     """Delete a scanned receipt (e.g. one stuck on 'pending' after OCR failed)."""
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     receipt = await db.get(Receipt, receipt_id)
     if not receipt or receipt.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Receipt not found")
@@ -120,7 +120,7 @@ async def apply_receipt_to_service(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Receipt:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     receipt = await db.get(Receipt, receipt_id)
     if not receipt or receipt.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Receipt not found")

@@ -31,7 +31,7 @@ from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models.user import User
 from app.models.vehicle import Vehicle
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.services.search import _escape_like
 from app.social import federation
 from app.social.federation import FederationUnavailable
@@ -479,7 +479,7 @@ async def create_issue(
     vehicle = None
     snapshot = None
     if payload.vehicle_id:
-        vehicle = await get_accessible_vehicle(db, payload.vehicle_id, user)
+        vehicle = await require_vehicle_write(db, payload.vehicle_id, user)
         snapshot = _vehicle_snapshot(vehicle)
     cfg = await get_server_config(db)
     post = SocialIssuePost(
