@@ -415,7 +415,8 @@ int main() {
         format_live_json(lp, live, sizeof live);
         assert(strcmp(live,
                       "{\"rpm\":826,\"speed\":75,\"coolant\":44,\"load\":50,"
-                      "\"maf\":12.34,\"throttle\":50,\"iat\":25}") == 0);
+                      "\"maf\":12.34,\"throttle\":50,\"iat\":25,"
+                      "\"fuel\":0,\"timing\":0,\"voltage_mv\":0}") == 0);
     }
 
     // Mode 01 PID 0x01 readiness: MIL + DTC count + monitor bits
