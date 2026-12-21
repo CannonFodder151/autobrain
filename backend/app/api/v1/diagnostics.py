@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
-from app.services.ownership import get_accessible_vehicle, require_ai_vehicle
+from app.services.ownership import get_accessible_vehicle, require_ai_vehicle, require_vehicle_write
 from app.services.rate_limit import require_ai_rate_limit
 from app.workers.tasks import queue_embedding
 from app.db.session import get_db
@@ -49,7 +49,7 @@ async def diagnose(
     user: User = Depends(get_current_user),
     _: User = Depends(require_ai_rate_limit),
 ) -> DiagnosticResponse:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     await require_ai_vehicle(db, vehicle, user)
     context = payload.vehicle_context or {}
     context.setdefault("vehicle", {
@@ -105,7 +105,7 @@ async def add_to_service(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Diagnostic:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     diag = await db.get(Diagnostic, diagnostic_id)
     if not diag or diag.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Diagnostic not found")
@@ -163,7 +163,7 @@ async def resolve_diagnostic(
     user: User = Depends(require_write),
 ) -> Diagnostic:
     """Mark a diagnostic as resolved once the issue is fixed."""
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     diag = await db.get(Diagnostic, diagnostic_id)
     if not diag or diag.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Diagnostic not found")
@@ -182,7 +182,7 @@ async def delete_diagnostic(
     user: User = Depends(require_write),
 ) -> None:
     """Delete a diagnostic once the issue is resolved."""
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     diag = await db.get(Diagnostic, diagnostic_id)
     if not diag or diag.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Diagnostic not found")

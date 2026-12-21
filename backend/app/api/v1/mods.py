@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_ai, require_write
 from app.services.events import add_event
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.workers.tasks import queue_embedding
 from app.core.storage import get_object
 from app.db.session import get_db
@@ -52,7 +52,7 @@ async def create_mod(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Modification:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     mod = Modification(vehicle_id=vehicle_id, **payload.model_dump())
     db.add(mod)
     await db.flush()
@@ -76,7 +76,7 @@ async def update_mod(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Modification:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     mod = await db.get(Modification, mod_id)
     if not mod or mod.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Modification not found")
@@ -95,7 +95,7 @@ async def delete_mod(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     mod = await db.get(Modification, mod_id)
     if not mod or mod.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Modification not found")

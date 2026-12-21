@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
-from app.services.ownership import get_accessible_vehicle, require_ai_vehicle, require_logbook_enabled
+from app.services.ownership import get_accessible_vehicle, require_ai_vehicle, require_logbook_enabled, require_vehicle_write
 from app.core.storage import detect_mime, ensure_bucket, upload_object
 from app.db.session import get_db
 from app.models.logbook import LogEntry
@@ -69,7 +69,7 @@ async def start_trip(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> LogEntry:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     await _require_logbook(vehicle)
     entry = LogEntry(vehicle_id=vehicle_id, status="in_progress", **payload.model_dump())
     db.add(entry)
@@ -130,7 +130,7 @@ async def update_entry(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> LogEntry:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     await _require_logbook(vehicle)
     entry = await db.get(LogEntry, entry_id)
     if not entry or entry.vehicle_id != vehicle_id:
@@ -160,7 +160,7 @@ async def delete_entry(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     entry = await db.get(LogEntry, entry_id)
     if not entry or entry.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Log entry not found")
@@ -203,7 +203,7 @@ async def read_odometer_photo(
     _: User = Depends(require_ai_rate_limit),
 ) -> OdometerPhotoResult:
     """OCR a dashboard photo to read the odometer (start/end of a trip)."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     await _require_logbook(vehicle)
     await require_ai_vehicle(db, vehicle, user)
     data = await file.read()
