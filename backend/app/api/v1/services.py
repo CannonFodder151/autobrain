@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
-from app.services.ownership import get_accessible_vehicle, require_ai_vehicle
+from app.services.ownership import get_accessible_vehicle, require_ai_vehicle, require_vehicle_write
 from app.core.logging import get_logger
 from app.core.storage import get_object
 from app.db.session import get_db
@@ -82,7 +82,7 @@ async def create_service(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ServiceRecord:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     data = payload.model_dump(exclude={"items", "steps"})
     if payload.steps:
         data["steps"] = json.dumps(payload.steps)
@@ -187,7 +187,7 @@ async def update_service(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ServiceRecord:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     record = await service_or_404(db, vehicle_id, service_id)
 
     updates = payload.model_dump(exclude_unset=True)
@@ -228,7 +228,7 @@ async def delete_service(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     record = await service_or_404(db, vehicle_id, service_id)
     await reconcile_part_stock(db, vehicle_id, service_id, [], deduct=False)
     await db.execute(
@@ -269,7 +269,7 @@ async def predict(
     derived from how this vehicle is actually maintained, not just the last
     service or a generic manufacturer schedule.
     """
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     await require_ai_vehicle(db, vehicle, user)
     history = await list_completed_services(db, vehicle_id)
     data = payload.model_dump()

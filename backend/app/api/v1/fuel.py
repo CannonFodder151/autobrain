@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
 from app.services.events import add_event
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models.fuel import FuelLog
@@ -58,7 +58,7 @@ async def add_fuel(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> FuelLog:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     total = payload.total_cost if payload.total_cost else round(payload.litres * payload.price_per_litre, 2)
     receipt_id = await fuel_svc.link_receipt(db, vehicle_id, payload.receipt_id)
     log = FuelLog(
@@ -96,7 +96,7 @@ async def update_fuel(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> FuelLog:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     log = await db.get(FuelLog, fuel_id)
     if not log or log.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Fuel log not found")
@@ -115,7 +115,7 @@ async def update_fuel(
         raise HTTPException(status_code=422, detail="odometer_km must be positive")
     await fuel_svc.recompute_efficiency(db, vehicle_id)
     await db.flush()
-    await sync_odometer(db, await get_accessible_vehicle(db, vehicle_id, user), log.odometer_km, fuel_svc.ref_time(log))
+    await sync_odometer(db, vehicle, log.odometer_km, fuel_svc.ref_time(log))
     await db.commit()
     await db.refresh(log)
     return log
@@ -128,7 +128,7 @@ async def delete_fuel(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     log = await db.get(FuelLog, fuel_id)
     if not log or log.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Fuel log not found")
@@ -202,7 +202,7 @@ async def upload_fuel_receipt(
     limiter fails OPEN here — a Redis blip must never drop a receipt upload
     (AUT-1884: "receipt OCR did not work").
     """
-    await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     data = await file.read()
     receipt, url, parsed = await fuel_svc.upload_fuel_receipt(db, vehicle_id, file.filename, file.content_type, data, ai=ai)
     return FuelReceiptResult(
