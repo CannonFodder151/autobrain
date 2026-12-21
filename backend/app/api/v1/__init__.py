@@ -28,6 +28,7 @@ from app.api.v1 import (
     parts,
     passkey,
     rego_lookup,
+    repair_hints,
     resale,
     receipts,
     search,
@@ -74,4 +75,5 @@ api_router.include_router(search.router)
 api_router.include_router(social.router)
 api_router.include_router(issues.router)
 api_router.include_router(rego_lookup.router)
+api_router.include_router(repair_hints.router)
 api_router.include_router(resale.router)

@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     # AUT-401 Phase 0: gates enhanced coverage; default OFF. Rollback = set false.
     ENHANCED_COVERAGE_ENABLED: bool = False
 
+    # AUT-402: Repair Intelligence Layer gate; default OFF (off -> 404).
+    REPAIR_HINTS_ENABLED: bool = False
+
     # Security
     # JWT signing key (AUT-1181). No insecure default: unset/placeholder values
     # are refused everywhere except development, where an ephemeral random key

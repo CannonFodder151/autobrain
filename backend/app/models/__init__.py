@@ -12,6 +12,7 @@ from app.models.fuel import FuelLog
 from app.models.household import Household, HouseholdMember, HouseholdVehicle
 from app.models.diagnostic import Diagnostic
 from app.models.mod import Modification
+from app.models.repair_hint import RepairHint, RepairHintFeedback
 from app.models.part import Part, PartMovement
 from app.models.receipt import Receipt, ExtractedItem
 from app.models.valuation import ValuationSnapshot
@@ -53,6 +54,8 @@ __all__ = [
     "ProductEvent",
     "FuelLog",
     "Diagnostic",
+    "RepairHint",
+    "RepairHintFeedback",
     "Modification",
     "Part",
     "PartMovement",

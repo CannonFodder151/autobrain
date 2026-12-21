@@ -1,10 +1,11 @@
 """AI diagnostics routes."""
 
 import json
+import re
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
@@ -13,6 +14,7 @@ from app.services.rate_limit import require_ai_rate_limit
 from app.workers.tasks import queue_embedding
 from app.db.session import get_db
 from app.models.diagnostic import Diagnostic
+from app.models.repair_hint import RepairHintFeedback
 from app.models.service import ServiceItem, ServiceRecord
 from app.models.user import User
 from app.schemas.diagnostic import (
@@ -23,9 +25,27 @@ from app.schemas.diagnostic import (
 )
 from app.services.ai_client import run_diagnostics
 from app.services.ai_fallbacks import diagnose_fallback
-from app.services.obd_dtc import enrich_codes
+from app.services.obd_dtc import enrich_codes, normalize_dtc
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/diagnostics", tags=["diagnostics"])
+
+
+_DTC_RE = re.compile(r"^[PCBU][0-9A-F]{4}$")
+
+
+def _normalize_obd_codes(codes: list[str]) -> list[str]:
+    """Trim + normalize_dtc, dedupe preserving order, drop invalid codes."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for raw in codes:
+        code = normalize_dtc(raw)
+        if not code or code in seen:
+            continue
+        if not _DTC_RE.match(code):
+            continue
+        seen.add(code)
+        out.append(code)
+    return out
 
 
 async def _auto_resolve(db: AsyncSession, diagnostic_id: str | None) -> None:
@@ -57,15 +77,16 @@ async def diagnose(
         "engine": vehicle.engine, "odometer_km": vehicle.odometer_km,
         "vehicle_type": vehicle.vehicle_type,
     })
+    codes = _normalize_obd_codes(payload.obd_codes or [])
     symptoms_payload = {
         "symptoms": payload.symptoms,
         **context,
-        "obd_codes": payload.obd_codes,
-        "dtc_details": enrich_codes(payload.obd_codes),
+        "obd_codes": codes,
+        "dtc_details": enrich_codes(codes),
     }
     result = await run_diagnostics(symptoms_payload)
     if not result:
-        result = diagnose_fallback(payload.symptoms, context.get("vehicle"), payload.obd_codes)
+        result = diagnose_fallback(payload.symptoms, context.get("vehicle"), codes)
     record = Diagnostic(
         vehicle_id=vehicle_id,
         symptoms=payload.symptoms,
@@ -74,12 +95,13 @@ async def diagnose(
         severity=result.get("severity"),
         estimated_cost=result.get("estimated_cost"),
         parts_needed=json.dumps(result.get("parts_needed", [])),
+        obd_codes=codes,
     )
     db.add(record)
     await db.commit()
     await db.refresh(record)
     queue_embedding("diagnostic", str(record.id))
-    return DiagnosticResponse(**result)
+    return DiagnosticResponse(**result, id=record.id, obd_codes=codes)
 
 
 @router.get("", response_model=list[DiagnosticOut])
@@ -186,6 +208,10 @@ async def delete_diagnostic(
     diag = await db.get(Diagnostic, diagnostic_id)
     if not diag or diag.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Diagnostic not found")
+    # PRD §4.4: drop feedback referencing this diagnostic before the row is gone.
+    await db.execute(
+        delete(RepairHintFeedback).where(RepairHintFeedback.diagnostic_id == diagnostic_id)
+    )
     await db.delete(diag)
     await db.commit()
 
