@@ -272,7 +272,7 @@ async def rego_lookup(
     rego-refresh sweep (AUT-2414).
     """
     if payload.vehicle_id:
-        vehicle = await get_accessible_vehicle(db, payload.vehicle_id, user)
+        vehicle = await require_vehicle_write(db, payload.vehicle_id, user)
         owner = await effective_feature_owner(db, vehicle, user)
         if user.role == "demo" or owner.free_account:
             raise HTTPException(
