@@ -29,9 +29,9 @@ permissions:
   contents: read
 
 env:
-  THRESHOLD: '2.8.5-r0'
-  IMAGE_TAG: 'nginxinc/nginx-unprivileged:stable-alpine'
-  PINNED_DIGEST: 'sha256:ed04ec1ff34502c339ee5c3ae3f855442398edc1d05591e2b98981dcbbd20b1e'
+  THRESHOLD: '2.11.0-r0'
+  IMAGE_TAG: 'nginx/nginx-unprivileged:stable-alpine'
+  PINNED_DIGEST: 'sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829'
   DISCORD_REPORT_WEBHOOK: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
 
 jobs:

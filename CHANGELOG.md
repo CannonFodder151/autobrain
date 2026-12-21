@@ -14,6 +14,48 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-738)
 - test: override `get_db` dependency and make `_override_user` sync so `test_advisor_upgrade_route_envelope` runs self-contained without a real database connection in CI
 
+## [0.3.341] - 2026-12-21
+
+### Added (AUT-1658)
+- feat(reminders): configurable per-vehicle reminder cadence (`service_reminder_repeat_days`, 0..90, default 0 = once per cycle) via Alembic migration `aut1658_reminder_cycle`
+
+### Fixed (AUT-1658)
+- fix(reminders): cycle-aware dedupe — `NotificationDelivery.cycle_key` keys alerts by kind + service/cycle so a new cycle re-alerts while preventing duplicates within a cycle; legacy NULL `cycle_key` rows keep one-shot semantics
+- fix(reminders): rego `today` UnboundLocalError — `today` initialized before all branches in `_check_pref` (rego branch now works when `service_due_days` disabled)
+
+### Fixed (AUT-856)
+- fix(ci): add pytest-cov to AI requirements for health score coverage gate
+
+## [0.3.338] - 2026-12-20
+
+### Added (AUT-1652)
+- feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
+
+### Added (AUT-1654)
+- feat(service-plan): explainable per-vehicle service-plan API with structured basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry, and default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0)
+
+## [0.3.337] - 2026-12-20
+
+### Added (AUT-1649)
+- feat(coverage): publish versioned coverage registry v1 (`GET /api/v1/coverage/matrix`, generic-only with explicit `enhanced: none`) and `enhanced_coverage_enabled` feature flag default OFF for AUT-401 Phase 0
+
+## [0.3.336] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): switch MinIO pin to arm64-capable `pgsty/minio` mirror — `elestio/minio`'s arm64 manifest ships amd64 binaries (`Exec format error` on the aarch64 Oracle VM), which left MinIO unhealthy and backend/frontend/dongle stuck in `created`
+
+## [0.3.335] - 2026-12-20
+
+### Fixed (AUT-1552)
+- fix(hosted): map hosted compose `postgres-data`/`hub-data` volumes to the live EP5 external volumes (`autobrain-postgres-data`, `hub_data`) so a stack sync/redeploy preserves existing data instead of creating empty project-prefixed volumes
+
+## [0.3.334] - 2026-12-20
+
+### Security (AUT-1509)
+- fix(security): bump `pgvector/pgvector:pg17` to `1.0.0-pg17@sha256:5b07d56d...` (Debian 13.8), `nginx/nginx-unprivileged:stable-alpine` to `1.30.9@sha256:4d4a6da0...`, and python base images to `python:3.13.18-slim-trixie@sha256:608ead88...` to clear trivy base-image scan CVEs; suppress residual unfixed-by-image CVEs in `.trivyignore` with reachability justifications
+
+### Added (AUT-1568)
+- feat(obd): persist live OBD-II PID sessions with REST ingest + WebSocket streaming, CSV/KML export, freeze frame/readiness/Mode 6 snapshots, generic DTC description enrichment, and enriched DTC details in AI diagnostics
 ## [0.3.333] - 2026-12-20
 
 ### Fixed (AUT-1465)

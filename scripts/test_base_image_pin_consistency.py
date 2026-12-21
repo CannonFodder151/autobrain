@@ -45,6 +45,11 @@ def fail(msg: str) -> None:
     sys.exit(1)
 
 
+def from_pins(text: str) -> set[str]:
+    """Digests on FROM lines only (a Dockerfile may also pin a builder image)."""
+    return set(re.findall(r"^FROM\s+\S+@sha256:([0-9a-f]{64})", text, re.M))
+
+
 # --- 1. every base image is digest-pinned, and the pins agree with the scan env ----
 python_pin = env_pin(SCAN_WORKFLOW, "PYTHON_BASE_IMAGE")
 nginx_pin = env_pin(SCAN_WORKFLOW, "NGINX_FRONTEND_IMAGE")
@@ -59,21 +64,13 @@ for var, pin in (
         fail(f"{var} is not digest-pinned: {pin}")
 
 for df in PYTHON_DOCKERFILES:
-    pins = set(DIGEST_RE.findall(read(df)))
+    pins = from_pins(read(df))
     if not pins:
         fail(f"{df} pins no python base image by digest")
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-# Only the nginx runtime FROM line is the gated image; the frontend Dockerfile also
-# pins a Flutter build-stage base via ARG FLUTTER_IMAGE (AUT-1524).
-nginx_docker_pins = set(
-    re.findall(
-        r"^FROM\s+nginxinc/nginx-unprivileged:\S*@sha256:([0-9a-f]{64})",
-        read(NGINX_DOCKERFILE),
-        re.M,
-    )
-)
+nginx_docker_pins = from_pins(read(NGINX_DOCKERFILE))
 if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
         f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "

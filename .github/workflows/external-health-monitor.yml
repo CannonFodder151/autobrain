@@ -19,7 +19,7 @@ concurrency:
 jobs:
   monitor:
     name: Poll default/demo/hosted health + auth config
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, vm2]
     timeout-minutes: 5
     steps:
       - name: Poll instances and alert Discord on failure

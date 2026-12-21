@@ -68,6 +68,10 @@ class NotificationPreference(Base):
     # Premium-only setting evaluated by the daily sweep (AUT-2416).
     rego_expiry_days: Mapped[int] = mapped_column(Integer, default=0)  # 0 = disabled
 
+    # Reminder repeat cadence: 0 = once per cycle (one-shot), >0 = repeat
+    # every N days while the service is still due. Bound 0..90.
+    service_reminder_repeat_days: Mapped[int] = mapped_column(Integer, default=0)  # 0 = once per cycle
+
     discord_webhook_url: Mapped[str | None] = mapped_column(Text)
     fcm_token: Mapped[str | None] = mapped_column(Text)
 
@@ -82,14 +86,25 @@ class NotificationPreference(Base):
 class NotificationDelivery(Base):
     """Tracks which notifications have been sent (dedupe per scope + kind).
 
-    Vehicle alerts dedupe on (vehicle_id, kind); user-global alerts (e.g.
-    servo-spy fuel moves, AUT-1859) dedupe on (user_id, kind) via the partial
+    Vehicle alerts dedupe on (vehicle_id, kind, cycle_key); cycle_key is NULL
+    for legacy rows (pre-AUT-1658) which keep the old one-shot-per-kind
+    behaviour via a partial unique index. User-global alerts (e.g. servo-spy
+    fuel moves, AUT-1859) dedupe on (user_id, kind) via the partial
     ``uq_notif_delivery_user_kind`` index (only rows with vehicle_id IS NULL).
+    ``last_sent_at`` tracks when the last delivery in a cycle was sent, used
+    for repeat cadence (service_reminder_repeat_days).
     """
 
     __tablename__ = "notification_deliveries"
     __table_args__ = (
-        UniqueConstraint("vehicle_id", "kind", name="uq_notif_delivery_vehicle_kind"),
+        UniqueConstraint("vehicle_id", "kind", "cycle_key", name="uq_notif_delivery_vehicle_kind_cycle"),
+        Index(
+            "uq_notif_delivery_legacy_vehicle_kind",
+            "vehicle_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("cycle_key IS NULL"),
+        ),
         Index(
             "uq_notif_delivery_user_kind",
             "user_id",
@@ -107,5 +122,9 @@ class NotificationDelivery(Base):
         String(36), ForeignKey("users.id"), index=True, nullable=True
     )
     kind: Mapped[str] = mapped_column(String(30))  # service_due_days / service_due_km / fuel_gap / fuel_price:*
+    cycle_key: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    last_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     channels: Mapped[str] = mapped_column(String(100), default="email")  # comma-separated
     sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
