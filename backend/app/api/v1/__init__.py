@@ -11,6 +11,8 @@ from app.api.v1 import (
     billing,
     coverage,
     devices,
+    household_invites,
+    households,
     diagnostics,
     dongle_firmware,
     engineer,
@@ -60,6 +62,8 @@ api_router.include_router(fuel_prices.router)
 api_router.include_router(diagnostics.router)
 api_router.include_router(logbook.router)
 api_router.include_router(coverage.router)
+api_router.include_router(households.router)
+api_router.include_router(household_invites.router)
 api_router.include_router(obd.router)
 api_router.include_router(mods.router)
 api_router.include_router(receipts.router)
