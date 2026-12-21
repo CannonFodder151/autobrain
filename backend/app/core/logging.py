@@ -8,12 +8,26 @@ import structlog
 from app.core.config import settings
 
 
+class _RedactHistoryPackToken(logging.Filter):
+    """AUT-1666: redact share tokens from uvicorn access log records."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                "/api/v1/history-packs/[REDACTED]"
+                if isinstance(arg, str) and arg.startswith("/api/v1/history-packs/")
+                else arg
+                for arg in record.args
+            )
+        return True
+
 def setup_logging() -> None:
     logging.basicConfig(
         format="%(message)s",
         stream=sys.stdout,
         level=settings.LOG_LEVEL.upper(),
     )
+    logging.getLogger("uvicorn.access").addFilter(_RedactHistoryPackToken())
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
 from app.services.rate_limit import require_rego_rate_limit
+from app.services.history_pack import purge_vehicle_packs
 from app.services.ownership import (
     clear_primary,
     effective_feature_owner,
@@ -249,6 +250,7 @@ async def delete_vehicle(
     user: User = Depends(require_write),
 ) -> None:
     vehicle = await get_owned_vehicle(db, vehicle_id, user)
+    await purge_vehicle_packs(db, vehicle_id)
     await db.execute(
         delete(VehicleShare).where(VehicleShare.vehicle_id == vehicle_id)
     )

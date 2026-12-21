@@ -9,6 +9,7 @@ from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.service import ServiceRecord, ServiceItem
 from app.models.product_event import ProductEvent
 from app.models.fuel import FuelLog
+from app.models.household import Household, HouseholdMember, HouseholdVehicle
 from app.models.diagnostic import Diagnostic
 from app.models.mod import Modification
 from app.models.part import Part, PartMovement
@@ -20,6 +21,7 @@ from app.models.fuel_station import FuelStation, FuelPrice, FuelPriceArbitration
 from app.models.fuel_price import FuelPricePollState, FuelPriceSnapshot, FuelPriceWatchlist
 from app.models.notification import NotificationPreference, NotificationDelivery
 from app.models.share import VehicleShare
+from app.models.history_pack import HistoryPack
 from app.models.refresh_token import RevokedRefreshToken
 from app.models.passkey import PasskeyCredential
 from app.models.engineer import Engineer, EngineerReview
@@ -64,10 +66,14 @@ __all__ = [
     "FuelPriceArbitration",
     "FuelPriceSnapshot",
     "FuelPriceWatchlist",
+    "Household",
+    "HouseholdMember",
+    "HouseholdVehicle",
     "FuelPricePollState",
     "NotificationPreference",
     "NotificationDelivery",
     "VehicleShare",
+    "HistoryPack",
     "RevokedRefreshToken",
     "PasskeyCredential",
     "Engineer",

@@ -22,6 +22,8 @@ def export_assets(client) -> bytes:
         for obj in client.list_objects(settings.MINIO_BUCKET):
             if getattr(obj, "is_dir", False) or obj.object_name.endswith("/"):
                 continue  # zero-byte directory marker object; not a file
+            if obj.object_name.startswith("history-packs/"):
+                continue  # AUT-1666: expiring share packs are excluded from asset backups
             resp = client.get_object(settings.MINIO_BUCKET, obj.object_name)
             try:
                 data = resp.read()

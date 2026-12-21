@@ -408,11 +408,18 @@ async def _delete_user_data(db: AsyncSession, user_id: str) -> None:
             _TABLES["vehicle_shares"].c.vehicle_id.in_(vehicle_ids)
         )
     )
+    history_pack_keys: list[str] = []
+    if "history_packs" in _TABLES:
+        history_pack_keys = list((await db.execute(
+            select(_TABLES["history_packs"].c.object_key).where(
+                _TABLES["history_packs"].c.vehicle_id.in_(vehicle_ids)
+            )
+        )).scalars().all())
     # Children first (reverse dependency order).
     for name in ("service_items", "obd_codes", "logbook_entries", "notification_preferences",
                  "valuation_snapshots", "extracted_items", "part_movements", "receipts",
                  "diagnostics", "modifications", "parts", "fuel_logs", "service_records",
-                 "vehicle_events", "vehicles"):
+                 "vehicle_events", "history_packs", "vehicles"):
         table = _TABLES.get(name)
         if table is None:
             continue
@@ -443,6 +450,13 @@ async def _delete_user_data(db: AsyncSession, user_id: str) -> None:
                 stmt = table.delete().where(table.c.vehicle_id.in_(vehicle_ids))
         await db.execute(stmt)
     await db.flush()
+    if history_pack_keys:
+        from app.core.storage import delete_object
+        for key in history_pack_keys:
+            try:
+                await delete_object(key)
+            except Exception as exc:
+                logger.warning("history_pack_object_delete_failed", key=key, error=str(exc))
 
 
 async def restore_user_data(db: AsyncSession, user_id: str, data: dict) -> None:
