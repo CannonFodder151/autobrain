@@ -196,6 +196,13 @@ class Settings(BaseSettings):
     FUEL_VIC_URL: str = "https://api.servosaver.com.au/v1/prices"
     FUEL_INGEST_USER_AGENT: str = "AutoBrain Servo Spy (+https://autobrainservice.app)"
 
+    # Electric Spy EV charging-price pipeline (AUT-428): deterministic ingest
+    # of WA/QLD official open-data feeds. Empty URL = source skipped.
+    CHARGING_WA_SITES_URL: str = ""
+    CHARGING_WA_PRICES_URL: str = ""
+    CHARGING_QLD_URL: str = ""
+    CHARGING_INGEST_USER_AGENT: str = "AutoBrain Electric Spy (+https://autobrainservice.app)"
+
     # Bootstrap admin account (created on first boot if missing)
     ADMIN_EMAIL: str = ""
     ADMIN_DISPLAY_NAME: str = "AutoBrain Admin"

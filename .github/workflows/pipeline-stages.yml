@@ -154,7 +154,7 @@ jobs:
           esac
           RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           DESC=$(printf 'Demo: %s\nDefault: %s\nHosted: %s\nWorkflow: %s\nRun: %s' "$demo" "$default" "$hosted" "${{ github.workflow }}" "$RUN_URL")
-          curl -sS --max-time 30 -X POST "$discord_url" \
+          curl -sS --fail --max-time 30 -X POST "$discord_url" \
             -H "Content-Type: application/json" \
             -d "$(jq -nc --arg t "Pipeline stages — $STATE" --arg d "$DESC" --argjson col "$COLOR" \
               --arg demo "$demo" --arg default "$default" --arg hosted "$hosted" \

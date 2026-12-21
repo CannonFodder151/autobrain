@@ -121,7 +121,7 @@ class NotificationDelivery(Base):
     user_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("users.id"), index=True, nullable=True
     )
-    kind: Mapped[str] = mapped_column(String(30))  # service_due_days / service_due_km / fuel_gap / fuel_price:*
+    kind: Mapped[str] = mapped_column(String(255))  # service_due_days / service_due_km / fuel_gap / fuel_price:* / charging_price:*
     cycle_key: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
     last_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

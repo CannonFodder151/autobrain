@@ -17,6 +17,12 @@ from app.models.valuation import ValuationSnapshot
 from app.models.market_listing import MarketListingCache
 from app.models.sca_parts import SCAPartsCache
 from app.models.fuel_station import FuelStation, FuelPrice, FuelPriceArbitration
+from app.models.charging_station import (
+    ChargingStation,
+    ChargingPrice,
+    ChargingPriceArbitration,
+    ChargingPriceWatchlist,
+)
 from app.models.fuel_price import FuelPricePollState, FuelPriceSnapshot, FuelPriceWatchlist
 from app.models.notification import NotificationPreference, NotificationDelivery
 from app.models.share import VehicleShare
@@ -65,6 +71,10 @@ __all__ = [
     "FuelPriceSnapshot",
     "FuelPriceWatchlist",
     "FuelPricePollState",
+    "ChargingStation",
+    "ChargingPrice",
+    "ChargingPriceArbitration",
+    "ChargingPriceWatchlist",
     "NotificationPreference",
     "NotificationDelivery",
     "VehicleShare",

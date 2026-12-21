@@ -11,6 +11,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-731)
+- Electric Spy EV charging station watchlist API + push notifications
+- Charging watchlist endpoints (`GET/POST/DELETE /api/v1/charging/watchlist`) plus price-alert subscription
+- Charging feed aggregation, source arbitration, servo integration and Celery notification delivery
+- Unit tests for charging feeds, servo and price alerts
+
 ## [0.3.344] - 2026-12-21
 
 ### Added (AUT-405 / AUT-1674)
