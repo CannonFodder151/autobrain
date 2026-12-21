@@ -10,6 +10,7 @@ from app.models.household import Household
 from app.models.user import User
 from app.schemas.household import HouseholdCreate, HouseholdInviteCreate, HouseholdMemberOut, HouseholdOut, HouseholdVehicleLink
 from app.services.household import (accept_invite, add_vehicle, create_household, delete_household, deny_invite, invite_member, list_households, list_members, remove_member, remove_vehicle, rename_household)
+from app.services.rate_limit import require_household_invite_rate_limit
 
 router = APIRouter(prefix="/households", tags=["households"])
 
