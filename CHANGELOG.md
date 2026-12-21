@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1703)
+- fix(sync): wire service_plan.dart into shared frontend models.dart so the mobile sync part-directive guard passes (autobrain#1674)
+
 ## [0.3.339] - 2026-12-20
 
 ### Fixed (AUT-856)
