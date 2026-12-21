@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "h1o2p3q4r5s6"
-down_revision: Union[str, Sequence[str], None] = "aut1666_history_packs"
+down_revision: Union[str, Sequence[str], None] = "aut1654_product_events"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
