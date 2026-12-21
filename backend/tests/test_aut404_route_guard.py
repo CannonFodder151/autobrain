@@ -22,13 +22,16 @@ from app.main import app
 # preference row (PRD §6: sole explicit allowlisted exception).
 # diagnostics POST uses require_ai_vehicle + get_accessible_vehicle (AI access
 # gate, not owner-only write); add-to-service/resolve/delete use require_write
-# + get_accessible_vehicle. These are intentionally not owner-write-gated.
+# + get_accessible_vehicle. fuel add uses require_write + get_accessible_vehicle
+# (shared-access logging, not owner-only write). These are intentionally not
+# owner-write-gated.
 ALLOWLIST: Set[str] = {
     "/api/v1/vehicles/{vehicle_id}/notifications",
     "/api/v1/vehicles/{vehicle_id}/diagnostics",
     "/api/v1/vehicles/{vehicle_id}/diagnostics/{diagnostic_id}/add-to-service",
     "/api/v1/vehicles/{vehicle_id}/diagnostics/{diagnostic_id}/resolve",
     "/api/v1/vehicles/{vehicle_id}/diagnostics/{diagnostic_id}",
+    "/api/v1/vehicles/{vehicle_id}/fuel",
 }
 
 # Enumerated mutating vehicle-scoped inventory (PRD §6) that must be guarded.
