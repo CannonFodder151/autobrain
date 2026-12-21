@@ -11,8 +11,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.344] - 2026-12-21
+
+### Added (AUT-405 / AUT-1674)
+- feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
+
+## [0.3.343] - 2026-12-21
+
+### Added (AUT-1662)
+- feat(backend): service history exports now include record ID/status/completed/created timestamps, next-due fields, AI prediction rationale, item breakdown, `generated_at` + `schema_version` metadata, and a ZIP `manifest.json` with file list/timestamps; emits `service_history_exported` telemetry without VIN/PII
+
+## [0.3.342] - 2026-12-21
+
+### Fixed (AUT-738)
+- test: override `get_db` dependency and make `_override_user` sync so `test_advisor_upgrade_route_envelope` runs self-contained without a real database connection in CI
+
+### Added (AUT-1659)
+- feat(notifications): per-vehicle reminder cadence settings UI on the web notifications screen (`service_reminder_repeat_days`, 0..90, default 0 = once per service cycle) with helper copy and out-of-range validation
+
+## [0.3.341] - 2026-12-21
+
+### Added (AUT-1658)
+- feat(reminders): configurable per-vehicle reminder cadence (`service_reminder_repeat_days`, 0..90, default 0 = once per cycle) via Alembic migration `aut1658_reminder_cycle`
+
+### Fixed (AUT-1658)
+- fix(reminders): cycle-aware dedupe — `NotificationDelivery.cycle_key` keys alerts by kind + service/cycle so a new cycle re-alerts while preventing duplicates within a cycle; legacy NULL `cycle_key` rows keep one-shot semantics
+- fix(reminders): rego `today` UnboundLocalError — `today` initialized before all branches in `_check_pref` (rego branch now works when `service_due_days` disabled)
+
 ### Fixed (AUT-856)
-- ci(ai): add `pytest-cov==7.1.0` to `ai/requirements.txt` so the AI health score coverage gate runs instead of failing with unrecognized `--cov` args
+- fix(ci): add pytest-cov to AI requirements for health score coverage gate
+
+## [0.3.338] - 2026-12-20
+
+### Added (AUT-1652)
+- feat(mobile): honest coverage badge with generic/enhanced/limited states, plain-language tier explanations, explicit limited reason codes + safe next steps, and store-safe copy driven by server-provided `coverageVersion`
+
+### Added (AUT-1654)
+- feat(service-plan): explainable per-vehicle service-plan API with structured basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry, and default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0)
 
 ## [0.3.337] - 2026-12-20
 
@@ -120,6 +155,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed (AUT-504)
 - fix(frontend): add "Petrol Prices" tile to the home screen feature grid so the petrol price map (AUT-1813) is discoverable, matching the marketing claim (PR #1145)
+
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (behind HOUSEHOLDS_ENABLED; requires backend household API contract AUT-1716)
 
 ## [0.3.321] - 2026-11-19
 
