@@ -13,7 +13,7 @@ from alembic import context, op
 
 # revision identifiers, used by Alembic.
 revision: str = "aut731_charging_dedup"
-down_revision: Union[str, None] = "aut1658_reminder_cycle"
+down_revision: Union[str, None] = "aut412_charging_watchlist"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
