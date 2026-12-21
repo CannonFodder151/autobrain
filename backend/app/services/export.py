@@ -273,6 +273,177 @@ def _pdf_table(
     return buf.getvalue()
 
 
+def _pdf_style_table(header: list[str], rows: list[list], col_widths=None) -> Table:
+    styles = getSampleStyleSheet()
+
+    def cell(text: str, *, bold: bool = False) -> Paragraph:
+        safe = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        style = _get_white_style() if bold else styles["BodyText"]
+        return Paragraph(safe, style)
+
+    data = [[cell(h, bold=True) for h in header]] + [[cell(c) for c in row] for row in rows]
+    table = Table(data, repeatRows=1, colWidths=col_widths)
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1f2937")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f3f4f6")]),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    return table
+
+
+def _sample_watermark(canvas, doc) -> None:
+    canvas.saveState()
+    canvas.setFont("Helvetica-Bold", 40)
+    canvas.setFillColor(colors.Color(0.82, 0.82, 0.82, alpha=0.55))
+    canvas.translate(A4[0] / 2, A4[1] / 2)
+    canvas.rotate(35)
+    canvas.drawCentredString(0, 0, "SAMPLE DATA - NOT REAL RECORDS")
+    canvas.restoreState()
+
+
+def export_insights_pack_pdf(pack: dict) -> bytes:
+    """Render an Ownership Insights Pack as a PDF (AUT-405 Phase 0)."""
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=28, rightMargin=28, topMargin=28, bottomMargin=28)
+    styles = getSampleStyleSheet()
+    story: list = [Paragraph("Ownership Insights Pack", styles["Title"]), Spacer(1, 8)]
+
+    if pack.get("sample"):
+        story.append(Paragraph("<b>SAMPLE DATA — NOT REAL RECORDS</b>", styles["Heading2"]))
+        story.append(Spacer(1, 6))
+
+    vehicle = pack.get("vehicle") or {}
+    story.append(Paragraph(f"Vehicle: {vehicle.get('label', '')}", styles["BodyText"]))
+    story.append(Paragraph(f"Generated at: {pack.get('generated_at', '')}", styles["BodyText"]))
+    story.append(Paragraph(f"Schema version: {pack.get('schema_version', '')}", styles["BodyText"]))
+    story.append(Spacer(1, 10))
+
+    readiness = pack.get("readiness") or {}
+    story.append(Paragraph("Resale readiness", styles["Heading2"]))
+    story.append(Paragraph(
+        f"Score: {readiness.get('score', 0)}/100 ({readiness.get('band', '')}) — "
+        f"{readiness.get('score_label', 'heuristic')}; confidence: {readiness.get('confidence', '')}",
+        styles["BodyText"],
+    ))
+    story.append(Paragraph(str(readiness.get("confidence_basis", "")), styles["BodyText"]))
+    story.append(Spacer(1, 4))
+    story.append(_pdf_style_table(
+        ["Factor", "Points", "Impact", "Explanation"],
+        [
+            [f.get("label", ""), f"{f.get('points', 0)}/{f.get('max_points', 0)}",
+             f.get("impact", ""), f.get("explanation", "")]
+            for f in readiness.get("factors", [])
+        ],
+        col_widths=[110, 45, 55, 329],
+    ))
+    story.append(Spacer(1, 10))
+
+    valuation = pack.get("valuation") or {}
+    story.append(Paragraph("Valuation", styles["Heading2"]))
+    story.append(Paragraph(
+        f"Estimate: {valuation.get('estimated_value')} {valuation.get('currency', '')} "
+        f"(range {valuation.get('low')} - {valuation.get('high')}) — "
+        f"{valuation.get('estimate_label', 'estimate')}; source: {valuation.get('source', '')}",
+        styles["BodyText"],
+    ))
+    story.append(Paragraph(
+        f"As of: {valuation.get('as_of') or 'not recorded'}; "
+        f"confidence: {valuation.get('confidence', '')}",
+        styles["BodyText"],
+    ))
+    story.append(Spacer(1, 4))
+    story.append(_pdf_style_table(
+        ["Driver", "Value", "Explanation"],
+        [
+            [d.get("label", ""), str(d.get("value", "")), d.get("explanation", "")]
+            for d in valuation.get("drivers", [])
+        ],
+        col_widths=[130, 80, 329],
+    ))
+    for rec in valuation.get("recommendations", []):
+        story.append(Paragraph(f"• {rec}", styles["BodyText"]))
+    story.append(Spacer(1, 6))
+
+    market = valuation.get("market") or {}
+    story.append(Paragraph(
+        f"Market data: source {market.get('source', 'unavailable')}; "
+        f"as of {market.get('as_of') or 'unavailable'}; sample size {market.get('sample_size', 0)}; "
+        f"stale: {'yes' if market.get('stale') else 'no'}. {market.get('note', '')}",
+        styles["BodyText"],
+    ))
+    story.append(Spacer(1, 6))
+
+    trend = valuation.get("trend") or []
+    story.append(Paragraph("Valuation trend", styles["Heading2"]))
+    if valuation.get("trend_note"):
+        story.append(Paragraph(str(valuation["trend_note"]), styles["BodyText"]))
+    if trend:
+        story.append(_pdf_style_table(
+            ["Date", "Estimate"],
+            [[t.get("date") or "", str(t.get("value", ""))] for t in trend],
+            col_widths=[200, 339],
+        ))
+    story.append(Spacer(1, 10))
+
+    tco = pack.get("tco") or {}
+    summary = tco.get("summary") or {}
+    forecast = tco.get("forecast") or {}
+    story.append(Paragraph("Total cost of ownership", styles["Heading2"]))
+    story.append(_pdf_style_table(
+        ["Metric", "Value"],
+        [
+            ["Fuel total", f"{summary.get('fuel_total', 0)}"],
+            ["Service total", f"{summary.get('service_total', 0)}"],
+            ["Modifications total", f"{summary.get('mod_total', 0)}"],
+            ["Total cost of ownership", f"{summary.get('total_cost_of_ownership', 0)}"],
+            ["Cost per km", str(summary.get("cost_per_km"))],
+            ["Tracked km", f"{summary.get('total_km_tracked', 0)}"],
+        ],
+        col_widths=[200, 339],
+    ))
+    story.append(Spacer(1, 4))
+    story.append(_pdf_style_table(
+        ["Month", "Fuel", "Service", "Mods"],
+        [
+            [m.get("month", ""), str(m.get("fuel", 0)), str(m.get("service", 0)), str(m.get("mod", 0))]
+            for m in tco.get("monthly", [])
+        ],
+        col_widths=[149, 130, 130, 130],
+    ))
+    story.append(Spacer(1, 6))
+    story.append(Paragraph(
+        f"12-month forecast: {forecast.get('next_12_months', 0)} — "
+        f"{tco.get('forecast_label', 'estimate')}; confidence {forecast.get('confidence', '')} "
+        f"({forecast.get('confidence_basis', 'heuristic')}); basis: {forecast.get('basis', '')}",
+        styles["BodyText"],
+    ))
+    for insight in tco.get("insights", []):
+        story.append(Paragraph(f"• {insight}", styles["BodyText"]))
+    story.append(Spacer(1, 12))
+
+    story.append(Paragraph("Disclaimer", styles["Heading2"]))
+    story.append(Paragraph(str(pack.get("disclaimer", "")), styles["BodyText"]))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph(f"Schema version: {pack.get('schema_version', '')}", styles["BodyText"]))
+
+    if pack.get("sample"):
+        doc.build(story, onFirstPage=_sample_watermark, onLaterPages=_sample_watermark)
+    else:
+        doc.build(story)
+    return buf.getvalue()
+
+
 def export_logbook_csv(entries: list, fy: int) -> bytes:
     """ATO logbook CSV for an Australian financial year (ends 30 June)."""
     buf = io.StringIO()
