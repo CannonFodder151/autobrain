@@ -2,20 +2,35 @@
 
 Additive: households, household_members, household_vehicles. No backfill.
 Rollback drops the three tables.
+Idempotent: upgrade() is a no-op for any table that already exists, because
+hosted bootstrap seeds the schema via create_all (which creates these tables
+ahead of the Alembic chain) and then runs `alembic upgrade head`.
 """
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import context, op
 
 revision: str = "h1o2p3q4r5s6"
 down_revision: Union[str, Sequence[str], None] = "aut1666_history_packs"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
+
+def _existing_tables() -> set[str]:
+    if context.is_offline_mode():
+        return set()
+    return set(sa.inspect(op.get_bind()).get_table_names())
+
+
+def _create_if_missing(table_name: str, *parts) -> None:
+    if table_name not in _existing_tables():
+        op.create_table(table_name, *parts)
+
+
 def upgrade() -> None:
-    op.create_table(
+    _create_if_missing(
         "households",
         sa.Column("id", sa.String(length=36), nullable=False),
         sa.Column("name", sa.String(length=120), nullable=False),
@@ -42,7 +57,7 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
 
-    op.create_table(
+    _create_if_missing(
         "household_members",
         sa.Column("id", sa.String(length=36), nullable=False),
         sa.Column(
@@ -74,7 +89,7 @@ def upgrade() -> None:
         ),
     )
 
-    op.create_table(
+    _create_if_missing(
         "household_vehicles",
         sa.Column(
             "household_id",
@@ -110,7 +125,13 @@ def upgrade() -> None:
         ),
     )
 
+
+def _drop_if_exists(table_name: str) -> None:
+    if table_name in _existing_tables():
+        op.drop_table(table_name)
+
+
 def downgrade() -> None:
-    op.drop_table("household_vehicles")
-    op.drop_table("household_members")
-    op.drop_table("households")
+    _drop_if_exists("household_vehicles")
+    _drop_if_exists("household_members")
+    _drop_if_exists("households")
