@@ -127,3 +127,105 @@ void main() {
     });
   });
 }
+
+group('Household models', () {
+  test('Household.fromJson parses backend payload', () {
+    final h = Household.fromJson(const {
+      'id': 'hh1',
+      'name': "Family cars",
+      'owner_user_id': 'u1',
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-02T00:00:00Z',
+      'vehicle_count': 3,
+      'member_count': 2,
+    });
+    expect(h.id, 'hh1');
+    expect(h.name, 'Family cars');
+    expect(h.ownerUserId, 'u1');
+    expect(h.vehicleCount, 3);
+    expect(h.memberCount, 2);
+  });
+
+  test('Household.fromJson tolerates missing counts', () {
+    final h = Household.fromJson(const {
+      'id': 'hh1',
+      'name': 'H',
+      'owner_user_id': 'u1',
+      'created_at': '2026-01-01T00:00:00Z',
+      'updated_at': '2026-01-02T00:00:00Z',
+    });
+    expect(h.vehicleCount, 0);
+    expect(h.memberCount, 0);
+  });
+
+  test('HouseholdMember status helpers', () {
+    final pending = HouseholdMember(
+      id: 'm1', userId: 'u2', displayName: 'Bob', status: 'pending');
+    final accepted = HouseholdMember(
+      id: 'm2', userId: 'u3', displayName: 'Ada', status: 'accepted');
+    expect(pending.isPending, isTrue);
+    expect(pending.isAccepted, isFalse);
+    expect(accepted.isAccepted, isTrue);
+  });
+
+  test('HouseholdMember.fromJson parses backend payload', () {
+    final m = HouseholdMember.fromJson(const {
+      'id': 'm1',
+      'user_id': 'u2',
+      'display_name': 'Bob Viewer',
+      'role': 'viewer',
+      'status': 'accepted',
+      'accepted_at': '2026-01-03T00:00:00Z',
+    });
+    expect(m.displayName, 'Bob Viewer');
+    expect(m.role, 'viewer');
+    expect(m.status, 'accepted');
+    expect(m.isAccepted, isTrue);
+  });
+
+  test('HouseholdInvite.fromJson parses backend payload', () {
+    final inv = HouseholdInvite.fromJson(const {
+      'id': 'inv1',
+      'household_id': 'hh1',
+      'household_name': 'Family cars',
+      'email': 'bob@example.com',
+      'status': 'pending',
+      'invited_by': 'Alice',
+      'created_at': '2026-01-01T00:00:00Z',
+    });
+    expect(inv.householdName, 'Family cars');
+    expect(inv.email, 'bob@example.com');
+    expect(inv.invitedBy, 'Alice');
+    expect(inv.isPending, isTrue);
+  });
+
+  test('HouseholdDashboard.fromJson parses totals, monthly and vehicles', () {
+    final d = HouseholdDashboard.fromJson(const {
+      'totals': {'fuel': 120.5, 'service': 80.0, 'mods': 30.25, 'tco': 230.75, 'total_km': 5000},
+      'monthly': [
+        {'month': '2026-01', 'fuel': 40.0, 'service': 30.0, 'mod': 10.0},
+        {'month': '2026-02', 'fuel': 50.0, 'service': 20.0, 'mod': 0.0},
+      ],
+      'vehicles': [
+        {'vehicle_id': 'v1', 'nickname': 'Car A', 'fuel': 60.0, 'service': 40.0, 'mods': 15.0, 'tco': 115.0},
+        {'vehicle_id': 'v2', 'nickname': 'Car B', 'fuel': 60.5, 'service': 40.0, 'mods': 15.25, 'tco': 115.75},
+      ],
+    });
+    expect(d.totals.fuel, 120.5);
+    expect(d.totals.tco, 230.75);
+    expect(d.totals.totalKm, 5000);
+    expect(d.monthly.length, 2);
+    expect(d.monthly[0].month, '2026-01');
+    expect(d.monthly[0].mod, 10.0);
+    expect(d.vehicles.length, 2);
+    expect(d.vehicles[1].nickname, 'Car B');
+    expect(d.vehicles[1].tco, 115.75);
+  });
+
+  test('HouseholdDashboard tolerates missing fields', () {
+    final d = HouseholdDashboard.fromJson(const {});
+    expect(d.totals.fuel, 0);
+    expect(d.monthly, isEmpty);
+    expect(d.vehicles, isEmpty);
+  });
+});
