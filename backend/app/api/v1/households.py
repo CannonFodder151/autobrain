@@ -1,14 +1,18 @@
 """Household management routes (AUT-404). All routes return 404 when the flag is off (A8)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.household import Household
+from app.models.vehicle import Vehicle
 from app.models.user import User
+from app.schemas.analytics import DashboardResponse, DashboardTotals, DashboardVehicle
 from app.schemas.household import HouseholdCreate, HouseholdInviteCreate, HouseholdMemberOut, HouseholdOut, HouseholdVehicleLink
+from app.services.analytics import compute_vehicle_analytics
 from app.services.household import (accept_invite, add_vehicle, create_household, delete_household, deny_invite, invite_member, list_households, list_members, remove_member, remove_vehicle, rename_household)
 from app.services.rate_limit import require_household_invite_rate_limit
 
@@ -65,6 +69,63 @@ async def remove_household_vehicle(household_id: str, vehicle_id: str, db: Async
     _flag_or_404()
     household = await _household_or_404(db, household_id)
     await remove_vehicle(db, household, vehicle_id, user)
+
+
+@router.get("/{household_id}/dashboard", response_model=DashboardResponse)
+async def household_dashboard(
+    household_id: str,
+    date_from: str | None = Query(default=None),
+    date_to: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DashboardResponse:
+    _flag_or_404()
+    household = await _household_or_404(db, household_id)
+    if household.owner_user_id != user.id:
+        from sqlalchemy import select as _sa_select
+
+        membership = await db.scalar(
+            _sa_select(HouseholdMember).where(
+                HouseholdMember.household_id == household.id,
+                HouseholdMember.user_id == user.id,
+                HouseholdMember.status == "accepted",
+            )
+        )
+        if membership is None:
+            raise HTTPException(status_code=403, detail="Only household members can view the dashboard.")
+    vehicle_ids = [
+        v.vehicle_id
+        for v in await db.scalars(
+            select(HouseholdVehicle.vehicle_id).where(
+                HouseholdVehicle.household_id == household.id
+            )
+        )
+    ]
+    totals = DashboardTotals(fuel=0.0, service=0.0, mods=0.0, tco=0.0, total_km=0.0)
+    monthly: dict[str, dict] = {}
+    vehicles_out = []
+    for vid in vehicle_ids:
+        vehicle = await db.get(Vehicle, vid)
+        data = await compute_vehicle_analytics(db, vid, date_from=date_from, date_to=date_to)
+        s = data["summary"]
+        totals.fuel += s["fuel_total"]
+        totals.service += s["service_total"]
+        totals.mods += s["mod_total"]
+        totals.tco += s["total_cost_of_ownership"]
+        totals.total_km += s["total_km_tracked"] or 0.0
+        for m in data["monthly"]:
+            bucket = monthly.setdefault(m["month"], {"fuel": 0.0, "service": 0.0, "mod": 0.0})
+            bucket["fuel"] += m["fuel"]
+            bucket["service"] += m["service"]
+            bucket["mod"] += m["mod"]
+        vehicles_out.append(DashboardVehicle(vehicle_id=vid, nickname=vehicle.nickname if vehicle else None, fuel=s["fuel_total"], service=s["service_total"], mods=s["mod_total"], tco=s["total_cost_of_ownership"]))
+    totals.fuel = round(totals.fuel, 2)
+    totals.service = round(totals.service, 2)
+    totals.mods = round(totals.mods, 2)
+    totals.tco = round(totals.tco, 2)
+    totals.total_km = round(totals.total_km, 1)
+    monthly_list = [{"month": k, "fuel": round(v["fuel"], 2), "service": round(v["service"], 2), "mod": round(v["mod"], 2)} for k, v in sorted(monthly.items())]
+    return DashboardResponse(totals=totals, monthly=monthly_list, vehicles=vehicles_out)
 
 
 @router.post("/{household_id}/members", status_code=202)
