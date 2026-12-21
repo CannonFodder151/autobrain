@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision: str = "n9m8l7k6j5h4"
-down_revision: Union[str, Sequence[str], None] = "m3rge08"
+down_revision: Union[str, Sequence[str], None] = "aut1658_reminder_cycle"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
