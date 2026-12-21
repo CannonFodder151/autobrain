@@ -42,7 +42,7 @@ os.environ.setdefault("MINIO_ACCESS_KEY", "test-minio-access-key")
 os.environ.setdefault("MINIO_SECRET_KEY", "test-minio-secret-key")
 os.environ.setdefault("MINIO_BUCKET", "test-minio-bucket")
 
-from typing import Any  # noqa: E402
+from typing import Any, AsyncGenerator  # noqa: E402
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
@@ -154,7 +154,11 @@ async def db_session():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     session = AsyncSession(engine, expire_on_commit=False)
-    app.dependency_overrides[get_db] = lambda: _override_get_db(session)
+
+    async def _override_db() -> AsyncGenerator[AsyncSession, None]:
+        yield session
+
+    app.dependency_overrides[get_db] = _override_db
     try:
         yield session
     finally:
