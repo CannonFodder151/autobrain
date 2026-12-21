@@ -81,7 +81,7 @@ async def diagnose(
     symptoms_payload = {
         "symptoms": payload.symptoms,
         **context,
-        "obd_codes": codes,
+        "obd_codes": payload.obd_codes or [],
         "dtc_details": enrich_codes(codes),
     }
     result = await run_diagnostics(symptoms_payload)
