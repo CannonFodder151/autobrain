@@ -61,7 +61,7 @@ def upgrade() -> None:
             rows = conn.execute(
                 sa.text(
                     "SELECT id FROM charging_stations WHERE source = :s AND source_id = :sid "
-                    "ORDER BY created_at ASC NULLS FIRST, id ASC"
+                    "ORDER BY updated_at ASC NULLS FIRST, id ASC"
                 ),
                 {"s": source, "sid": source_id},
             ).scalars().all()
