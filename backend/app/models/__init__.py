@@ -10,6 +10,7 @@ from app.models.service import ServiceRecord, ServiceItem
 from app.models.product_event import ProductEvent
 from app.models.fuel import FuelLog
 from app.models.household import Household, HouseholdMember, HouseholdVehicle
+from app.models.household import Household, HouseholdMember, HouseholdVehicle
 from app.models.diagnostic import Diagnostic
 from app.models.mod import Modification
 from app.models.part import Part, PartMovement
@@ -65,6 +66,9 @@ __all__ = [
     "FuelPriceArbitration",
     "FuelPriceSnapshot",
     "FuelPriceWatchlist",
+    "Household",
+    "HouseholdMember",
+    "HouseholdVehicle",
     "Household",
     "HouseholdMember",
     "HouseholdVehicle",
