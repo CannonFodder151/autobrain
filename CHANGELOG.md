@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-405 / AUT-1674)
 - feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
 
+### Fixed (AUT-1897)
+- fix(analytics): household dashboard returns 404 instead of 403 for unknown user (nil UUID) — use explicit select() instead of db.get() so non-existent users resolve to None
+
 ## [0.3.343] - 2026-12-21
 
 ### Added (AUT-1662)
