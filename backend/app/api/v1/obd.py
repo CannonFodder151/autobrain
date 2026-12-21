@@ -96,7 +96,7 @@ async def set_obd_vin(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Vehicle:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     vehicle.vin = payload.vin
     await db.commit()
@@ -129,7 +129,7 @@ async def add_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdCode:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     code = normalize_dtc(payload.code)
     row = ObdCode(
@@ -152,7 +152,7 @@ async def read_codes(
     user: User = Depends(require_write),
 ) -> list[ObdCode]:
     """Persist codes read from the vehicle, enriching missing descriptions."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     codes: list[str] = []
     for raw in payload.codes:
@@ -197,7 +197,7 @@ async def clear_codes_with_details(
     user: User = Depends(require_write),
 ) -> ObdClearOut:
     """Clear stored codes and return the cleared codes with descriptions."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     rows = list(
         (await db.scalars(
@@ -268,7 +268,7 @@ async def start_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdSession:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     session = ObdSession(vehicle_id=vehicle_id, status="active", started_at=datetime.now(timezone.utc))
     db.add(session)
@@ -312,7 +312,7 @@ async def stop_session(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdSession:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     session = await _get_session(db, vehicle_id, session_id)
     if session.status != "stopped":
@@ -331,7 +331,7 @@ async def ingest_samples(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> list[ObdSample]:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     session = await _get_session(db, vehicle_id, session_id)
     if session.status != "active":
@@ -492,7 +492,7 @@ async def add_freeze_frame(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> FreezeFrameOut:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     data = payload.model_dump(mode="json", exclude={"captured_at"})
     data["dtc"] = normalize_dtc(payload.dtc)
@@ -532,7 +532,7 @@ async def add_readiness(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ReadinessOut:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     row = ObdSnapshot(
         vehicle_id=vehicle_id,
@@ -570,7 +570,7 @@ async def add_mode6(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> list[Mode6Out]:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     captured_at = datetime.now(timezone.utc)
     rows: list[ObdSnapshot] = []
