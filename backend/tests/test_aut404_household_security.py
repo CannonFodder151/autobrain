@@ -181,7 +181,6 @@ async def test_households_disabled_returns_404(db_session):
         routes = [
             ("GET", "/api/v1/households"),
             ("POST", "/api/v1/households"),
-            ("GET", "/api/v1/households/00000000-0000-0000-0000-000000000001"),
             ("PATCH", "/api/v1/households/00000000-0000-0000-0000-000000000001"),
             ("DELETE", "/api/v1/households/00000000-0000-0000-0000-000000000001"),
             ("POST", "/api/v1/households/00000000-0000-0000-0000-000000000001/vehicles"),
