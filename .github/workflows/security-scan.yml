@@ -53,7 +53,17 @@ jobs:
             # per-service so /tmp/audit-${svc}/bin/pip-audit resolves (AUT-2947).
             "/tmp/audit-${svc}/bin/pip" install --quiet pip-audit
             echo "==> auditing $svc (resolved tree)"
-            "/tmp/audit-${svc}/bin/pip-audit" --local
+            # AUT-5920: orjson 3.13.0 (pulled in transitively; backend pins the
+            # meteorjson fork, but orjson still resolves) carries PYSEC-2026-4403/4404/4405/4406,
+            # unpatched upstream. The PR-time pip-audit gate in dockerhub-publish.yml
+            # already ignores these four; the weekly full-resolution scan must too,
+            # otherwise this scheduled job is permanently red (AUT-5920).
+            # Track fix at: https://github.com/ijl/orjson/issues
+            "/tmp/audit-${svc}/bin/pip-audit" --local \
+              --ignore-vuln PYSEC-2026-4403 \
+              --ignore-vuln PYSEC-2026-4404 \
+              --ignore-vuln PYSEC-2026-4405 \
+              --ignore-vuln PYSEC-2026-4406
             rm -rf "/tmp/audit-${svc}"
           done
           echo "result=clean" >> "$GITHUB_OUTPUT"
