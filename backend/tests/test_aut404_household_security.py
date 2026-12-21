@@ -94,6 +94,14 @@ async def _create_user(session: AsyncSession, email: str, display: str,
     return user
 
 
+async def _grant_garage_plan(session: AsyncSession, user: User) -> None:
+    """Grant a test user an active paid Garage plan entitlement (IAP path)."""
+    user.iap_product_id = "com.autobrainservice.app.garage.monthly"
+    user.iap_transaction_id = "txn-test"
+    user.iap_status = "active"
+    await session.flush()
+
+
 async def _create_vehicle(session: AsyncSession, user: User,
                           nickname: str = "Test Car") -> Vehicle:
     vehicle = Vehicle(
@@ -222,6 +230,7 @@ async def test_create_household_requires_paid_garage(db_session):
 async def test_create_household_owner_becomes_owner(db_session):
     """The creating user is recorded as household.owner_user_id."""
     owner = await _create_user(db_session, "owner@x.com", "Owner")
+    await _grant_garage_plan(db_session, owner)
     client = await _client()
     headers = await _auth_headers(owner)
     resp = await client.post("/api/v1/households",
@@ -281,6 +290,8 @@ async def test_add_vehicle_owner_only(db_session):
     household = await _create_household(db_session, owner)
     vehicle = await _create_vehicle(db_session, owner)
     other_vehicle = await _create_vehicle(db_session, stranger, "Stranger's Car")
+    await _grant_garage_plan(db_session, viewer)
+    await _grant_garage_plan(db_session, owner)
 
     client = await _client()
     resp = await client.post(f"/api/v1/households/{household.id}/vehicles",
@@ -323,8 +334,11 @@ async def test_invite_member_owner_only(db_session):
     invitee = await _create_user(db_session, "i@x.com", "Invitee")
     household = await _create_household(db_session, owner)
 
+    await _grant_garage_plan(db_session, viewer)
+    await _grant_garage_plan(db_session, owner)
+
     client = await _client()
-    resp = await client.post(f"/api/v1/households/{household.id}/members",
+    resp = await client.post(f"/households/{household.id}/members",
                              headers=await _auth_headers(viewer),
                              json={"email": invitee.email})
     assert resp.status_code == 404, resp.text
