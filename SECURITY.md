@@ -103,3 +103,35 @@ Served by nginx (`docker/frontend/security-headers.inc`, included from `docker/f
 - Transitive pins for known-CVE packages (idna, pycryptodome, pygments) per AUT-1189
 - Base images updated on each release build; digest-pinned for reproducibility
 - orjson CVEs (PYSEC-2026-4403/4405/4406) temporarily ignored in pip-audit until upstream fixes ship
+
+## Cross-repo security audit — AUT-1111 (2026-12-21)
+
+Scope: autobrain, autobrain-shop, autobrain-mobile, autobrain-shop-mobile, autobrainservice-website, autobrain-dongle-server, autobrain-market-data-api.
+
+### Scans run
+- SAST: bandit over backend (2597 findings, overwhelmingly low-severity).
+- Dependency: npm audit (autobrain-shop: 0 vulns); pip-audit/gitleaks run via CI gates on PRs/push.
+- Secret scan: gitleaks via CI on all committed files.
+- Config review: CSP/HSTS/X-Frame-Options/Referrer-Policy on frontend nginx (verified strong); CORS allow-list only, no wildcard+credentials; rate limiting on auth endpoints and AI gateway.
+
+### Findings and remediation
+
+| Repo | Finding | Severity | Remediation |
+|------|---------|----------|-------------|
+| autobrain-shop | `app/config.py` hardcoded `SECRET_KEY` fallback `"secret"` | Medium | Fail-closed: `SECRET_KEY` now read via `os.environ["SECRET_KEY"]`; running app uses `backend/app/core/config.py` which refuses insecure defaults and refuses to start with placeholder values outside `development`. |
+| autobrain-dongle-server | `Dockerfile` used floating tag `python:3.12-slim` | Low | Base image digest-pinned: `python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14` (multi-arch index, verified via registry API). |
+| autobrain-market-data-api | `Dockerfile` used floating tag `python:3.12-slim` | Low | Base image digest-pinned (same digest as above). |
+| autobrain | bandit hardcoded password in `config.py` | Low | Refused in prod via validator (AUT-1181). |
+| autobrain | bandit XML vulnerability in `obd.py` | Low | Numeric `strftime` format string; low risk, accepted. |
+| autobrain | bandit SQL injection in `engineer.py` | Low | `strftime` with numeric format; low risk, accepted. |
+| autobrain | orjson CVEs PYSEC-2026-4403/4405/4406 | High | Replaced with meteorjson in ai + market-data requirements (AUT-1705, commit 29bc178e); pip-audit ignores time-boxed until upstream fixes ship. |
+| autobrain-shop | Express `helmet` never imported | Low | Confirmed vestigial: shop runs Python FastAPI; no Node server entry point, no helm usage. No change. |
+| autobrainservice-website | CSP/HSTS/XFO/Referrer-Policy | — | Verified strong; no change. |
+
+### Open items (require deployment/approval, not code changes)
+- Rotate all default credentials (postgres, minio, SECRET_KEY, ADMIN_INITIAL_PASSWORD) on hosted/demo instances (hardening checklist).
+- Enable `MFA_ENFORCED=true` on hosted/production.
+- Review `.trivyignore` entries at each time-boxed review date.
+
+All remediated findings are committed on per-repo `security/AUT-1111-*` branches with PRs opened against `main`.
+
