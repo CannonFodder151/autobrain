@@ -82,6 +82,12 @@ jobs:
   image-scan:
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, linux, x64, vm2]
+    # AUT-1738: this job scans the external decolua/9router image. 11 CVEs
+    # remain unfixed upstream, so this job is EXPECTED TO BE RED until decolua
+    # publishes a patched tag. continue-on-error prevents the red tracking
+    # signal from failing the workflow; the pinned 9router digest in
+    # docker-compose.hosted.yml is bumped only after this job goes green.
+    continue-on-error: true
     steps:
       - name: Checkout repository
         run: |
@@ -97,7 +103,8 @@ jobs:
 
       - name: Install trivy
         run: |
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
 
       - name: Scan 9Router image for CRITICAL/HIGH CVEs
         id: scan
