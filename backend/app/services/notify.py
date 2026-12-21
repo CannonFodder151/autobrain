@@ -29,7 +29,7 @@ from app.models.service import ServiceRecord
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.services import email as mail
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 _DISCORD_WEBHOOK_RE = re.compile(
     r"^https://discord(?:app)?\.com/api/webhooks/\d+/[\w-]+$"
@@ -457,7 +457,21 @@ async def deliver_charging_price_alert(
     fires once per calendar day. Reuses the user's existing notification
     channels (email / Discord / push) and tokens from their preferences.
     Mirrors ``deliver_fuel_price_alert`` (AUT-1859) for EV charging stations.
+
+    The delivery check, channel sends, and record are serialized per
+    ``(user_id, kind)`` with a transaction-scoped Postgres advisory lock so
+    concurrent invocations (scheduled task overlapping an on-demand request)
+    cannot both reach the channel sends.
     """
+    try:
+        await db.execute(
+            text("SELECT pg_advisory_xact_lock(hashtext(:k))"),
+            {"k": f"charging-alert:{user_id}:{kind}"},
+        )
+    except Exception:
+        # Non-Postgres dev fallbacks skip the lock; dedup still holds at commit.
+        pass
+
     existing = await db.scalar(
         select(NotificationDelivery).where(
             NotificationDelivery.user_id == user_id,

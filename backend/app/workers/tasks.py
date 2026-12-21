@@ -287,7 +287,7 @@ def check_charging_price_alerts() -> None:
     from app.services.charging_servo import should_alert_charging_price, _latest_price_arbitrated
     from app.services.notify import deliver_charging_price_alert
 
-    async def _run():
+    async def _check():
         async with SessionLocal() as db:
             watch_ids = list((await db.scalars(select(ChargingPriceWatchlist.id))).all())
             for wid in watch_ids:
@@ -319,7 +319,7 @@ def check_charging_price_alerts() -> None:
                 await deliver_charging_price_alert(db, w.user_id, kind, title, description)
                 logger.info("charging_alert_evaluated", watch_id=wid, station=w.station_id, price=current)
 
-    _run(_run())
+    _run(_check())
 
 
 @shared_task

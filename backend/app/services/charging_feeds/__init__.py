@@ -22,6 +22,11 @@ from app.services.charging_source_arbitration import (
     ArbitrationResult,
     arbitrate,
     source_authority,
+    WEIGHT_AUTHORITY,
+    WEIGHT_FRESHNESS,
+    WEIGHT_SPREAD,
+    FRESHNESS_WINDOW_HOURS,
+    SPREAD_THRESHOLD_CPKWH,
 )
 
 from app.services.charging_servo import (
@@ -43,6 +48,11 @@ __all__ = [
     "ArbitrationResult",
     "arbitrate",
     "source_authority",
+    "WEIGHT_AUTHORITY",
+    "WEIGHT_FRESHNESS",
+    "WEIGHT_SPREAD",
+    "FRESHNESS_WINDOW_HOURS",
+    "SPREAD_THRESHOLD_CPKWH",
     "annotate_price",
     "annotate_station",
 ]

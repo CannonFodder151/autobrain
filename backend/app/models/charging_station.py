@@ -18,6 +18,12 @@ def _uuid() -> str:
 
 class ChargingStation(Base):
     __tablename__ = "charging_stations"
+    __table_args__ = (
+        UniqueConstraint(
+            "source", "source_id",
+            name="uq_charging_station_source",
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     source: Mapped[str] = mapped_column(String(16), nullable=False, index=True)

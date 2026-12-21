@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -120,9 +121,16 @@ def _to_dt(raw: Any) -> datetime:
         return datetime.fromtimestamp(raw, timezone.utc)
     if isinstance(raw, str) and raw:
         s = raw.replace("Z", "+00:00")
-        for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+        for fmt in (
+            "%Y-%m-%dT%H:%M:%S.%f%z",
+            "%Y-%m-%dT%H:%M:%S%z",
+            "%Y-%m-%dT%H:%M:%S.%f",
+            "%Y-%m-%dT%H:%M:%S",
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d",
+        ):
             try:
-                d = datetime.strptime(s[:26], fmt)
+                d = datetime.strptime(s, fmt)
                 return d.replace(tzinfo=timezone.utc) if d.tzinfo is None else d
             except ValueError:
                 continue
@@ -290,7 +298,28 @@ async def _upsert_station(db: AsyncSession, s: dict) -> ChargingStation:
         return existing
     station = ChargingStation(**s, updated_at=_now())
     db.add(station)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError:
+        # A concurrent ingest inserted the same (source, source_id); reuse it.
+        await db.rollback()
+        existing = (await db.scalars(
+            select(ChargingStation).where(
+                ChargingStation.source == s["source"],
+                ChargingStation.source_id == s["source_id"]
+            )
+        )).first()
+        if existing is None:
+            raise
+        existing.brand = s["brand"]
+        existing.name = s["name"]
+        existing.address = s["address"]
+        existing.lat = s["lat"]
+        existing.lon = s["lon"]
+        existing.connector_types = s["connector_types"]
+        existing.max_power_kw = s["max_power_kw"]
+        existing.updated_at = _now()
+        return existing
     return station
 
 async def _replace_station_prices(
@@ -302,16 +331,28 @@ async def _replace_station_prices(
 ) -> int:
     """Replace this source's price rows for a station with the new snapshot.
 
-    Per arbitration design, we only delete rows from THIS source so that a
-    re-ingest does not blow away another source's observation of the same point.
+    Prior days are retained: only observations outside the retention window are
+    pruned. Incoming observations upsert by (station, source, connector, day)
+    so replaying a snapshot is idempotent and never blows away another source's
+    observation of the same point.
     """
+    cutoff = datetime.now(timezone.utc) - timedelta(days=PRICE_HISTORY_DAYS)
     await db.execute(
         delete(ChargingPrice).where(
             ChargingPrice.station_id == station_id,
-            ChargingPrice.source_id == source_id
+            ChargingPrice.source_id == source_id,
+            ChargingPrice.effective_at < cutoff,
         )
     )
     for ct, price, eff in prices:
+        await db.execute(
+            delete(ChargingPrice).where(
+                ChargingPrice.station_id == station_id,
+                ChargingPrice.source_id == source_id,
+                ChargingPrice.connector_type == ct,
+                ChargingPrice.effective_at == eff,
+            )
+        )
         db.add(
             ChargingPrice(
                 station_id=station_id,
@@ -461,15 +502,24 @@ async def ingest_qld_charging(db: AsyncSession, *, client: httpx.AsyncClient | N
         return {"source": "qld", "stations": 0, "prices": 0, "error": str(exc)}
 
 async def ingest_all_charging(db: AsyncSession) -> dict:
-    """Run every enabled charging feed; never let one feed's failure abort the others."""
+    """Run every enabled charging feed; never let one feed's failure abort the others.
+
+    Each feed runs inside a savepoint boundary so a failed flush aborts only
+    that feed's partial changes (rolled back to the savepoint) while earlier
+    successful feeds and the session itself remain usable.
+    """
+    from sqlalchemy.exc import SQLAlchemyError
+
     summary: dict[str, Any] = {}
     for name, fn in (
         ("wa", ingest_wa_charging),
         ("qld", ingest_qld_charging),
     ):
         try:
-            summary[name] = await fn(db)
-        except Exception as exc:  # noqa: BLE001
+            async with db.begin_nested() as nested:
+                summary[name] = await fn(db)
+        except SQLAlchemyError as exc:
+            await nested.rollback()
             logger.error("charging_ingest_failed", source=name, error=str(exc))
             summary[name] = {"source": name, "stations": 0, "prices": 0, "error": str(exc)}
     try:

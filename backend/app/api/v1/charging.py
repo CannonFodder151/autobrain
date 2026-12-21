@@ -156,18 +156,24 @@ async def charging_stations(
 
     today_utc = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     out: list[ChargingStationOut] = []
-    for dist, s in hits[:limit]:
+    for dist, s in hits:
+        if len(out) >= limit:
+            break
         if connector_type:
             price = await _latest_price_arbitrated(db, s.id, connector_type, today=today_utc)
             if price is None:
                 continue
             prices = [price]
         else:
-            prices = list((await db.scalars(
-                select(ChargingPrice).where(ChargingPrice.station_id == s.id)
-                .order_by(ChargingPrice.connector_type, ChargingPrice.effective_at.desc())
-            )).all())
-        out.append(await annotate_station(s, prices, dist, avg_wh_per_km=avg_wh_per_km))
+            prices = []
+            for ct in (s.connector_types or ",".join(feeds.DEFAULT_CONNECTOR_TYPES)).split(","):
+                ct = ct.strip()
+                if not ct:
+                    continue
+                p = await _latest_price_arbitrated(db, s.id, ct, today=today_utc)
+                if p is not None:
+                    prices.append(p)
+        out.append(annotate_station(s, prices, dist, avg_wh_per_km=avg_wh_per_km))
     return out
 
 @router.get("/station/{station_id}/prices", response_model=ChargingStationOut)
@@ -186,10 +192,15 @@ async def station_prices(
     station = await db.get(ChargingStation, station_id)
     if not station:
         raise HTTPException(status_code=404, detail="Station not found")
-    prices = list((await db.scalars(
-        select(ChargingPrice).where(ChargingPrice.station_id == station_id)
-        .order_by(ChargingPrice.connector_type, ChargingPrice.effective_at.desc())
-    )).all())
+    today_utc = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    prices = []
+    for ct in (station.connector_types or ",".join(feeds.DEFAULT_CONNECTOR_TYPES)).split(","):
+        ct = ct.strip()
+        if not ct:
+            continue
+        p = await _latest_price_arbitrated(db, station.id, ct, today=today_utc)
+        if p is not None:
+            prices.append(p)
 
     avg_wh_per_km = None
     if vehicle_id is not None:
@@ -202,7 +213,7 @@ async def station_prices(
         except HTTPException:
             avg_wh_per_km = None
 
-    return await annotate_station(station, prices, None, avg_wh_per_km=avg_wh_per_km)
+    return annotate_station(station, prices, None, avg_wh_per_km=avg_wh_per_km)
 
 @router.get("/attribution", response_model=AttributionOut)
 async def charging_attribution(

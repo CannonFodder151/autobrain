@@ -19,7 +19,7 @@ os.environ["ENVIRONMENT"] = "development"
 
 import asyncio  # noqa: E402
 
-from app.services import charging_feeds as feeds  # noqa: E402
+from app.services.charging_feeds import charging_feeds as feeds  # noqa: E402
 
 WA_SITES = [
     {"SiteId": 1, "Name": "Chargefox Perth", "Brand": "Chargefox", "Address": "10 Main St",
