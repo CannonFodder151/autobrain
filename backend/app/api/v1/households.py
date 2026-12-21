@@ -364,12 +364,21 @@ async def export_household(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Response:
-    """Owner-only privacy-safe household ZIP (AC6). Viewers get 403."""
+    """Owner-only privacy-safe household ZIP (AC6).
+    Owner: 200. Viewer/member-not-owner: 403. Non-member: 404 (never
+    disclose household existence to strangers)."""
     _require_enabled()
     household = await db.get(Household, household_id)
     if not household:
         raise HTTPException(status_code=404, detail="Household not found")
     if household.owner_user_id != user.id:
+        is_member = await db.scalar(
+            select(HouseholdMember)
+            .where(HouseholdMember.household_id == household_id,
+                   HouseholdMember.user_id == user.id)
+        )
+        if is_member is None:
+            raise HTTPException(status_code=404, detail="Household not found")
         raise HTTPException(status_code=403, detail="Only the household owner can export.")
     zip_bytes = await build_household_export(db, user.id, household_id)
     return Response(
