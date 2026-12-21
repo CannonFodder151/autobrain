@@ -80,6 +80,7 @@
             "group": "OBD",
             "pages": [
               "Engineering/obd-integration",
+              "Engineering/tested-adapters",
               "Engineering/obd2-dongle/README",
               "Engineering/obd2-dongle/nodemcu32s-build-guide"
             ]

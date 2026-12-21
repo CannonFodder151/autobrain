@@ -135,6 +135,7 @@ Full docs are maintained in the Outline wiki (AutoBrain collection) and mirrored
 | [Database Schema](docs/Engineering/database-schema.md) | Database schema documentation |
 | [Security](docs/Security/security.md) | Security policies and procedures |
 | [OBD2 Dongle Build](docs/Engineering/obd2-dongle/README.md) | Hardware build documentation |
+| [Tested-Adapter Catalog](docs/Engineering/tested-adapters.md) | OBD-II adapter compatibility, purchase links, and clone indicators |
 
 ## Repository layout
 
