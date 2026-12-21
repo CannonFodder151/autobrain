@@ -150,7 +150,7 @@ async def _override_get_db(session: AsyncSession):
 
 @pytest.fixture
 async def db_session():
-    engine = _engine()
+    engine = await _engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     session = AsyncSession(engine, expire_on_commit=False)
