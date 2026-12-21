@@ -315,6 +315,10 @@ class Settings(BaseSettings):
     # instance turns it on. When off, the app hides the licence/upgrade page.
     LICENSE_ENABLED: bool = False
 
+    # AUT-405 Phase 0: ownership insights pack + PDF export. Default off;
+    # disabled returns 404 so clients hide the entry. Rollback = unset flag.
+    INSIGHTS_PACK_ENABLED: bool = False
+
     # AUT-400 Phase 0: explainable service-plan API. Default off; disabled
     # returns 404. Rollback = set false (existing predict/CRUD unaffected).
     SERVICE_PLAN_ENABLED: bool = False
