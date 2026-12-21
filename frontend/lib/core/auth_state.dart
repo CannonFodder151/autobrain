@@ -54,7 +54,12 @@ class AuthState extends ChangeNotifier {
   bool _darkMode = true;
   bool _signupEnabled = true;
   bool _licenseEnabled = false;
+  bool _householdsEnabled = false;
   bool _freeAccount = false;
+  /// Whether the server has HOUSEHOLDS_ENABLED on. When false the frontend
+  /// hides all household entry points (PRD §A8). Defaults false so the UI is
+  /// hidden until the API reports the flag is on.
+  bool get householdsEnabled => _householdsEnabled;
   String? get token => _token;
   String? get role => _role;
   String? get userId => _userId;
@@ -123,6 +128,7 @@ class AuthState extends ChangeNotifier {
       final data = await _anonymous().get('/auth/config') as Map<String, dynamic>;
       _signupEnabled = data['signup_enabled'] != false;
       _licenseEnabled = data['license_enabled'] == true;
+      _householdsEnabled = data['households_enabled'] == true;
       notifyListeners();
     } catch (_) {
       // Defaults to enabled; the backend still enforces SELF_SIGNUP_ENABLED.
@@ -139,6 +145,7 @@ class AuthState extends ChangeNotifier {
     _client = null;
     _signupEnabled = true;
     _licenseEnabled = false;
+    _householdsEnabled = false;
     _freeAccount = false;
     await _tokens.clear();
     await DongleSettings.clear();

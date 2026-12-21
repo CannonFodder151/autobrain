@@ -252,7 +252,7 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = "http://localhost:8000"
 
     # Versioning (local only; the GitHub update check was removed — AUT-461)
-    APP_VERSION: str = "0.3.342"  # mirror frontend/pubspec.yaml version
+    APP_VERSION: str = "0.3.344"  # mirror frontend/pubspec.yaml version
 
     # Scheduled backup (daily). When set, beats stores a full JSON snapshot to MinIO.
     BACKUP_ENABLED: bool = True
@@ -321,6 +321,10 @@ class Settings(BaseSettings):
     # Licence/subscription feature visibility. Off by default; the hosted
     # instance turns it on. When off, the app hides the licence/upgrade page.
     LICENSE_ENABLED: bool = False
+
+    # AUT-405 Phase 0: ownership insights pack + PDF export. Default off;
+    # disabled returns 404 so clients hide the entry. Rollback = unset flag.
+    INSIGHTS_PACK_ENABLED: bool = False
 
     # AUT-400 Phase 0: explainable service-plan API. Default off; disabled
     # returns 404. Rollback = set false (existing predict/CRUD unaffected).
