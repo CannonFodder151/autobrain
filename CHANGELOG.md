@@ -14,6 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Security (AUT-1404)
 - Replace `orjson==3.11.9` with `meteorjson==3.13.0` (Trail of Bits maintained fork) to fix 3 unpatched vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4405, PYSEC-2026-4406) in both `autobrain/backend/requirements.txt` and `autobrain-shop/backend/requirements.txt`
 
+## [0.3.344] - 2026-12-21
+
+### Added (AUT-405 / AUT-1674)
+- feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
+>>>>>>> origin/main
+
 ## [0.3.343] - 2026-12-21
 
 ### Added (AUT-1662)
@@ -153,6 +159,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed (AUT-504)
 - fix(frontend): add "Petrol Prices" tile to the home screen feature grid so the petrol price map (AUT-1813) is discoverable, matching the marketing claim (PR #1145)
+
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (behind HOUSEHOLDS_ENABLED; requires backend household API contract AUT-1716)
 
 ## [0.3.321] - 2026-11-19
 

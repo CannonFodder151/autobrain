@@ -68,7 +68,8 @@ async def resale_valuation(
     vehicle = await get_accessible_vehicle(db, vehicle_id, user)
 
     # Demo accounts get a realistic sample valuation instead of an AI call.
-    if user.free_account:
+    # Check demo first so a demo account flagged free_account still gets sample data.
+    if user.free_account and user.role != "demo":
         raise HTTPException(
             status_code=403,
             detail="Valuation is an AI feature and is disabled on the free plan. Upgrade to enable it.",

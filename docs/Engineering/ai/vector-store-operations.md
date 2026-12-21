@@ -202,6 +202,35 @@ Wire-up: `ai/app/fallbacks/mod_impact.py` gains a `_mod_legality_docs(mod)` look
 that queries `regulatory_documents` by mod name/category, and cites the matching
 `slug` + `source_url` in the response. The `enhance()` narrative step stays as-is.
 
+### Weight tuning per entity type
+
+Weights are per **corpus entity**, not global, because recall behaviour differs
+by reference type. Start with the domain defaults and adjust from real query
+logs, not from theory:
+
+| Entity (corpus) | Start `keyword_weight` | Start `vector_weight` | Why |
+|-----------------|-----------------------|----------------------|-----|
+| `road_rules` (jurisdiction-scoped) | 0.7 | 0.3 | Legal text is keyword-matchable; a missed rule is worse than a mild ranking shift |
+| `modification_rules` | 0.6 | 0.4 | Natural-language mod descriptions matter; exact phrases still dominate |
+| `vehicle_standards` | 0.5 | 0.5 | Standard text is dense; vector semantics carry most of the signal |
+| `rego` | 0.5 | 0.5 | Rego is precise and literal; neither term should dominate |
+
+Tuning loop:
+
+1. Log `{query, corpus, jurisdiction, returned_slugs, weights, 9Router_model}` for
+   every domain query.
+2. Build a fixed probe set per entity: a few "must-cite" documents and a few
+   near-misses. Score recall@5 on the probes.
+3. Move weight in 0.1 steps per entity. Keep the change inside `[0.3, 0.7]` for
+   both weights; outside that range one leg becomes decorative.
+4. Keep weights in one config per corpus (`VECTOR_WEIGHTS` or module config),
+   versioned with the rule engine so changes are auditable.
+5. Re-run the probe set after any embedding model upgrade (§5) — weights tuned
+   on one model do not transfer to another.
+
+Fallback unchanged: if the vector leg is unavailable, return keyword-ranked
+candidates unweighted; per-entity tuning never changes that path.
+
 ---
 
 ## 7. Verifying it works

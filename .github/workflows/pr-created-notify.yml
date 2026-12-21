@@ -1,0 +1,51 @@
+name: PR created — Discord notification
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  notify-discord:
+    name: Notify Discord on PR created
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DISCORD_REPORT_WEBHOOK: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
+    steps:
+      - name: Post PR created notification to Discord
+        if: always()
+        run: |
+          set -euo pipefail
+          action="${{ github.event.action }}"
+          pr="${{ github.event.pull_request }}"
+          if [ "$action" != "opened" ] && [ "$action" != "reopened" ]; then
+            echo "::notice::Ignoring PR action $action"
+            exit 0
+          fi
+          discord_url="${DISCORD_REPORT_WEBHOOK:-}"
+          case "$discord_url" in
+            https://*|http://*) ;;
+            *)
+              echo "::warning::DISCORD_REPORT_WEBHOOK is not an http(s) URL; skipping Discord report"
+              exit 0
+              ;;
+          esac
+          COLOR="0x3498DB"
+          STATE="${{ github.event.pull_request.state }}"
+          RUN_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          PR_URL="${{ github.event.pull_request.html_url }}"
+          DESC=$(printf 'PR #%s: %s\nAuthor: %s\nAction: %s\nBranch: %s -> %s\nPR: %s\nRun: %s' \
+            "${{ github.event.number }}" "${{ github.event.pull_request.title }}" \
+            "${{ github.event.pull_request.user.login }}" "$action" \
+            "${{ github.event.pull_request.head.ref }}" "${{ github.event.pull_request.base.ref }}" \
+            "$PR_URL" "$RUN_URL")
+          curl -sS --max-time 30 -X POST "$discord_url" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -nc --arg c updates --arg t "PR created — $STATE" --arg col "$COLOR" \
+              --arg d "$DESC" \
+              --arg author "PR Bot" \
+              '{channel:$c,title:$t,description:$d,color:$col,author:$author,fields:[{name:"Repo",value:"${{ github.repository }}",inline:true},{name:"Action",value:"$action",inline:true},{name:"Status",value:"$STATE",inline:true}]}')" \
+            || echo "::warning::Discord report POST failed"
