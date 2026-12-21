@@ -18,6 +18,8 @@ from app.api.v1 import (
     fuel_prices,
     fuel_servo,
     ha,
+    household_invites,
+    households,
     issues,
     logbook,
     mods,
@@ -71,3 +73,5 @@ api_router.include_router(social.router)
 api_router.include_router(issues.router)
 api_router.include_router(rego_lookup.router)
 api_router.include_router(resale.router)
+api_router.include_router(households.router)
+api_router.include_router(household_invites.router)
