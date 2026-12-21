@@ -43,6 +43,8 @@ class ServiceCreate(BaseModel):
     service_type: str = "scheduled"
     description: str | None = None
     workshop: str | None = None
+    technician_id: str | None = None
+    technician_name: str | None = None
     cost: float = 0.0
     currency: str = "AUD"
     notes: str | None = None
@@ -62,6 +64,8 @@ class ServiceUpdate(BaseModel):
     service_type: str | None = None
     description: str | None = None
     workshop: str | None = None
+    technician_id: str | None = None
+    technician_name: str | None = None
     cost: float | None = None
     currency: str | None = None
     notes: str | None = None
@@ -84,6 +88,8 @@ class ServiceOut(BaseModel):
     service_type: str
     description: str | None
     workshop: str | None
+    technician_id: str | None
+    technician_name: str | None
     cost: float
     currency: str
     notes: str | None
