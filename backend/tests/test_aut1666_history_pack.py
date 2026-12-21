@@ -304,7 +304,7 @@ def test_unit_access_log_filter_redacts_token() -> None:
 # --- integration tests (Postgres; MinIO/Redis stubbed) ---
 
 
-@pytest_asyncio.fixture(scope="function", loop_scope="function")
+@pytest_asyncio.fixture(scope="function", loop_scope="session")
 async def schema():
     """Ensure the real DB schema exists (full-suite CI starts with an empty DB)."""
     from app import models as _models  # noqa: F401
