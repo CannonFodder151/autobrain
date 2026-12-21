@@ -161,7 +161,12 @@ async def deliver_due_service(db, pref: NotificationPreference, vehicle: Vehicle
 
 
 async def check_vehicle_notifications(db, vehicle_id: str) -> None:
-    """Evaluate due triggers for one vehicle and send any new alerts."""
+    """Evaluate due triggers for one vehicle and send any new alerts.
+
+    Only prefs for the vehicle owner or an accepted household member are
+    evaluated (AUT-404 A10): removed/leaver/purged prefs must never fire even
+    if a row lingers.
+    """
     vehicle = await db.get(Vehicle, vehicle_id)
     if not vehicle:
         return
@@ -169,7 +174,28 @@ async def check_vehicle_notifications(db, vehicle_id: str) -> None:
         select(NotificationPreference).where(NotificationPreference.vehicle_id == vehicle_id)
     )).all())
     for pref in prefs:
+        if pref.user_id != vehicle.user_id and not await _is_household_member_of_vehicle(db, pref.user_id, vehicle_id):
+            continue
         await _check_pref(db, pref, vehicle)
+
+
+async def _is_household_member_of_vehicle(db, user_id: str, vehicle_id: str) -> bool:
+    """True when `user_id` is an accepted member of a household containing
+    `vehicle_id` (and the households flag is on)."""
+    from app.core.config import settings
+    from app.models.household import HouseholdMember, HouseholdVehicle
+
+    if not settings.HOUSEHOLDS_ENABLED:
+        return False
+    return await db.scalar(
+        select(HouseholdMember.id)
+        .join(
+            HouseholdVehicle,
+            (HouseholdMember.household_id == HouseholdVehicle.household_id)
+            & (HouseholdMember.status == "accepted"),
+        )
+        .where(HouseholdVehicle.vehicle_id == vehicle_id, HouseholdMember.user_id == user_id)
+    ) is not None
 
 
 async def _check_pref(db, pref: NotificationPreference, vehicle: Vehicle) -> None:
