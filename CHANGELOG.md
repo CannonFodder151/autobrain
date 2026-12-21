@@ -14,6 +14,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-405 / AUT-1674)
 - feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
 
+## [0.3.341] - 2026-12-21
+
+### Added (AUT-1658)
+- feat(reminders): configurable per-vehicle reminder cadence (`service_reminder_repeat_days`, 0..90, default 0 = once per cycle) via Alembic migration `aut1658_reminder_cycle`
+
+### Fixed (AUT-1658)
+- fix(reminders): cycle-aware dedupe — `NotificationDelivery.cycle_key` keys alerts by kind + service/cycle so a new cycle re-alerts while preventing duplicates within a cycle; legacy NULL `cycle_key` rows keep one-shot semantics
+- fix(reminders): rego `today` UnboundLocalError — `today` initialized before all branches in `_check_pref` (rego branch now works when `service_due_days` disabled)
+
+### Fixed (AUT-856)
+- fix(ci): add pytest-cov to AI requirements for health score coverage gate
+>>>>>>> main
+
 ## [0.3.338] - 2026-12-20
 
 ### Added (AUT-1652)

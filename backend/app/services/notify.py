@@ -122,8 +122,8 @@ def _due_badge_html(kind: str, value: float | None) -> str:
 
 async def deliver_due_service(db, pref: NotificationPreference, vehicle: Vehicle,
                               service: ServiceRecord, kind: str, due_in: float | None,
-                              channels_sent: list[str]) -> None:
-    """Send a service-due alert on the channels the user enabled (once)."""
+                              channels_sent: list[str], cycle_key: str | None = None) -> None:
+    """Send a service-due alert on the channels the user enabled (once per cycle)."""
     channels = []
     title = f"{vehicle.nickname or vehicle.model or 'Vehicle'} service due"
     due_txt = _due_badge_html(kind, due_in)
@@ -153,9 +153,11 @@ async def deliver_due_service(db, pref: NotificationPreference, vehicle: Vehicle
             channels.append("push")
 
     if channels:
-        db.add(NotificationDelivery(vehicle_id=vehicle.id, kind=kind, channels=",".join(channels)))
+        db.add(NotificationDelivery(vehicle_id=vehicle.id, kind=kind, cycle_key=cycle_key,
+                                    channels=",".join(channels)))
         await db.commit()
-        logger.info("service_due_notified", vehicle_id=vehicle.id, kind=kind, channels=channels)
+        logger.info("service_due_notified", vehicle_id=vehicle.id, kind=kind,
+                    cycle_key=cycle_key, channels=channels)
 
 
 async def check_vehicle_notifications(db, vehicle_id: str) -> None:
@@ -171,6 +173,8 @@ async def check_vehicle_notifications(db, vehicle_id: str) -> None:
 
 
 async def _check_pref(db, pref: NotificationPreference, vehicle: Vehicle) -> None:
+    today = date.today()
+
     sent_kinds = set((await db.scalars(
         select(NotificationDelivery.kind).where(
             NotificationDelivery.vehicle_id == vehicle.id,
@@ -180,9 +184,22 @@ async def _check_pref(db, pref: NotificationPreference, vehicle: Vehicle) -> Non
         )
     )).all())
 
+    # Build a map of existing cycle keys per kind for cycle-aware dedupe.
+    existing_cycles = {}
+    for row in (await db.scalars(
+        select(NotificationDelivery.cycle_key, NotificationDelivery.kind,
+               NotificationDelivery.last_sent_at).where(
+            NotificationDelivery.vehicle_id == vehicle.id,
+            NotificationDelivery.cycle_key.is_not(None),
+        )
+    )).all():
+        existing_cycles.setdefault(row.kind, []).append({
+            "cycle_key": row.cycle_key,
+            "last_sent_at": row.last_sent_at,
+        })
+
     # --- service due by days ---
-    if "service_due_days" not in sent_kinds and pref.service_due_days and pref.service_due_days > 0:
-        today = date.today()
+    if pref.service_due_days and pref.service_due_days > 0:
         due_date = today + timedelta(days=pref.service_due_days)
         upcoming = list((await db.scalars(
             select(ServiceRecord).where(
@@ -193,13 +210,30 @@ async def _check_pref(db, pref: NotificationPreference, vehicle: Vehicle) -> Non
         )).all())
         for svc in upcoming:
             days_left = (svc.next_due_date - today).days
-            if days_left <= pref.service_due_days:
-                await deliver_due_service(
-                    db, pref, vehicle, svc, "service_due_days", float(days_left), [])
-                break  # one alert per vehicle per kind
+            if days_left > pref.service_due_days:
+                continue
+            cycle_key = f"service_due:{svc.id}:{svc.next_due_date.isoformat()}"
+            # Cycle-aware dedupe: skip if already delivered for this cycle.
+            if cycle_key in [c["cycle_key"] for c in existing_cycles.get("service_due_days", [])]:
+                continue
+            # Repeat cadence: if repeat_days > 0, check enough time since last send.
+            if pref.service_reminder_repeat_days and pref.service_reminder_repeat_days > 0:
+                cycles = existing_cycles.get("service_due_days", [])
+                for c in cycles:
+                    if c["cycle_key"] == cycle_key and c["last_sent_at"] is not None:
+                        last_sent = c["last_sent_at"]
+                        if hasattr(last_sent, 'date'):
+                            last_sent = last_sent.date()
+                        if (today - last_sent).days < pref.service_reminder_repeat_days:
+                            continue  # not yet time to repeat
+            await deliver_due_service(
+                db, pref, vehicle, svc, "service_due_days", float(days_left),
+                [], cycle_key=cycle_key,
+            )
+            break  # one alert per vehicle per cycle
 
     # --- service due by km ---
-    if "service_due_km" not in sent_kinds and pref.service_due_km and pref.service_due_km > 0:
+    if pref.service_due_km and pref.service_due_km > 0:
         odo = vehicle.odometer_km or 0
         by_km = list((await db.scalars(
             select(ServiceRecord).where(
@@ -211,8 +245,24 @@ async def _check_pref(db, pref: NotificationPreference, vehicle: Vehicle) -> Non
         )).all())
         for svc in by_km:
             km_left = svc.next_due_km - odo
+            cycle_key = f"service_due:{svc.id}:{svc.next_due_km}"
+            # Cycle-aware dedupe.
+            if cycle_key in [c["cycle_key"] for c in existing_cycles.get("service_due_km", [])]:
+                continue
+            # Repeat cadence.
+            if pref.service_reminder_repeat_days and pref.service_reminder_repeat_days > 0:
+                cycles = existing_cycles.get("service_due_km", [])
+                for c in cycles:
+                    if c["cycle_key"] == cycle_key and c["last_sent_at"] is not None:
+                        last_sent = c["last_sent_at"]
+                        if hasattr(last_sent, 'date'):
+                            last_sent = last_sent.date()
+                        if (today - last_sent).days < pref.service_reminder_repeat_days:
+                            continue
             await deliver_due_service(
-                db, pref, vehicle, svc, "service_due_km", float(km_left), [])
+                db, pref, vehicle, svc, "service_due_km", float(km_left),
+                [], cycle_key=cycle_key,
+            )
             break
 
     # --- fuel gap ---
