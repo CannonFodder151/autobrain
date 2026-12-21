@@ -36,10 +36,20 @@ from app.services.service_records import (
     reconcile_part_stock,
     service_or_404,
 )
+from app.services.service_checklist import normalize_steps_done, template_steps
 from app.workers.tasks import queue_embedding
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/vehicles/{vehicle_id}/services", tags=["services"])
+
+
+def _steps_list(value: str | None) -> list[str]:
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except Exception:
+            return []
+    return value or []
 
 
 def _suggestion_source(record: ServiceRecord) -> str:
@@ -77,11 +87,19 @@ async def create_service(
     user: User = Depends(require_write),
 ) -> ServiceRecord:
     await get_accessible_vehicle(db, vehicle_id, user)
-    data = payload.model_dump(exclude={"items", "steps"})
-    if payload.steps:
-        data["steps"] = json.dumps(payload.steps)
+    data = payload.model_dump(
+        exclude={"items", "steps", "steps_done", "apply_template"}
+    )
+    steps = list(payload.steps)
+    if payload.apply_template:
+        steps = template_steps(payload.service_type)
+    data["steps"] = json.dumps(steps)
     record = ServiceRecord(vehicle_id=vehicle_id, **data)
     record.status = payload.status
+    try:
+        record.steps_done = normalize_steps_done(payload.steps_done, steps)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if record.status == "completed":
         record.completed_date = record.completed_date or record.service_date
     db.add(record)
@@ -172,6 +190,7 @@ async def update_service(
     updates = payload.model_dump(exclude_unset=True)
     items = updates.pop("items", None)
     steps = updates.pop("steps", None)
+    steps_done = updates.pop("steps_done", None)
     if steps is not None:
         updates["steps"] = json.dumps(steps)
     for key, value in updates.items():
@@ -179,6 +198,15 @@ async def update_service(
 
     if record.status == "completed" and record.completed_date is None:
         record.completed_date = record.service_date
+
+    if steps_done is not None:
+        effective_steps = (
+            steps if steps is not None else _steps_list(record.steps)
+        )
+        try:
+            record.steps_done = normalize_steps_done(steps_done, effective_steps)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     if items is not None:
         await db.execute(
