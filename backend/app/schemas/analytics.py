@@ -35,3 +35,26 @@ class AnalyticsResponse(BaseModel):
     monthly: list[MonthlySpend]
     forecast: CostForecast
     insights: list[str]
+
+
+class DashboardVehicle(BaseModel):
+    vehicle_id: str
+    nickname: str | None = None
+    fuel: float
+    service: float
+    mods: float
+    tco: float
+
+
+class DashboardTotals(BaseModel):
+    fuel: float
+    service: float
+    mods: float
+    tco: float
+    total_km: float
+
+
+class DashboardResponse(BaseModel):
+    totals: DashboardTotals
+    monthly: list[MonthlySpend]
+    vehicles: list[DashboardVehicle]
