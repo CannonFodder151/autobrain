@@ -8,6 +8,7 @@ import '../../core/household_api.dart';
 import '../../core/models.dart';
 import '../../widgets/household_shared_badge.dart';
 import '../../widgets/responsive.dart';
+import 'vehicle_alerts_screen.dart';
 
 /// Detail for one household: members, linked vehicles, aggregate dashboard,
 /// and the owner-only export bundle. Owner actions (invite, add/remove
@@ -27,6 +28,7 @@ class _HouseholdDetailScreenState extends State<HouseholdDetailScreen> {
   HouseholdDashboardTotals? _totals;
   List<HouseholdMonthlySpend> _monthly = const [];
   List<Vehicle> _ownedVehicles = const [];
+  List<Vehicle> _vehicles = const []; // all vehicles visible to the caller
   bool _loading = true;
   String? _error;
   String? _busy; // 'invite' | memberId | vehicleId | 'export'
@@ -69,6 +71,7 @@ class _HouseholdDetailScreenState extends State<HouseholdDetailScreen> {
         _totals = dashboard.totals;
         _monthly = dashboard.monthly;
         _ownedVehicles = owned;
+        _vehicles = vehicles;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -88,6 +91,13 @@ class _HouseholdDetailScreenState extends State<HouseholdDetailScreen> {
 
   bool get _isOwner =>
       context.read<AuthState>().userId == widget.household.ownerUserId;
+
+  /// Full Vehicle objects for the vehicles linked to this household, so the
+  /// read-only alerts screen can show rego + service status per vehicle.
+  List<Vehicle> _householdLinkedVehicles() {
+    final ids = _dashboardVehicles.map((d) => d.vehicleId).toSet();
+    return _vehicles.where((v) => ids.contains(v.id)).toList();
+  }
 
   Future<void> _invite() async {
     final email = (_newMemberEmail ?? '').trim();
@@ -265,6 +275,10 @@ class _HouseholdDetailScreenState extends State<HouseholdDetailScreen> {
                                 _MonthlyRow(monthly: _monthly),
                                 const SizedBox(height: 16),
                               ],
+                              const SizedBox(height: 16),
+                              _AlertsSection(
+                                vehicles: _householdLinkedVehicles(),
+                              ),
                               _SectionTitle('Vehicles in household'),
                               const SizedBox(height: 8),
                               if (_dashboardVehicles.isEmpty)
@@ -646,6 +660,38 @@ class _MemberRow extends StatelessWidget {
                 tooltip: 'Remove member',
                 onPressed: onRemove,
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Read-only per-vehicle rego + service alerts for the household's linked
+/// vehicles. Visible to both owners and viewers (no mutating actions).
+class _AlertsSection extends StatelessWidget {
+  const _AlertsSection({required this.vehicles});
+  final List<Vehicle> vehicles;
+
+  @override
+  Widget build(BuildContext context) {
+    if (vehicles.isEmpty) return const SizedBox.shrink();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const _SectionTitle('Vehicle alerts'),
+            const SizedBox(height: 8),
+            FilledButton.tonal(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VehicleAlertsScreen(vehicles: vehicles),
+                ),
+              ),
+              child: const Text('Open vehicle alerts'),
+            ),
           ],
         ),
       ),
