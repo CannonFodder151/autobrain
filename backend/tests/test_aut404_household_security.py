@@ -389,6 +389,12 @@ async def test_accept_deny_invite_self_only(db_session):
                              headers=await _auth_headers(invitee))
     assert resp.status_code == 200, resp.text
 
+    # Accept keeps the member row (status -> "accepted"); remove it before
+    # creating a fresh pending member for the deny test (uq_household_member).
+    await db_session.execute(
+        HouseholdMember.__table__.delete().where(HouseholdMember.id == member_row.id)
+    )
+    await db_session.flush()
     member_row2 = await _add_member(db_session, household, invitee, status="pending")
     resp = await client.post(f"/api/v1/household-invites/{member_row2.id}/deny",
                              headers=await _auth_headers(stranger))
