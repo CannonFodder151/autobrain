@@ -65,10 +65,15 @@ for df in PYTHON_DOCKERFILES:
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
-if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
+nginx_docker_pin = None
+m = re.search(r"FROM nginxinc/nginx-unprivileged:stable-alpine@sha256:([0-9a-f]{64})", read(NGINX_DOCKERFILE))
+if m:
+    nginx_docker_pin = m.group(1)
+if nginx_docker_pin is None:
+    fail(f"{NGINX_DOCKERFILE} does not digest-pin the nginx base image")
+if nginx_docker_pin != DIGEST_RE.search(nginx_pin).group(1):
     fail(
-        f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
+        f"{NGINX_DOCKERFILE} builds {nginx_docker_pin} but {SCAN_WORKFLOW} scans "
         f"{DIGEST_RE.search(nginx_pin).group(1)} — the gate is not covering the "
         f"image we ship"
     )
