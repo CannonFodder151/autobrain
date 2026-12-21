@@ -319,6 +319,11 @@ class Settings(BaseSettings):
     # returns 404. Rollback = set false (existing predict/CRUD unaffected).
     SERVICE_PLAN_ENABLED: bool = False
 
+    # AUT-404 household multi-vehicle management. Default off: all household /
+    # invite routes return 404 until the flag is enabled (A8). Rollback = set
+    # false; existing vehicle/share routes are unaffected.
+    HOUSEHOLDS_ENABLED: bool = False
+
     # Community Garage (AUT-294/332). Two admin controls + federation hub.
     # SOCIAL_FEATURE_ENABLED gates the whole feature ("Disabled by your admin"
     # when off); SOCIAL_FEDERATION_ENABLED gates hub participation (off = the

@@ -127,3 +127,29 @@ async def require_rego_rate_limit(user: User = Depends(get_current_user)) -> Use
             headers={"Retry-After": str(settings.REGO_RATE_WINDOW_SECONDS - (now % settings.REGO_RATE_WINDOW_SECONDS))},
         )
     return user
+
+
+async def require_household_invite_rate_limit(user: User = Depends(get_current_user)) -> User:
+    """Rate-limit household invite creation (A4).
+
+    Redis-backed fixed window per user. Fail-open on Redis outage so invites
+    are never blocked by a transient cache issue — the generic-202 response
+    already prevents account-enumeration, and rate limiting is a secondary
+    abuse control.
+    """
+    now = int(time.time())
+    try:
+        count = await _bump(
+            f"household:invite:hour:{user.id}:{now // 3600}",
+            3600 * _bump_ttl_multiplier,
+        )
+    except Exception as exc:
+        logger.warning("household_invite_rate_limit_unavailable", user_id=str(user.id), error=str(exc))
+        return user
+    if count > 20:
+        raise HTTPException(
+            status_code=429,
+            detail="Household invite rate limit reached. Try again later.",
+            headers={"Retry-After": str(3600 - (now % 3600))},
+        )
+    return user
