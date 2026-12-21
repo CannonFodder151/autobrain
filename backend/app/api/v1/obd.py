@@ -45,7 +45,7 @@ from app.schemas.obd import (
 )
 from app.schemas.vehicle import VehicleOut
 from app.services.obd_dtc import describe_dtc, normalize_dtc
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/obd", tags=["obd"])
 
