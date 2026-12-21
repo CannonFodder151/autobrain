@@ -340,6 +340,27 @@ int main() {
     assert(pid_intake_temp(0x50) == 40);
     assert(pid_intake_temp(0x0F) == -25);
 
+    // AUT-748: fuel / timing / voltage decode
+    assert(pid_fuel(0x80) == 50);
+    assert(pid_fuel(0xFF) == 100);
+    assert(pid_timing_deg(0x80) == 0);
+    assert(pid_timing_deg(0xFF) == 127);
+    assert(pid_timing_deg(0x00) == -128);
+    assert(pid_voltage_mv(0x00, 0x00) == 0);
+    assert(pid_voltage_mv(0x04, 0xD2) == 1234);   // 1234 mV = 1.234 V
+
+    // parse_live_pids: CSV hex parsing, range validation, whitespace, cap
+    uint8_t pids[16];
+    assert(parse_live_pids("0C,0D,05,42", pids, 16) == 4);
+    assert(pids[0] == 0x0C && pids[1] == 0x0D && pids[2] == 0x05 && pids[3] == 0x42);
+    assert(parse_live_pids("", pids, 16) == 0);
+    assert(parse_live_pids(nullptr, pids, 16) == 0);
+    assert(parse_live_pids(" 0c , 0d , 0a ", pids, 16) == 3);
+    assert(pids[0] == 0x0C && pids[1] == 0x0D && pids[2] == 0x0A);
+    assert(parse_live_pids("05,1FF,06", pids, 16) == 1);  // 1FF > 0xFF rejected
+    assert(pids[0] == 0x05);
+    assert(parse_live_pids("01,02,03,04,05", pids, 3) == 3);  // cap at max
+
     // request frames: mode 02 (PID + frame#) and mode 06 (MID)
     uint8_t freq[8], m6req[8];
     build_freeze_request(freq, 0x0C);
