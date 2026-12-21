@@ -11,6 +11,7 @@ what happens when a user back-fills a past fuel receipt or past logbook trip.
 PATCH /vehicles/{id} also routes through this module (AUT-1275 QA fix).
 """
 
+import json
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import func, select, text
@@ -196,12 +197,16 @@ async def _ensure_next_service(db: AsyncSession, vehicle: Vehicle) -> None:
         due_date = date.fromisoformat(raw_date) if raw_date else None
     except (TypeError, ValueError):
         pass
+    from app.services.service_checklist import template_steps
+
     db.add(
         ServiceRecord(
             vehicle_id=vehicle.id,
             service_date=date.today(),
             odometer_km=vehicle.odometer_km or 0,
             service_type=svc_type,
+            steps=json.dumps(template_steps(svc_type)),
+            steps_done=[],
             description=(
                 f"Next {svc_type.replace('_', ' ')} "
                 "auto-suggested from past service records"

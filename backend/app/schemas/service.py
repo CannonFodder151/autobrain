@@ -48,12 +48,26 @@ class ServiceCreate(BaseModel):
     notes: str | None = None
     status: str = Field(default="completed", pattern="^(scheduled|completed)$")
     steps: list[str] = []
+    steps_done: list[int] | None = None
+    apply_template: bool = False
     items: list[ServiceItemIn] = []
 
     @field_validator("service_type")
     @classmethod
     def _merge_oil_change(cls, v: str) -> str:
         return "scheduled" if v in _LEGACY_OIL_TYPES else v
+
+    @field_validator("steps_done", mode="before")
+    @classmethod
+    def _coerce_steps_done(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except Exception:
+                return None
+        return v
 
 
 class ServiceUpdate(BaseModel):
@@ -68,12 +82,25 @@ class ServiceUpdate(BaseModel):
     status: str | None = Field(default=None, pattern="^(scheduled|completed)$")
     completed_date: date | None = None
     steps: list[str] | None = None
+    steps_done: list[int] | None = None
     items: list[ServiceItemIn] | None = None
 
     @field_validator("service_type")
     @classmethod
     def _merge_oil_change(cls, v: str | None) -> str | None:
         return "scheduled" if v in _LEGACY_OIL_TYPES else v
+
+    @field_validator("steps_done", mode="before")
+    @classmethod
+    def _coerce_steps_done(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except Exception:
+                return None
+        return v
 
 
 class ServiceOut(BaseModel):
@@ -93,12 +120,23 @@ class ServiceOut(BaseModel):
     status: str
     completed_date: date | None
     steps: list[str] = []
+    steps_done: list[int] = []
     items: list[ServiceItemOut] = []
     created_at: datetime
 
     @field_validator("steps", mode="before")
     @classmethod
     def _parse_steps(cls, v):
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except Exception:
+                return []
+        return v or []
+
+    @field_validator("steps_done", mode="before")
+    @classmethod
+    def _parse_steps_done(cls, v):
         if isinstance(v, str):
             try:
                 return json.loads(v)
