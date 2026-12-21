@@ -218,10 +218,16 @@ def upgrade() -> None:
         existing = bind.execute(sa.text("SELECT count(*) FROM repair_hints")).scalar()
         if existing and int(existing) > 0:
             return
+        try:
+            user_ids = {r[0] for r in bind.execute(sa.text("SELECT id FROM users"))}
+        except sa.exc.DBAPIError:
+            user_ids = set()
         now = _now()
         values = []
         for row in rows:
             rid = _uuid()
+            authored_by = row.get("authored_by") if row.get("authored_by") in user_ids else None
+            reviewed_by = row.get("reviewed_by") if row.get("reviewed_by") in user_ids else None
             published = _publish_gate(row)
             ra = row.get("recommended_actions") or []
             reviewed_at = None
