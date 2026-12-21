@@ -18,6 +18,7 @@ from app.api.v1 import (
     fuel_prices,
     fuel_servo,
     ha,
+    history_pack,
     insights_pack,
     issues,
     logbook,
@@ -27,6 +28,7 @@ from app.api.v1 import (
     parts,
     passkey,
     rego_lookup,
+    repair_hints,
     resale,
     receipts,
     search,
@@ -49,6 +51,7 @@ api_router.include_router(admin_api.router)
 api_router.include_router(vehicles.router)
 api_router.include_router(shares.router)
 api_router.include_router(services.router)
+api_router.include_router(history_pack.router)
 api_router.include_router(service_plan.router)
 api_router.include_router(fuel.router)
 api_router.include_router(fuel_servo.router)
@@ -72,4 +75,5 @@ api_router.include_router(search.router)
 api_router.include_router(social.router)
 api_router.include_router(issues.router)
 api_router.include_router(rego_lookup.router)
+api_router.include_router(repair_hints.router)
 api_router.include_router(resale.router)

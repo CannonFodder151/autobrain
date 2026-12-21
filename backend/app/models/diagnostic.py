@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, JSON, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -20,6 +20,7 @@ class Diagnostic(Base):
     vehicle_id: Mapped[str] = mapped_column(String(36), ForeignKey("vehicles.id"), index=True)
     symptoms: Mapped[str] = mapped_column(Text, nullable=False)
     ai_response: Mapped[dict] = mapped_column(Text)  # JSON payload from AI layer
+    obd_codes: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)  # normalized DTCs
     summary: Mapped[str | None] = mapped_column(String(500))
     severity: Mapped[str | None] = mapped_column(String(20))  # low/medium/high/critical
     estimated_cost: Mapped[float | None] = mapped_column(Float)

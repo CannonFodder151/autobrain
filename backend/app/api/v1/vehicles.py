@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
 from app.services.rate_limit import require_rego_rate_limit
+from app.services.history_pack import purge_vehicle_packs
 from app.services.ownership import (
     clear_primary,
     effective_feature_owner,
@@ -37,6 +38,7 @@ from app.services.rate_limit import require_ai_rate_limit
 from app.services.ai_client import estimate_value
 from app.services.market_data import get_market_data
 from app.models.diagnostic import Diagnostic
+from app.models.repair_hint import RepairHintFeedback
 from app.models.fuel import FuelLog
 from app.models.mod import Modification
 from app.models.service import ServiceRecord
@@ -249,6 +251,17 @@ async def delete_vehicle(
     user: User = Depends(require_write),
 ) -> None:
     vehicle = await get_owned_vehicle(db, vehicle_id, user)
+    await purge_vehicle_packs(db, vehicle_id)
+    # PRD §4.4: drop feedback for this vehicle\'s diagnostics before the vehicle is gone.
+    diag_ids = list(
+        (await db.execute(select(Diagnostic.id).where(Diagnostic.vehicle_id == vehicle_id)))
+        .scalars()
+        .all()
+    )
+    if diag_ids:
+        await db.execute(
+            delete(RepairHintFeedback).where(RepairHintFeedback.diagnostic_id.in_(diag_ids))
+        )
     await db.execute(
         delete(VehicleShare).where(VehicleShare.vehicle_id == vehicle_id)
     )

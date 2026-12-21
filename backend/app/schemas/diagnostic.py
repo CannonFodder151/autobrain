@@ -31,6 +31,8 @@ class DiagnosticResponse(BaseModel):
     parts_needed: list[str] = []
     recommended_actions: list[str] = []
     model: str  # which AI path produced it
+    id: str  # persisted diagnostic record id
+    obd_codes: list[str] = []  # normalized + deduplicated DTCs persisted with the record
 
 
 class DiagnosticOut(BaseModel):
@@ -47,6 +49,7 @@ class DiagnosticOut(BaseModel):
     status: str
     resolved_at: datetime | None
     created_at: datetime
+    obd_codes: list[str] | None = None  # legacy NULL rows read back as []
 
     model_config = {"from_attributes": True}
 

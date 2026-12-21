@@ -31,7 +31,10 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision: str = "aut402_repair_hints"
-down_revision: Union[str, Sequence[str], None] = "aut1658_reminder_cycle"
+down_revision: Union[str, Sequence[str], None] = (
+    "aut1658_reminder_cycle",
+    "h1o2p3q4r5s6",
+)
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

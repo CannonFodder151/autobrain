@@ -11,6 +11,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1438)
+- Resolve merge conflict markers in `backend/app/services/passkey.py` and `backend/tests/test_car_check_ai.py` that caused CI backend test failures (SyntaxError on import)
+
+### Added (AUT-1666)
+- feat(history-pack): add gated shareable service-history packs (`HISTORY_PACK_ENABLED`, default off) with expiring 256-bit tokens, owner revoke, PII/VIN/photo-minimised allowlist packs, public fail-closed rate limits, cleanup job and documented rollback
+
 ## [0.3.344] - 2026-12-21
 
 ### Added (AUT-405 / AUT-1674)

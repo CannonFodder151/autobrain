@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     # AUT-401 Phase 0: gates enhanced coverage; default OFF. Rollback = set false.
     ENHANCED_COVERAGE_ENABLED: bool = False
 
+    # AUT-402: Repair Intelligence Layer gate; default OFF (off -> 404).
+    REPAIR_HINTS_ENABLED: bool = False
+
     # Security
     # JWT signing key (AUT-1181). No insecure default: unset/placeholder values
     # are refused everywhere except development, where an ephemeral random key
@@ -328,10 +331,17 @@ class Settings(BaseSettings):
     # when off); SOCIAL_FEDERATION_ENABLED gates hub participation (off = the
     # feed still works, local builds only). Both are also runtime-overridable
     # via the admin API (persisted in social_server_config).
+    # AUT-1666: shareable history packs. Default off; do not enable in any
+    # deployed environment until Security sign-off on the implementation.
+    HISTORY_PACK_ENABLED: bool = False
     SOCIAL_FEATURE_ENABLED: bool = False
     SOCIAL_FEDERATION_ENABLED: bool = False
     SOCIAL_FEDERATION_HUB_URL: str = ""  # federation hub base URL (hub is a separate service)
     SOCIAL_FEDERATION_HOSTED: bool = False  # AutoBrain-hosted = licensed free on the hub
+    # Fleet-Lite household multi-vehicle sharing (AUT-404). Default off: all
+    # /households* and /household-invites* routes return 404 and household-
+    # derived viewer access is withheld. Rows are preserved across toggles.
+    HOUSEHOLDS_ENABLED: bool = False
     # Proof-of-hosting key for the hub (AUT-525): Paperclip secret injected ONLY
     # into AutoBrain-hosted stacks. Empty on self-hosted servers — sent to the
     # hub as-is, which then requires it for `hosted=true` registrations. Never
