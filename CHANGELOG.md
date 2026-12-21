@@ -156,6 +156,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-504)
 - fix(frontend): add "Petrol Prices" tile to the home screen feature grid so the petrol price map (AUT-1813) is discoverable, matching the marketing claim (PR #1145)
 
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (behind HOUSEHOLDS_ENABLED; requires backend household API contract AUT-1716)
+
 ## [0.3.321] - 2026-11-19
 
 ### Added (AUT-594)
