@@ -13,6 +13,7 @@ from app.services.ownership import (
     get_owned_vehicle,
     sync_odometer_from_fuel,
 )
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models.share import VehicleShare
@@ -248,6 +249,8 @@ async def delete_vehicle(
     user: User = Depends(require_write),
 ) -> None:
     vehicle = await get_owned_vehicle(db, vehicle_id, user)
+    from app.services.backup import unlink_vehicle_from_households
+    await unlink_vehicle_from_households(db, vehicle_id)
     await db.execute(
         delete(VehicleShare).where(VehicleShare.vehicle_id == vehicle_id)
     )
@@ -332,6 +335,11 @@ async def create_share(
     user: User = Depends(require_write),
 ) -> dict:
     """Share a vehicle with another AutoBrain account by email."""
+    if settings.HOUSEHOLDS_ENABLED:
+        raise HTTPException(
+            status_code=410,
+            detail="Legacy vehicle sharing is disabled when households are enabled. Invite via /households/{id}/members instead.",
+        )
     await get_owned_vehicle(db, vehicle_id, user)
     return await invite_share(db, vehicle_id, user, payload.email)
 

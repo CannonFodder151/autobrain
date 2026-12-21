@@ -361,6 +361,7 @@ async def delete_user_complete(db: AsyncSession, user_id: str) -> None:
     The schema has no ON DELETE CASCADE, so user deletion must remove child
     rows explicitly or it fails with a foreign-key violation.
     """
+    await cleanup_user_households(db, user_id)
     await _delete_user_data(db, user_id)
     await db.execute(
         _TABLES["vehicle_shares"].delete().where(
@@ -384,6 +385,79 @@ async def delete_user_complete(db: AsyncSession, user_id: str) -> None:
     await db.flush()
     await db.execute(_TABLES["users"].delete().where(_TABLES["users"].c.id == user_id))
     await db.commit()
+
+
+async def unlink_vehicle_from_households(db: AsyncSession, vehicle_id: str) -> None:
+    """Remove one vehicle's household link, purge member prefs for it, and drop
+    any household left empty (no vehicles) so invites aren't orphaned (AUT-404
+    A10)."""
+    from app.models.household import Household, HouseholdMember, HouseholdVehicle
+    from app.models.notification import NotificationPreference
+    from sqlalchemy import select
+
+    hh_rows = list(
+        (
+            await db.execute(
+                select(HouseholdVehicle.household_id).where(
+                    HouseholdVehicle.vehicle_id == vehicle_id
+                )
+            )
+        ).all()
+    )
+    hh_ids = [r[0] for r in hh_rows]
+    if hh_ids:
+        await db.execute(
+            delete(NotificationPreference).where(
+                NotificationPreference.vehicle_id == vehicle_id
+            )
+        )
+        await db.execute(
+            delete(HouseholdVehicle).where(HouseholdVehicle.vehicle_id == vehicle_id)
+        )
+        for hh_id in hh_ids:
+            remaining = await db.scalar(
+                select(HouseholdVehicle).where(HouseholdVehicle.household_id == hh_id)
+            )
+            if remaining is None:
+                await db.execute(
+                    delete(HouseholdMember).where(
+                        HouseholdMember.household_id == hh_id
+                    )
+                )
+                await db.execute(
+                    delete(Household).where(Household.id == hh_id)
+                )
+    await db.flush()
+
+
+async def cleanup_user_households(db: AsyncSession, user_id: str) -> None:
+    """Remove a user's household memberships and any household they own.
+
+    Called on account deletion (AUT-404 A10). The schema has no cascade, so
+    links/members/owned households are removed explicitly.
+    """
+    from app.models.household import Household, HouseholdMember, HouseholdVehicle
+    from sqlalchemy import delete, select
+
+    await db.execute(
+        delete(HouseholdMember).where(HouseholdMember.user_id == user_id)
+    )
+    owned = list(
+        (
+            await db.scalars(
+                select(Household).where(Household.owner_user_id == user_id)
+            )
+        ).all()
+    )
+    for hh in owned:
+        await db.execute(
+            delete(HouseholdVehicle).where(HouseholdVehicle.household_id == hh.id)
+        )
+        await db.execute(
+            delete(HouseholdMember).where(HouseholdMember.household_id == hh.id)
+        )
+        await db.execute(delete(Household).where(Household.id == hh.id))
+    await db.flush()
 
 
 async def _insert_profile_rows(db: AsyncSession, raw: dict, user_id: str) -> None:
