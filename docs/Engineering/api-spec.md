@@ -132,7 +132,7 @@ Product rule [PR-1](product-rules.md#pr-1--club-reg-disables-the-digital-logbook
 
 | Method | Path | Description |
 |--------|------|-------------|
-| POST   | `` | Start a trip (time/date, GPS location, odometer, work/private, reason) |
+| POST   | `` | Start a trip (time/date, GPS location, odometer, work/private, reason). EV/PHEV telemetry fields `vehicle_type` (`ice`/`ev`/`hev`/`phev`), `ev_distance_km`, `ice_distance_km`, `charge_added_kwh` may be supplied for dual-source trips (AUT-2705 / AUT-734). |
 | GET    | `?fy=` | List trips per financial year |
 | GET    | `/stats?fy=` | Trip / distance / work % totals |
 | PATCH  | `/{entry_id}` | Edit trip; set end time/date/odometer to complete (updates the vehicle odometer) |
@@ -142,6 +142,19 @@ Product rule [PR-1](product-rules.md#pr-1--club-reg-disables-the-digital-logbook
 | POST   | `/odometer-photo` | OCR a dashboard photo → odometer reading (AI, paid) |
 
 Trips may carry a GPS route: `gps_samples` is a list of `{"t": <epoch seconds>, "lat": deg, "lon": deg}` points (WGS84) accepted on POST/PATCH. Invalid `0,0` (no-fix) and out-of-range points are dropped server-side (deterministic, no AI). The board CSV schema `epoch,...,lat,lon` (raw degrees x10^7) is accepted by `backend/app/services/trip_gps.py::parse_board_csv`.
+
+### EV/PHEV dual-source telemetry (AUT-2705 / AUT-734)
+
+Each trip row carries optional EV/PHEV fields so dual-source (ICE + electric) trips can track energy split:
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `vehicle_type` | `ice\|ev\|hev\|phev` | Powertrain class of the vehicle for this trip |
+| `ev_distance_km` | float | Distance travelled on electric power |
+| `ice_distance_km` | float | Distance travelled on internal combustion |
+| `charge_added_kwh` | float | Energy added during charging for this trip |
+
+Per-vehicle EV statistics are aggregated by the EV stats service (`EvTripStats`): `total_trips`, `total_distance_km`, `ev_distance_km`, `ice_distance_km`, `ev_ratio`, `total_charge_kwh`, `avg_efficiency_wh_per_km`, plus the per-trip list. Used by the Electric Spy cost-per-km annotation on charging station lookups.
 
 ## Dongle devices (`/devices`) & WiFi trip upload — AUT-918
 

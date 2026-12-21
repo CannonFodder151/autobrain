@@ -20,6 +20,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - feat(ai): cost tracking endpoints `/v1/cost` and `/v1/cost/reset` for AI gateway (AUT-6646)
 - docs: update router validation tests for new confidence floor behavior
 
+### Added (AUT-1057)
+- docs(api): document EV/PHEV dual-source telemetry fields (`vehicle_type`, `ev_distance_km`, `ice_distance_km`, `charge_added_kwh`) + `EvTripStats` in the Logbook API spec (AUT-734 / AUT-2705)
+- docs(api): add Electric Spy EV charging station watchlist API page (`/charging` routes, watchlist, price alerts, attribution) (AUT-731 / AUT-412)
+- docs(api): add API rate limiting page covering global per-IP middleware, per-user AI/rego limits, and auth endpoint limits (AUT-1032)
+- docs: register `electric-spy-charging` and `rate-limiting` in `docs/docs.json` Engineering navigation
+
 ### Added (AUT-6519)
 - docs: add secret-file-pattern.md documenting AUT-1533 *_FILE secret injection pattern for docker-compose (AUT-6519)
 

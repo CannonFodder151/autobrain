@@ -56,7 +56,9 @@
                 "Engineering/product-rules",
                 "Engineering/system-overview",
                 "Engineering/postgresql-17-upgrade",
-                "Engineering/safpis-sa-fuel-api-research"
+                "Engineering/safpis-sa-fuel-api-research",
+                "Engineering/electric-spy-charging",
+                "Engineering/rate-limiting"
               ]
             },
           {
