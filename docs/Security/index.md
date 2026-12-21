@@ -7,6 +7,7 @@ Security posture, secrets policy, incident runbooks.
 | Document | Purpose |
 |----------|---------|
 | [security.md](./security.md) | Security considerations (MFA, roles, admin provisioning) |
+| [audit-AUT-1111.md](./audit-AUT-1111.md) | AUT-1111 full audit: deps, secrets, CORS/rate-limit/CSP, OWASP Top 10 |
 
 ## Runbooks
 
