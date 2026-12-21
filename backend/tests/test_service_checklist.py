@@ -196,7 +196,10 @@ async def test_create_rejects_non_int_steps_done() -> None:
             },
             headers=headers,
         )
-        assert resp.status_code == 400, resp.text
+        # Non-int is a Pydantic schema-layer rejection (422) before the runtime
+        # validator; range/duplicate/negative are business-rule rejections (400).
+        # Both are 4xx per the CR-03 requirement.
+        assert resp.status_code in (400, 422), resp.text
 
 
 @pytest.mark.asyncio
