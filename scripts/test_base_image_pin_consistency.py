@@ -65,10 +65,15 @@ for df in PYTHON_DOCKERFILES:
     if pins != {DIGEST_RE.search(python_pin).group(1)}:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
-nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
+# The frontend Dockerfile is multi-stage (Flutter build → nginx runtime).
+# Build-stage digests (FLUTTER_IMAGE ARG default) are not shipped images;
+# only the final FROM (nginx runtime) is what trivy scans. Compare only that one.
+nginx_from_lines = [ln for ln in read(NGINX_DOCKERFILE).splitlines()
+                    if ln.strip().startswith("FROM")]
+nginx_docker_pins = set(DIGEST_RE.findall(nginx_from_lines[-1])) if nginx_from_lines else set()
 if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
     fail(
-        f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
+        f"{NGINX_DOCKERFILE} runtime image builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
         f"{DIGEST_RE.search(nginx_pin).group(1)} — the gate is not covering the "
         f"image we ship"
     )
