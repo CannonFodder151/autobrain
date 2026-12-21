@@ -193,7 +193,12 @@ async def test_households_disabled_returns_404(db_session):
             ("POST", "/api/v1/household-invites/m1/deny"),
         ]
         for method, path in routes:
-            resp = await client.request(method, path, headers=headers)
+            # POST/PATCH carry a HouseholdCreate body; send one so body
+            # validation passes and the route's _require_enabled() gate runs
+            # (returns 404 when HOUSEHOLDS_ENABLED is off) instead of failing
+            # with 422 on missing-body validation before the gate.
+            kwargs = {"json": {"name": "Fleet"}} if method in ("POST", "PATCH") else {}
+            resp = await client.request(method, path, headers=headers, **kwargs)
             assert resp.status_code == 404, f"{method} {path} -> {resp.status_code}"
     finally:
         settings.HOUSEHOLDS_ENABLED = True
