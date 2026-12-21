@@ -26,9 +26,9 @@ class Household {
   factory Household.fromJson(Map<String, dynamic> j) => Household(
         id: j['id'] as String,
         name: j['name'] as String,
-        ownerUserId: j['owner_user_id'] as String?,
-        createdAt: _parseDateTime(j['created_at']),
-        updatedAt: _parseDateTime(j['updated_at']),
+        ownerUserId: j['owner_user_id'] as String? ?? '',
+        createdAt: _parseDateTime(j['created_at']) ?? DateTime.now(),
+        updatedAt: _parseDateTime(j['updated_at']) ?? DateTime.now(),
         vehicleCount: (j['vehicle_count'] as num?)?.toInt() ?? 0,
         memberCount: (j['member_count'] as num?)?.toInt() ?? 0,
       );
@@ -59,7 +59,7 @@ class HouseholdMember {
 
   factory HouseholdMember.fromJson(Map<String, dynamic> j) => HouseholdMember(
         id: j['id'] as String,
-        userId: j['user_id'] as String?,
+        userId: j['user_id'] as String? ?? '',
         displayName: j['display_name'] as String? ?? '',
         role: (j['role'] as String?) ?? 'viewer',
         status: (j['status'] as String?) ?? 'pending',
@@ -97,7 +97,7 @@ class HouseholdInvite {
         email: j['email'] as String? ?? '',
         status: (j['status'] as String?) ?? 'pending',
         invitedBy: j['invited_by'] as String?,
-        createdAt: _parseDateTime(j['created_at']),
+        createdAt: _parseDateTime(j['created_at']) ?? DateTime.now(),
       );
 }
 
