@@ -221,7 +221,7 @@ async def update_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdCode:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -239,7 +239,7 @@ async def delete_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -253,7 +253,7 @@ async def clear_codes(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     await db.execute(delete(ObdCode).where(ObdCode.vehicle_id == vehicle_id))
     await db.commit()
