@@ -10,6 +10,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 
 import json
 import uuid  # noqa: E402
+from datetime import date  # noqa: E402
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
@@ -245,7 +246,7 @@ async def test_backward_compat_null_steps_reads_empty() -> None:
     async with SessionLocal() as db:
         legacy = ServiceRecord(
             vehicle_id=vehicle_id,
-            service_date="2025-01-01",
+            service_date=date(2025, 1, 1),
             odometer_km=1000,
             service_type="scheduled",
             steps=None,
