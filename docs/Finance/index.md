@@ -8,6 +8,7 @@ Budgets, costs, migration budget.
 |----------|---------|
 | [payments.md](./payments.md) | Stripe plans, pricing, billing flow (sanitised) |
 | [budget-tracking.md](./budget-tracking.md) | Monthly budget allocation, revenue vs. cost, variance analysis |
+| [agent-spend-audit-2026-12.md](./agent-spend-audit-2026-12.md) | Dec 2026 agent activity & cost optimization audit (AUT-764) |
 | [infrastructure-costs.md](./infrastructure-costs.md) | Oracle Cloud + on-prem spend, per-service cost drivers |
 | [migration-budget.md](./migration-budget.md) | Phase 3 Oracle Cloud migration cost case |
 | [fuel-pricing.md](./fuel-pricing.md) | 7-Eleven fuel prices (deterministic, no AI) |
