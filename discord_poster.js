@@ -7,8 +7,12 @@ const MASTER_KEY_PATH = '/paperclip/instances/default/secrets/master.key';
 const DB_HOST = 'paperclip2-db-1';
 const DB_USER = 'paperclip2';
 const DB_NAME = 'paperclip2';
-const DB_PASSWORD = '916ca39f56818fcb46d035dcc42de890';
+const DB_PASSWORD = process.env.DB_PASSWORD;
 const PG_PATH = '/app/node_modules/.pnpm/pg@8.18.0/node_modules/pg';
+
+if (!DB_PASSWORD) {
+  throw new Error('DB_PASSWORD environment variable is required (never hardcode database credentials)');
+}
 
 const COLORS = {
   success: 0x2ECC71,
