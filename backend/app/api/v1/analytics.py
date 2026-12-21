@@ -37,11 +37,11 @@ async def household_dashboard(
     Only the household owner (or an admin) may view their dashboard. Totals are
     the sum of per-vehicle analytics for the same vehicle set.
     """
-    if user.id != user_id and user.role != "admin":
-        raise HTTPException(status_code=403, detail="Not your household")
     target = await db.get(User, user_id)
     if not target:
         raise HTTPException(status_code=404, detail="Household not found")
+    if user.id != user_id and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Not your household")
     vehicle_ids = [
         str(v.id)
         for v in list(
