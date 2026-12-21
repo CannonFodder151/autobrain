@@ -1,0 +1,53 @@
+[
+  {
+    "code": "P0300",
+    "title": "Random/Multiple Cylinder Misfire Detected",
+    "description": "One or more cylinders are misfiring; inspect ignition coils, spark plugs and fuel delivery.",
+    "base_confidence": 0.65,
+    "driveability": "caution",
+    "provenance_type": "manual",
+    "version": 1,
+    "authored_by": "system",
+    "reviewed_by": null,
+    "reviewed_at": null,
+    "review_notes": null,
+    "recommended_actions": ["Inspect spark plugs and coils", "Check fuel injectors", "Run cylinder compression test"],
+    "source_ref": "OBD-II generic DTC P0300",
+    "confidence_rationale": "Common misfire code with multiple root causes.",
+    "disclaimer": null
+  },
+  {
+    "code": "P0301",
+    "title": "Cylinder 1 Misfire Detected",
+    "description": "Cylinder 1 is misfiring; most often a faulty spark plug or ignition coil on that cylinder.",
+    "base_confidence": 0.7,
+    "driveability": "caution",
+    "provenance_type": "manual",
+    "version": 1,
+    "authored_by": "autobrain",
+    "reviewed_by": "reviewer-1",
+    "reviewed_at": "2026-01-15T09:00:00+00:00",
+    "review_notes": "Verified against manufacturer pinpoint test.",
+    "recommended_actions": ["Swap cylinder 1 coil with another cylinder to confirm fault follows coil", "Replace spark plug", "Check compression"],
+    "source_ref": "OBD-II generic DTC P0301",
+    "confidence_rationale": "Single-cylinder misfire; coil/plug swap confirms the part. Not a verified procedure for all makes.",
+    "disclaimer": "Repair hints are suggestions only; confirm with a qualified technician."
+  },
+  {
+    "code": "P0171",
+    "title": "System Too Lean (Bank 1)",
+    "description": "Bank 1 is running lean; check for vacuum leaks, MAF sensor and fuel pressure.",
+    "base_confidence": 0.6,
+    "driveability": "caution",
+    "provenance_type": "manual",
+    "version": 1,
+    "authored_by": "autobrain",
+    "reviewed_by": "reviewer-2",
+    "reviewed_at": "2026-01-16T10:00:00+00:00",
+    "review_notes": "Lean condition typically vacuum or metering-related.",
+    "recommended_actions": ["Inspect vacuum hoses for leaks", "Clean or replace MAF sensor", "Check fuel pressure"],
+    "source_ref": "OBD-II generic DTC P0171",
+    "confidence_rationale": "Lean code usually points to unmetered air or low fuel pressure. Not a verified procedure for all makes.",
+    "disclaimer": "Repair hints are suggestions only; confirm with a qualified technician."
+  }
+]
