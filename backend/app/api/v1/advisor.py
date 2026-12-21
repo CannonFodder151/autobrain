@@ -64,7 +64,7 @@ from app.services.advisor import (
 )
 from app.services.ai_client import run_advisor_ai, run_car_check_ai
 from app.services.car_check import compute_deal_score, car_check_fallback
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 
 router = APIRouter(prefix="/advisor", tags=["advisor"])
 
@@ -99,7 +99,7 @@ async def advisor_value(
     "no market data" state.
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     value = await compute_market_value(db, vehicle, odometer_km=odometer_km)
     comparables_raw = await find_comparables(db, vehicle)
@@ -167,7 +167,7 @@ async def advisor_replace(
     graceful fallback the value module uses).
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     plan = await compute_replace(
         db, vehicle, odometer_km=odometer_km, horizon_months=horizon_months,
@@ -216,7 +216,7 @@ async def advisor_upgrade(
     helper the Finance module uses. Free accounts get 403.
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     plan = await compute_upgrade(db, vehicle)
 
@@ -285,7 +285,7 @@ async def advisor_finance(
     render a graceful empty state instead of fabricating numbers.
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     value = await compute_market_value(db, vehicle)
     vehicle_price = float(value.get("mid") or 0.0)
@@ -438,7 +438,7 @@ async def advisor_ai(
     only optimises repeat calls, not correctness.
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     modules = {
         "value": body.value,
@@ -519,7 +519,7 @@ async def car_check(
     modules so the frontend can render any module with one parser.
     """
     _enforce_entitlement(user)
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     listing = {
         "price": float(car_check_request.asking_price),

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.db.session import get_db
 from app.models.diagnostic import Diagnostic
 from app.models.fuel import FuelLog
@@ -38,7 +38,7 @@ async def valuate(
     user: User = Depends(get_current_user),
     _: User = Depends(require_ai_rate_limit),
 ) -> ValuationResponse:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
 
     # Demo accounts get a realistic sample valuation instead of an AI call.
     if user.free_account:
@@ -156,7 +156,7 @@ async def valuation_history(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ValuationSnapshot]:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     rows = await db.scalars(
         select(ValuationSnapshot)
         .where(ValuationSnapshot.vehicle_id == vehicle_id)
@@ -173,7 +173,7 @@ async def vehicle_market_data(
     user: User = Depends(get_current_user),
 ) -> dict:
     """Live CarsGuide/CarSales market data for this vehicle (cached 24h)."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     data = await get_market_data(db, vehicle.make, vehicle.model, vehicle.year, vehicle.vehicle_type, refresh=refresh)
     data["query"] = f"{vehicle.make} {vehicle.model} {vehicle.year}".strip()
     return data
@@ -188,7 +188,7 @@ async def market_search(
     user: User = Depends(get_current_user),
 ) -> dict:
     """Search live CarsGuide/CarSales listings (cached 24h per query)."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     query = q.strip() or f"{vehicle.make} {vehicle.model}".strip()
     data = await search_market(db, query, refresh=refresh)
     data["query"] = query

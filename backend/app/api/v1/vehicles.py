@@ -32,7 +32,7 @@ from app.schemas.valuation import ValuationRequest, ValuationResponse
 from app.models.user import User
 from app.db.session import get_db
 from app.api.deps import get_current_user
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.services.rate_limit import require_ai_rate_limit
 from app.services.ai_client import estimate_value
 from app.services.market_data import get_market_data

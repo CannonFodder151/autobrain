@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_write
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.db.session import get_db
 from app.models.part import Part, PartMovement
 from app.models.user import User
@@ -61,7 +61,7 @@ async def create_part(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Part:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     part = Part(vehicle_id=vehicle_id, **payload.model_dump())
     db.add(part)
     await db.flush()
@@ -79,7 +79,7 @@ async def update_part(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Part:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     part = await db.get(Part, part_id)
     if not part or part.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Part not found")
@@ -98,7 +98,7 @@ async def add_movement(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> Part:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     part = await db.get(Part, part_id)
     if not part or part.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Part not found")
@@ -123,7 +123,7 @@ async def delete_part(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     part = await db.get(Part, part_id)
     if not part or part.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="Part not found")
@@ -172,7 +172,7 @@ async def sca_lookup(
     Returns Inventory-formatted parts with SCA categories normalised and
     ready for the inventory tab. Uses rego+state or make/model/year.
     """
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     vehicle = await db.get(Vehicle, vehicle_id)
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vehicle not found")
@@ -209,7 +209,7 @@ async def suggest_parts_for_service(
 
     Returns ServiceItemIn-like items ready to attach to a scheduled service.
     """
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     vehicle = await db.get(Vehicle, vehicle_id)
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vehicle not found")
