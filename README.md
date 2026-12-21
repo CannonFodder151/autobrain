@@ -3,7 +3,7 @@
 AI-powered car enthusiast companion. Manage vehicles, track maintenance & fuel, run AI diagnostics, log modifications, scan receipts, manage parts inventory, estimate resale value, and get analytics — with every AI feature routed through your **9Router** instance.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.3.326-green)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.344-green)](CHANGELOG.md)
 
 - **Website / hosted service** — https://autobrainservice.app
 - **Live demo** — https://demo.autobrainservice.app (login: `demo@autobrainservice.app`; password distributed via the Paperclip secret `demo/demo-account-password`, set on the demo stack as `DEMO_PASSWORD`)
@@ -92,10 +92,13 @@ curl http://localhost:8001/health        # AI gateway
 ## API Documentation
 
 - **OpenAPI/Swagger**: http://localhost:8000/docs (backend), http://localhost:8001/docs (AI gateway)
-- **OpenAPI JSON**: http://localhost:8000/openapi.json
+- **OpenAPI JSON**: http://localhost:8000/openapi.json (generated per instance; not committed)
 - **ReDoc**: http://localhost:8000/redoc
 
-See [`openapi.json`](openapi.json) in the repo root for the full specification.
+See [`docs/Engineering/api-spec.md`](docs/Engineering/api-spec.md) for the maintained
+endpoint reference (auth, vehicles/services/fuel/logbook, OBD-II, devices/dongle,
+insights pack, service plan, coverage, billing/IAP, AI modules). The interactive
+OpenAPI spec is generated from the backend at runtime; do not edit generated files.
 
 ## Services
 
@@ -122,8 +125,12 @@ Full docs are maintained in the Outline wiki (AutoBrain collection) and mirrored
 
 | File | Description |
 |------|-------------|
+| [API Specification](docs/Engineering/api-spec.md) | REST/WebSocket endpoint reference (auth, vehicles, OBD, devices, billing/IAP, AI modules) |
+| [Ownership Insights Pack API](docs/Engineering/insights-pack-api.md) | AUT-405 insights-pack endpoint, flag, PDF export + telemetry |
 | [Deployment Guide](docs/Deployment-and-Infrastructure/deployment-guide.md) | Complete deployment procedures for all tiers |
 | [Deploy Runbook](docs/runbooks/deploy.md) | Step-by-step deployment runbook |
+| [Upgrade Instance Runbook](docs/runbooks/upgrade-instance.md) | Single-tier/hotfix upgrade with verification + rollback |
+| [Runbooks index](docs/runbooks/index.md) | All operational runbooks |
 | [Backup & Restore Runbook](docs/runbooks/backup-restore.md) | Admin backup, off-site backup, disaster recovery |
 | [Database Migration Runbook](docs/runbooks/database-migration.md) | Alembic migration procedures and troubleshooting |
 | [Secret Rotation Runbook](docs/runbooks/secret-rotation.md) | Rotate secrets across environments |
