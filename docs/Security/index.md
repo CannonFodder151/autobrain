@@ -7,6 +7,7 @@ Security posture, secrets policy, incident runbooks.
 | Document | Purpose |
 |----------|---------|
 | [security.md](./security.md) | Security considerations (MFA, roles, admin provisioning) |
+| [secret-audit-2026-12-20.md](./secret-audit-2026-12-20.md) | Secret exposure and rotation audit (AUT-858, 2026-12-20) |
 
 ## Runbooks
 
