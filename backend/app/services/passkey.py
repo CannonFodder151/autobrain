@@ -158,7 +158,6 @@ async def build_registration_options(
         "indirect": AttestationConveyancePreference.INDIRECT,
         "direct": AttestationConveyancePreference.DIRECT,
         "enterprise": AttestationConveyancePreference.ENTERPRISE,
-
         "user preferred": AttestationConveyancePreference.NONE,
     }.get(attestation, AttestationConveyancePreference.NONE)
 

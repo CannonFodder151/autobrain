@@ -115,7 +115,7 @@ Oracle VM; the stack frontend nginx exposes `:8086`.
 |---------|-------|-------|
 | postgres | `pgvector/pgvector:pg17` (pinned by digest) | healthcheck `pg_isready`; volume `postgres-data` |
 | redis | `redis:7-alpine` | healthcheck `redis-cli ping`; volume `redis-data` |
-| minio | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | pinned (AUT-322); healthcheck `mc ready local`; volume `minio-data`; bucket auto-created + forced private via entrypoint (AUT-1242-C2, was the one-shot `minio-init` container) |
+| minio | `elestio/minio@sha256:25348a25...` | digest-pinned (AUT-1087); healthcheck `mc ready local`; volume `minio-data`; bucket auto-created + forced private via entrypoint (AUT-1242-C2, was the one-shot `minio-init` container); community mirror of official MinIO (upstream Docker Hub/quay images unavailable anonymously) |
 | backend | `autobrain-backend:<tag>` | API on `:8000` (internal); **Celery worker+beat merged in** (AUT-3153); `/health` |
 | ai | `autobrain-ai:<tag>` | AI gateway on `:8001` (internal); `/health` |
 | frontend | `autobrain-frontend:<tag>` | nginx serves Flutter web + proxies `/api/*`, `/ws/*`, `/ai/*` |
@@ -237,43 +237,6 @@ Restore the default (localhost-only) when LAN testing is done:
 sed -i 's/^EXPOSE_LAN=1/EXPOSE_LAN=0/; s/^BIND_ADDRESS=0.0.0.0/BIND_ADDRESS=127.0.0.1/' .env
 docker compose up -d
 ```
-
-## Deploy (hosted) — the upgrade path (AUT-1847)
-
-**Always use the GitHub Actions runner on the Oracle VM** to build hosted
-images (do NOT build locally). The `build-hosted.yml` workflow (on every merge
-to `main`, or via `workflow_dispatch`) builds multi-arch images on the
-self-hosted runners (x64 + ARM64 on the Oracle VM) and pushes them to ghcr.io
-with the `:hosted` tag.
-
-Deployment is **owned by the Deployment Lead**, not automatic (board direction,
-AUT-1847): after `build-hosted.yml` (or `dockerhub-publish.yml` for Demo/Default)
-completes, CI posts a Discord `#ops` notification (author "Deployment Lead")
-that an image is published and ready to promote. The Deployment Lead then
-triggers the `deploy-instances.yml` workflow (`workflow_dispatch`), which runs
-the upgrade path:
-
-1. `scripts/upgrade-instances.sh` redeploys each Portainer stack in promotion
-   order (Demo → Default → Hosted) via
-   `PUT /api/stacks/{id}?endpointId={ep}&pullImage=true`, preserving the stack
-   env and volumes (`Prune: false`).
-2. Each tier is health-checked (`/health`) before the next is promoted; a failed
-   tier stops the rollout (AUT-107).
-3. DB migrations run on backend boot, so a redeploy is a full upgrade.
-4. `scripts/prune-images.sh` drops dangling images on EP2/EP5 after success.
-
-```bash
-# Manual run (any tier ordering / verification override):
-./scripts/upgrade-instances.sh                       # promote all tiers
-UPGRADE_DRY_RUN=1 ./scripts/upgrade-instances.sh     # resolve + health only
-UPGRADE_TIERS="autobrain-hosted|5|https://hosted.autobrainservice.app/health|" \
-  ./scripts/upgrade-instances.sh                     # Hosted only
-```
-Run it from the repo checkout on a host that can reach Portainer (the
-`deploy-instances.yml` `upgrade` job does exactly this, with the
-`PORTAINER_API_KEY`/`PORTAINER_URL` repo secrets injected by GitHub).
-The job's `tiers` dispatch input is passed straight through as `UPGRADE_TIERS`;
-leave it blank for the full chain.
 
 Portainer stack updates pull images (`pullImage=true`) and recreate changed
 services (AUT-372). This is intended so CI-published images reach the tier, and

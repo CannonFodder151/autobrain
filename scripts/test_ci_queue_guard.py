@@ -142,6 +142,14 @@ class TestCIQueueGuard(unittest.TestCase):
         self.assertEqual(cancelled, set(), out)
         self.assertIn("keeping", out)
 
+    def test_rerun_of_old_run_gets_fresh_grace_period(self):
+        # AUT-1524: created_at stays old on rerun, updated_at resets. A fresh retry
+        # must not be cancelled on its first guard tick.
+        rows = [(1, ts(300), "push", "main", "Backend tests", "aaa", ts(3))]
+        cancelled, out = run_guard(rows)
+        self.assertEqual(cancelled, set(), out)
+        self.assertIn("keeping", out)
+
     def test_skips_scheduled_guard_ticks(self):
         rows = [
             (1, ts(600), "schedule", "main", "CI Queue Guard", "aaa"),

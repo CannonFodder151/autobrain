@@ -6,7 +6,7 @@ on:
 
 permissions:
   issues: write
-  contents: read
+  contents: write
 
 jobs:
   mttr-resolve:
@@ -129,3 +129,63 @@ jobs:
         run: |
           echo "Issue #${ISSUE_NUMBER} resolved with MTTR: ${{ steps.mttr.outputs.mttr_str }}"
           echo "Resolution time: ${{ steps.mttr.outputs.resolution_str }}"
+
+      - name: Update MTTR tracking file
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          MTTR_STR: ${{ steps.mttr.outputs.mttr_str }}
+          RESOLUTION_STR: ${{ steps.mttr.outputs.resolution_str }}
+        run: |
+          MTTR_FILE=".github/mttr-tracking.json"
+          if [ -f "$MTTR_FILE" ]; then
+            python3 <<'PYEOF'
+            import json
+            import os
+            from datetime import datetime, timezone
+
+            issue_number = os.environ.get('ISSUE_NUMBER')
+            mttr_str = os.environ.get('MTTR_STR')
+            resolution_str = os.environ.get('RESOLUTION_STR')
+
+            with open(MTTR_FILE) as f:
+                data = json.load(f)
+
+            for incident in data.get("incidents", []):
+                if str(incident.get("issue_id")) == str(issue_number) and incident.get("resolved_at") is None:
+                    incident["resolved_at"] = resolution_str
+                    # Parse MTTR string to minutes (approximate)
+                    if "hour" in mttr_str:
+                        incident["mttr_minutes"] = float(mttr_str.split()[0]) * 60
+                    elif "minute" in mttr_str:
+                        incident["mttr_minutes"] = float(mttr_str.split()[0])
+                    else:
+                        incident["mttr_minutes"] = float(mttr_str.split()[0]) / 60
+                    
+                    # Calculate lead time (detection - created)
+                    if incident.get("created_at") and incident.get("detected_at"):
+                        created = datetime.fromisoformat(incident["created_at"].replace('Z', '+00:00'))
+                        detected = datetime.fromisoformat(incident["detected_at"].replace('Z', '+00:00'))
+                        incident["lead_time_minutes"] = (detected - created).total_seconds() / 60
+                    
+                    print(f"Updated MTTR for issue #{issue_number}: {incident['mttr_minutes']:.1f} min")
+                    break
+
+            with open(MTTR_FILE, "w") as f:
+                json.dump(data, f, indent=2)
+            PYEOF
+          else
+            echo "MTTR file not found, skipping"
+          fi
+
+      - name: Commit and push MTTR tracking update
+        if: github.event_name == 'issues'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet .github/mttr-tracking.json; then
+            git add .github/mttr-tracking.json
+            git commit -m "chore: update MTTR tracking for issue #${{ github.event.issue.number }} [skip ci]"
+            git push
+          else
+            echo "No MTTR changes to commit"
+          fi
