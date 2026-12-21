@@ -1,6 +1,12 @@
 """Household management routes (AUT-404). All routes return 404 when the flag is off (A8)."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+import csv
+import io
+import json
+import zipfile
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -126,6 +132,47 @@ async def household_dashboard(
     totals.total_km = round(totals.total_km, 1)
     monthly_list = [{"month": k, "fuel": round(v["fuel"], 2), "service": round(v["service"], 2), "mod": round(v["mod"], 2)} for k, v in sorted(monthly.items())]
     return DashboardResponse(totals=totals, monthly=monthly_list, vehicles=vehicles_out)
+
+
+@router.get("/{household_id}/export")
+async def household_export(
+    household_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """Owner-only privacy-safe household export bundle (AUT-404 AC6).
+
+    ZIP of household.json, vehicles/<id>.json and costs.csv using an explicit
+    projection — never raw ``serialize_user``. Secrets, attachments and
+    location/PII fields are excluded.
+    """
+    _flag_or_404()
+    household = await _household_or_404(db, household_id)
+    if household.owner_user_id != user.id:
+        raise HTTPException(status_code=403, detail="Only the household owner can export.")
+    from app.services.backup import serialize_household_export
+
+    payload = await serialize_household_export(db, household_id)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("household.json", json.dumps({
+            "household": payload["household"],
+            "members": payload["members"],
+        }, indent=2).encode("utf-8"))
+        for v in payload["vehicles"]:
+            zf.writestr(f"vehicles/{v['id']}.json", json.dumps(v, indent=2, default=str).encode("utf-8"))
+        costs_buf = io.StringIO()
+        writer = csv.DictWriter(costs_buf, fieldnames=["vehicle_id", "nickname", "fuel", "service", "mods", "tco"])
+        writer.writeheader()
+        for c in payload["costs"]:
+            writer.writerow(c)
+        zf.writestr("costs.csv", costs_buf.getvalue().encode("utf-8"))
+    return Response(
+        content=buf.getvalue(),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="household-{household_id}-{stamp}.zip"'},
+    )
 
 
 @router.post("/{household_id}/members", status_code=202)

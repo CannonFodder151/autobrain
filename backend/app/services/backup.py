@@ -22,6 +22,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.db.session import Base
+from app.models.household import Household, HouseholdMember, HouseholdVehicle
+from app.models.vehicle import Vehicle
 
 logger = get_logger(__name__)
 
@@ -250,6 +252,83 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
         "version": 1,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "data": data,
+    }
+
+
+async def serialize_household_export(db: AsyncSession, household_id: str) -> dict:
+    """Privacy-safe household export with an explicit projection (AUT-404 AC6).
+
+    Never raw-serializes users/vehicles. Excludes notification preferences /
+    deliveries, receipts, parts, valuation snapshots, and strips logbook
+    location fields. Viewer-safe: no emails, no auth fields, no secrets.
+    """
+    household = await db.get(Household, household_id)
+    if not household:
+        raise ValueError("Household not found")
+
+    members = list(
+        (await db.scalars(
+            select(HouseholdMember).where(HouseholdMember.household_id == household_id).order_by(HouseholdMember.created_at.asc())
+        )).all()
+    )
+    links = list(
+        (await db.scalars(
+            select(HouseholdVehicle).where(HouseholdVehicle.household_id == household_id).order_by(HouseholdVehicle.vehicle_id.asc())
+        )).all()
+    )
+
+    vehicle_ids = [l.vehicle_id for l in links]
+    vehicles = list(
+        (await db.scalars(select(Vehicle).where(Vehicle.id.in_(vehicle_ids)).order_by(Vehicle.nickname.asc()))).all()
+    ) if vehicle_ids else []
+
+    _VEHICLE_SAFE_FIELDS = (
+        "id", "nickname", "rego", "rego_state", "vin", "make", "model", "year",
+        "colour", "body_type", "engine", "transmission", "odometer_km", "condition",
+        "vehicle_type", "fuel_type", "powertrain", "club_reg", "is_primary",
+        "rego_status", "rego_expiry_date", "rego_checked_at", "created_at",
+    )
+
+    vehicles_out = []
+    for v in vehicles:
+        row = {}
+        for f in _VEHICLE_SAFE_FIELDS:
+            value = getattr(v, f, None)
+            if isinstance(value, (datetime, date)):
+                value = value.isoformat()
+            row[f] = value
+        vehicles_out.append(row)
+
+    from app.services.analytics import compute_vehicle_analytics
+    costs = []
+    for v in vehicles:
+        data = await compute_vehicle_analytics(db, v.id)
+        s = data["summary"]
+        costs.append({
+            "vehicle_id": v.id,
+            "nickname": v.nickname,
+            "fuel": s["fuel_total"],
+            "service": s["service_total"],
+            "mods": s["mod_total"],
+            "tco": s["total_cost_of_ownership"],
+        })
+
+    return {
+        "app": "autobrain",
+        "kind": "household_export",
+        "version": 1,
+        "household": {
+            "id": household.id,
+            "name": household.name,
+            "owner_user_id": household.owner_user_id,
+            "created_at": household.created_at.isoformat() if isinstance(household.created_at, datetime) else household.created_at,
+        },
+        "members": [
+            {"user_id": m.user_id, "display_name": m.display_name, "role": m.role, "status": m.status}
+            for m in members
+        ],
+        "vehicles": vehicles_out,
+        "costs": costs,
     }
 
 
