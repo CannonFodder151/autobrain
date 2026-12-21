@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1660)
+- feat(services): per-service-type checklist templates + persisted `steps_done` check-off state on ServiceRecord, with server-side validation and consistent empty-`steps` storage (AUT-400 Phase 2)
+
 ## [0.3.341] - 2026-12-21
 
 ### Added (AUT-1658)
