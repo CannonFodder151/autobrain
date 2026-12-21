@@ -24,6 +24,7 @@ from app.models.refresh_token import RevokedRefreshToken
 from app.models.passkey import PasskeyCredential
 from app.models.engineer import Engineer, EngineerReview
 from app.models.ha import HaIntegration
+from app.models.household import Household, HouseholdMember, HouseholdVehicle
 from app.social.models import (
     SocialBuild,
     SocialComment,
@@ -73,6 +74,9 @@ __all__ = [
     "Engineer",
     "EngineerReview",
     "HaIntegration",
+    "Household",
+    "HouseholdMember",
+    "HouseholdVehicle",
     "SocialBuild",
     "SocialPhoto",
     "SocialComment",
