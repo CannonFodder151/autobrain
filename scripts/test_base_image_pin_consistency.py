@@ -66,9 +66,19 @@ for df in PYTHON_DOCKERFILES:
         fail(f"{df} pins {pins} but the scan env pins {DIGEST_RE.search(python_pin).group(1)}")
 
 nginx_docker_pins = set(DIGEST_RE.findall(read(NGINX_DOCKERFILE)))
-if nginx_docker_pins != {DIGEST_RE.search(nginx_pin).group(1)}:
+# Multi-stage Dockerfiles (e.g. docker/frontend/Dockerfile) carry digest pins
+# in build stages too (flutter build image). The trivy gate only scans the
+# final runtime image, so only the last FROM statement's digest must agree
+# with the scan env. Build-stage pins are not scanned.
+from_lines = [l for l in read(NGINX_DOCKERFILE).splitlines() if l.lstrip().startswith("FROM ")]
+if not from_lines:
+    fail(f"{NGINX_DOCKERFILE} has no FROM statement")
+final_from_digest = DIGEST_RE.search(from_lines[-1])
+if not final_from_digest:
+    fail(f"{NGINX_DOCKERFILE} final FROM ({from_lines[-1]!r}) is not digest-pinned")
+if final_from_digest.group(1) != DIGEST_RE.search(nginx_pin).group(1):
     fail(
-        f"{NGINX_DOCKERFILE} builds {nginx_docker_pins} but {SCAN_WORKFLOW} scans "
+        f"{NGINX_DOCKERFILE} runtime stage pins {final_from_digest.group(1)} but {SCAN_WORKFLOW} scans "
         f"{DIGEST_RE.search(nginx_pin).group(1)} — the gate is not covering the "
         f"image we ship"
     )
