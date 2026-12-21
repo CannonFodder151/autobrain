@@ -182,6 +182,42 @@ _VEHICLE_TABLES = [
     "valuation_snapshots", "notification_preferences", "logbook_entries", "obd_codes",
 ]
 
+# Profile-export projection: columns stripped from a data-portability dump
+# because they are secrets, auth material, push/webhook endpoints, or location
+# data that must not leave the server (AUT-1828 export projection). Tables not
+# in _VEHICLE_TABLES (auth/session/other-user tables such as
+# revoked_refresh_tokens, vehicle_shares) are never part of a profile export.
+_EXPORT_DENY_COLUMNS: dict[str, set[str]] = {
+    "users": {
+        "hashed_password", "mfa_secret", "mfa_enabled", "token_version",
+        "role", "social_banned", "pending",
+        "stripe_customer_id", "stripe_subscription_id", "stripe_subscription_status", "stripe_price_id",
+        "has_had_trial",
+        "iap_platform", "iap_product_id", "iap_transaction_id", "iap_original_transaction_id",
+        "iap_purchase_token", "iap_expires_at", "iap_status", "iap_refreshed_at",
+    },
+    "notification_preferences": {"discord_webhook_url", "fcm_token"},
+    "logbook_entries": {
+        "start_location", "end_location", "start_lat", "start_lng",
+        "end_lat", "end_lng", "gps_samples", "device_id", "device_trip_id",
+    },
+    "parts": {"location"},
+}
+
+
+def _export_row(table, row: dict) -> dict:
+    """Return a row dict with projection-denied columns dropped.
+
+    The deny list is applied per-table so a profile export never leaks
+    secrets/FCM/webhook/auth/location data regardless of what the ORM returns.
+    """
+    denied = _EXPORT_DENY_COLUMNS.get(table.name, set())
+    return {
+        key: _jsonable(row[key])
+        for key in row.keys()
+        if key not in denied
+    }
+
 
 async def serialize_user(db: AsyncSession, user_id: str) -> dict:
     """Serialize one user + all their vehicles and data (profile export)."""
@@ -191,7 +227,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
     vehicle_ids = {v["id"] for v in vehicles}
     data: dict[str, list[dict]] = {}
     data["users"] = [
-        {key: _jsonable(r[key]) for key in r.keys()}
+        _export_row(_TABLES["users"], r)
         for r in (await db.execute(
             select(_TABLES["users"]).where(_TABLES["users"].c.id == user_id)
         )).mappings().all()
@@ -203,7 +239,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
         if name == "vehicles":
             # Already fetched above, scoped to this user (the vehicles table has
             # user_id, not vehicle_id).
-            data[name] = [{key: _jsonable(r[key]) for key in r.keys()} for r in vehicles]
+            data[name] = [_export_row(table, r) for r in vehicles]
             continue
         stmt = select(table)
         if "vehicle_id" in table.c:
@@ -211,7 +247,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
         elif "user_id" in table.c:
             stmt = stmt.where(table.c.user_id == user_id)
         rows = (await db.execute(stmt)).mappings().all()
-        data[name] = [{key: _jsonable(r[key]) for key in r.keys()} for r in rows]
+        data[name] = [_export_row(table, r) for r in rows]
 
     # Children without a direct vehicle_id: service_items, part_movements, extracted_items.
     si = _TABLES["service_records"]
@@ -222,7 +258,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
             )
         )
     )).mappings().all()
-    data["service_items"] = [{key: _jsonable(r[key]) for key in r.keys()} for r in rows]
+    data["service_items"] = [_export_row(_TABLES["service_items"], r) for r in rows]
 
     pm = _TABLES["parts"]
     rows = (await db.execute(
@@ -232,7 +268,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
             )
         )
     )).mappings().all()
-    data["part_movements"] = [{key: _jsonable(r[key]) for key in r.keys()} for r in rows]
+    data["part_movements"] = [_export_row(_TABLES["part_movements"], r) for r in rows]
 
     rc = _TABLES["receipts"]
     rows = (await db.execute(
@@ -242,7 +278,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
             )
         )
     )).mappings().all()
-    data["extracted_items"] = [{key: _jsonable(r[key]) for key in r.keys()} for r in rows]
+    data["extracted_items"] = [_export_row(_TABLES["extracted_items"], r) for r in rows]
 
     return {
         "app": "autobrain",
