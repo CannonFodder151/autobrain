@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1799)
+- fix(backend): resolve Fleet-Lite QA acceptance-test CI failures — add `GET /vehicle-shares/{share_id}` route returning 404 for non-parties (was 405 Method Not Allowed), and correct the service POST URL to `/services` (plural) so completed services count in analytics TCO.
+
 ## [0.3.343] - 2026-12-21
 
 ### Added (AUT-1662)
