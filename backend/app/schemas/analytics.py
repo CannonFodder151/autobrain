@@ -35,3 +35,9 @@ class AnalyticsResponse(BaseModel):
     monthly: list[MonthlySpend]
     forecast: CostForecast
     insights: list[str]
+
+
+class HouseholdDashboardResponse(BaseModel):
+    totals: SpendSummary
+    monthly: list[MonthlySpend]
+    vehicle_count: int
