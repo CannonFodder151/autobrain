@@ -86,12 +86,12 @@ class HouseholdApi {
         String? from,
         String? to,
       }) async {
-    final params = <String>[];
-    if (from != null && from.isNotEmpty) params.add('from=$from');
-    if (to != null && to.isNotEmpty) params.add('to=$to');
-    final qs = params.isNotEmpty ? '?${params.join('&')}' : '';
+    final query = <String, String>{};
+    if (from != null && from.isNotEmpty) query['from'] = from;
+    if (to != null && to.isNotEmpty) query['to'] = to;
     final data =
-        await _api.get('/households/$householdId/dashboard$qs') as Map<String,
+        await _api.get('/households/$householdId/dashboard', query: query) as Map<
+        String,
         dynamic>;
     return HouseholdDashboard.fromJson(data);
   }

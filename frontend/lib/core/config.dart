@@ -33,6 +33,12 @@ class AppConfig {
   /// when validation has not run.
   static String? lastValidationError;
 
+  /// Compile-time gate for the household feature (PRD §A8). Set via
+  /// `--dart-define=HOUSEHOLDS_ENABLED=true`. Defaults false so the UI stays
+  /// hidden until both the compile-time flag and the server flag are on.
+  static const bool householdsEnabled =
+      bool.fromEnvironment('HOUSEHOLDS_ENABLED', defaultValue: false);
+
   static String apiBase = _defaultApiBase;
   static String wsBase = _defaultWsBase;
 

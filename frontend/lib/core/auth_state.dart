@@ -56,10 +56,10 @@ class AuthState extends ChangeNotifier {
   bool _licenseEnabled = false;
   bool _householdsEnabled = false;
   bool _freeAccount = false;
-  /// Whether the server has HOUSEHOLDS_ENABLED on. When false the frontend
-  /// hides all household entry points (PRD §A8). Defaults false so the UI is
-  /// hidden until the API reports the flag is on.
-  bool get householdsEnabled => _householdsEnabled;
+  /// Household feature enabled only when both the compile-time flag
+  /// (`--dart-define=HOUSEHOLDS_ENABLED=true`) and the server flag from
+  /// `/auth/config` are on (PRD §A8).
+  bool get householdsEnabled => _householdsEnabled && AppConfig.householdsEnabled;
   String? get token => _token;
   String? get role => _role;
   String? get userId => _userId;
