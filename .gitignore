@@ -62,3 +62,7 @@ graphify-out/cost.json
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# shop-website build artifacts
+shop-website/dist/
+shop-website/node_modules/
