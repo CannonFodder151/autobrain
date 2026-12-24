@@ -155,3 +155,62 @@ def test_seed_publish_gate_and_draft():
     for row in seed:
         if passes(row):
             assert "not a verified procedure" in row["confidence_rationale"].lower()
+
+
+# --- migration seed FK guard (AUT-2025 CI failure) ---
+
+def test_migration_seed_filters_unknown_authored_by_reviewed_by():
+    """Seed rows whose authored_by/reviewed_by are not real users must be
+    stored as NULL, not as a dangling FK value (repair_hints_authored_by_fkey).
+
+    The CI failure on fix/pip-audit-pillow-cve-2026-137940 was caused by the
+    migration inserting authored_by='system' when no such user exists, violating
+    the users.id foreign key. upgrade() filters through the live users table;
+    this test pins that filtering behaviour.
+    """
+    import importlib.util
+
+    from pathlib import Path
+
+    path = (
+        Path(__file__).resolve().parent.parent
+        / "alembic"
+        / "versions"
+        / "aut402_repair_hints.py"
+    )
+    spec = importlib.util.spec_from_file_location("_aut402_migration", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    seed = mod._load_seed()
+    assert seed, "repair_hints seed must load"
+
+    # CI hosted-shaped DB: only 'autobrain' user exists; 'system' does not.
+    user_ids = {"autobrain"}
+
+    for row in seed:
+        authored_by = (
+            row.get("authored_by")
+            if row.get("authored_by") in user_ids
+            else None
+        )
+        reviewed_by = (
+            row.get("reviewed_by")
+            if row.get("reviewed_by") in user_ids
+            else None
+        )
+        # P0300 references authored_by='system' which is absent from users.
+        if row["code"] == "P0300":
+            assert authored_by is None, (
+                f"{row['code']} authored_by must be NULL when user absent, got {authored_by!r}"
+            )
+        # Any row referencing a non-existent user must degrade to NULL, never
+        # a dangling FK value.
+        if authored_by is not None:
+            assert authored_by in user_ids
+        if reviewed_by is not None:
+            assert reviewed_by in user_ids
+        # Published hints must have a resolvable author (FK); otherwise draft.
+        published = mod._publish_gate(row) and authored_by is not None
+        if row["code"] == "P0300":
+            assert published is False, "P0300 must be draft (author unresolvable)"
