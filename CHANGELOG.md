@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1961)
+- fix(deps): bump `pypdf` 6.21.4 → 7.2.0 to clear CVE-2026-150312; `pillow` 13.0.0 carries CVE-2026-137940 with no fix released (ignored-vuln in the PR gate pending upstream patch)
+
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
