@@ -37,7 +37,8 @@ class _InsightsPackScreenState extends State<InsightsPackScreen> {
       _pack = null;
     });
     try {
-      setState(() => _pack = InsightsPack.fromJson(await api.insightsPack(widget.vehicleId)));
+      final pack = InsightsPack.fromJson(await api.insightsPack(widget.vehicleId));
+      setState(() => _pack = pack);
     } on ApiException catch (e) {
       // 404/403 means the feature is off on this server: hide gracefully,
       // no error toast per AUT-405 deliverable 3.
@@ -414,7 +415,7 @@ class _TcoCard extends StatelessWidget {
                 Text('Total cost of ownership',
                     style: theme.textTheme.titleMedium),
                 const Spacer(),
-                Text(tco.label.isEmpty ? 'Forecast' : tco.label,
+                Text(tco.forecast.label.isEmpty ? 'Forecast' : tco.forecast.label,
                     style: theme.textTheme.bodySmall),
               ],
             ),
