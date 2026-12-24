@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from app.services.obd_dtc import describe_dtc, normalize_dtc
 
 
 class ObdCodeCreate(BaseModel):
@@ -155,3 +155,19 @@ class Mode6Out(BaseModel):
     value: float | None
     raw: str | None
     captured_at: datetime
+
+
+class ObdPartRecommendation(BaseModel):
+    code: str
+    part_name: str
+    part_category: str
+    fitment_confidence: float
+    reason: str
+    vehicle: dict[str, Any]
+    cart_deep_link: str
+
+
+class ObdPartsRecommendationOut(BaseModel):
+    vehicle_id: str
+    codes: list[str]
+    recommendations: list[ObdPartRecommendation]
