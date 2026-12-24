@@ -53,7 +53,7 @@ def test_predict_service_history_based():
 def test_predict_service_unknown_type_defaults():
     r = predict_service_fallback({"service_type": "unknown_xyz", "odometer_km": 1000})
     assert r["service_type"] == "unknown_xyz"
-    assert r["interval_km"] == 10000  # default oil interval
+    assert r["interval_km"] == 20000  # default scheduled interval
 
 
 def test_estimate_value_fallback_structure():
