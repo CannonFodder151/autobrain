@@ -148,6 +148,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       PYTHONPATH: /app
       SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
+      INSIGHTS_PACK_ENABLED: ${INSIGHTS_PACK_ENABLED:-false}
       # DEMO_MODE is what /health reports as "env":"demo".
       DEMO_MODE: "true"
       # Secret: Paperclip secret demo/demo-account-password. Required so the
