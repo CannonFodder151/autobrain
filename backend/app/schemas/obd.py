@@ -38,6 +38,48 @@ class ObdSettingsOut(BaseModel):
     auto_connect: bool
 
 
+class PartRecommendation(BaseModel):
+    code: str
+    name: str
+    part_number: str | None = None
+    sku: str | None = None
+    category: str = "replacement"
+    estimated_cost: float | None = None
+    fitment_confidence: float
+    fitment_basis: str
+    fitment_reason: str
+
+    model_config = {"from_attributes": True}
+
+
+class ObdRecommendationsOut(BaseModel):
+    vehicle_id: str
+    recommendations: list[PartRecommendation]
+    fitment_basis: str
+    fitment_reason: str
+
+    model_config = {"from_attributes": True}
+
+
+class AddToCartRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    part_number: str | None = None
+    sku: str | None = None
+    category: str = "replacement"
+    estimated_cost: float | None = None
+    quantity: int = Field(default=1, ge=1)
+
+
+class AddToCartOut(BaseModel):
+    part_id: str
+    name: str
+    vehicle_id: str
+    cart_url: str
+    message: str
+
+    model_config = {"from_attributes": True}
+
+
 class ObdCodesReadRequest(BaseModel):
     codes: list[str] = Field(min_length=1, max_length=100)
 
