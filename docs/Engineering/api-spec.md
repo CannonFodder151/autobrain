@@ -18,6 +18,7 @@ Vehicle sharing: a user with an accepted share on a vehicle can read and write i
 | GET    | `/auth/config` | Public client config: `{signup_enabled, mfa_enforced}` (drives the app's signup button) |
 | POST   | `/auth/mfa/verify` | Complete login with TOTP code |
 | POST   | `/auth/refresh` | Refresh tokens |
+| POST   | `/auth/logout` | Invalidate current session/refresh token |
 | GET    | `/auth/me` | Current user (role, mfa_enabled, free_account, obd_enabled, obd_auto_connect, vehicle_count) |
 | PATCH  | `/auth/settings` | Self-service toggles: `obd_auto_connect` (only this field — `free_account` is admin-managed) |
 | GET    | `/auth/export` | Export your whole profile (user + vehicles + records) as JSON |
@@ -93,10 +94,10 @@ Sharing flow: the owner shares by email → the invitee sees a pending invite wi
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET/POST | `` | List / create |
-| GET/PATCH/DELETE | `/{service_id}` | Detail / edit (items replace + status) / delete |
-| POST   | `/predict` | AI next-service prediction |
-| GET    | `/export?fmt=csv\|pdf\|zip` | Export completed history; `zip` bundles the CSV with the receipt/scan images |
+| GET/POST | `/vehicles/{id}/services` | List / create |
+| GET/PATCH/DELETE | `/vehicles/{id}/services/{service_id}` | Detail / edit (items replace + status) / delete |
+| POST   | `/vehicles/{id}/services/predict` | AI next-service prediction |
+| GET    | `/vehicles/{id}/services/export?fmt=csv\|pdf\|zip` | Export completed history; `zip` bundles the CSV with the receipt/scan images |
 
 Completing a scheduled service created from a diagnostic auto-resolves (green-tick) that diagnostic.
 
@@ -125,6 +126,17 @@ task (WA FuelWatch + NSW FuelCheck + QLD Fuel Prices). See [fuel-servo-spy.md](f
 | GET    | `/fuel/stations?lat=&lon=&radiusKm=&fuelType=` | Stations within `radiusKm` of `(lat,lon)`, each with prices for `fuelType` |
 | GET    | `/fuel/station/{id}/prices` | All fuel prices at a station (detail sheet) |
 | GET    | `/fuel/attribution` | Open-data attribution for the aggregated feeds |
+
+## Fuel price watchlist (`/api/v1/fuel-prices`)
+
+User fuel-price watchlist (station alerts), separate from the premium Servo Spy map at `/api/fuel`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/fuel-prices` | List tracked fuel price records |
+| GET    | `/fuel-prices/watchlist` | User watchlist entries |
+| POST   | `/fuel-prices/watchlist` | Add a station to the watchlist |
+| DELETE | `/fuel-prices/watchlist/{watch_id}` | Remove a watchlist entry |
 
 ## Logbook (`/vehicles/{id}/logbook`) — ATO claiming, non-club-reg vehicles only
 
@@ -158,6 +170,9 @@ User-scoped routes use JWT; the upload route is authenticated by an opaque per-d
 | GET    | `/devices` | List my devices (id, name, vehicle_id, last_seen_at) — plaintext key never returned |
 | POST   | `/devices` | Create device (`{name, vehicle_id?}`) → returns `{...device, api_key}` (**one-time**; save it) |
 | POST   | `/devices/{device_id}/trips` | Upload batch of completed trips (`X-Device-API-Key`); returns `{accepted, duplicates, vehicle_id}` |
+| POST   | `/devices/verify` | Dongle-server backchannel verify call |
+| POST   | `/devices/{device_id}/codes` | Push OBD fault codes to the bound vehicle |
+| POST   | `/devices/{device_id}/vehicle-type` | Set/update the device's vehicle type |
 
 Upload payload — `POST /devices/{device_id}/trips`:
 
@@ -183,8 +198,21 @@ Trips are created `status=completed`, `source=diy_dongle`. `gps_samples` runs th
 |--------|------|-------------|
 | GET    | `/settings` | `{enabled, auto_connect}` (access is admin-granted) |
 | POST   | `/vin` | Auto-populate the VIN if missing |
-| GET/POST | `/codes` | List / add fault codes |
-| PATCH/DELETE | `/codes/{code_id}` | Update (resolve) / delete a code |
+| POST   | `/codes/read` | Read live fault codes from the vehicle |
+| POST   | `/codes/clear` | Clear fault codes |
+| GET    | `/sessions` | List OBD sessions |
+| POST   | `/sessions` | Start an OBD session |
+| GET    | `/sessions/{session_id}` | Session detail |
+| POST   | `/sessions/{session_id}/stop` | Stop a session |
+| POST   | `/sessions/{session_id}/samples` | Ingest live samples |
+| GET    | `/sessions/{session_id}/samples` | List session samples |
+| GET    | `/sessions/{session_id}/export` | Export session CSV/KML |
+| POST   | `/freeze-frames` | Request a freeze-frame snapshot |
+| GET    | `/freeze-frames` | List freeze frames |
+| POST   | `/readiness` | Get readiness monitors |
+| GET    | `/readiness` | List readiness monitors |
+| POST   | `/mode6` | Run Mode 6 tests |
+| GET    | `/mode6` | List Mode 6 results |
 
 Code entries can be pushed into the diagnostic AI tool.
 
@@ -253,6 +281,8 @@ via signed URL; the client verifies `sha256` before flashing.
 |--------|------|-------------|
 | GET    | `/dongle/firmware/latest?model=` | Latest firmware manifest for a model |
 | GET    | `/dongle/firmware/installed?serial_number=&model=` | What a given dongle last reported it is running |
+| POST   | `/dongle/firmware/report` | Dongle reports installed firmware (client-side) |
+| POST   | `/dongle/firmware` | Publish a firmware manifest (admin) |
 
 
 
@@ -265,6 +295,65 @@ via signed URL; the client verifies `sha256` before flashing.
 | POST   | `/portal` | Open the customer billing portal |
 | POST   | `/cancel` | Cancel the subscription |
 | POST   | `/webhook` | Stripe webhook (subscription lifecycle) |
+| GET    | `/iap/catalog` | Mobile in-app purchase product catalog (App Store / Google Play) |
+| POST   | `/iap/verify` | Verify Apple/Google purchase receipt |
+| POST   | `/iap/webhook/apple` | App Store server notifications |
+| POST   | `/iap/webhook/google` | Google Play RTDN |
+
+## Coverage matrix (`/coverage`) — AUT-1649
+
+Versioned feature-coverage registry used by the mobile/web coverage badge
+(AUT-1652). Default-off `enhanced_coverage_enabled` gate: the matrix reports
+`enhanced: none` until Phase 1 enables enhanced coverage.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/coverage/matrix` | Coverage registry: schema version, generic/enhanced/limited states, reason codes, enabled flags (`enhanced_coverage_enabled`) |
+
+## Service plan (`/vehicles/{id}/service-plan`) — AUT-1654
+
+Explainable per-vehicle service plan (deterministic-first, optional 9Router
+enrichment). Default-off `SERVICE_PLAN_ENABLED` rollout flag (AUT-400 Phase 0).
+Requires access to the vehicle (owner or accepted share).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/vehicles/{id}/service-plan` | Structured service-plan basis/rationale, heuristic confidence, diagnostic safety handling, server-side telemetry |
+
+## Ownership insights pack (`/vehicles/{id}/insights-pack`) — AUT-405 / AUT-1674
+
+Deterministic resale-readiness/valuation drivers + trend status, TCO parity with
+`/analytics`, cached market freshness, canonical disclaimer, PDF export.
+Default-off `INSIGHTS_PACK_ENABLED` gate; structured telemetry on view/export.
+See [insights-pack-api.md](insights-pack-api.md) for the full contract.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/vehicles/{id}/insights-pack` | Insights pack JSON (gated by `INSIGHTS_PACK_ENABLED`) |
+| GET    | `/vehicles/{id}/insights-pack/export` | PDF export of the pack |
+
+## Social feed & posts (`/api/v1/social`)
+
+Community feed (distinct from the issues blog at `/social/issues`).
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET    | `/social/feed` | Global/household feed |
+| GET    | `/social/my-posts` | Caller's own posts |
+| POST   | `/social/posts` | Create post |
+| GET    | `/social/posts/{post_id}` | Post detail |
+| PATCH  | `/social/posts/{post_id}` | Edit own post |
+| DELETE | `/social/posts/{post_id}` | Delete own post |
+| POST   | `/social/posts/{post_id}/comments` | Add comment |
+| GET    | `/social/posts/{post_id}/comments` | List comments |
+| POST   | `/social/posts/{post_id}/likes` | Like post |
+| GET    | `/social/posts/{post_id}/likes` | List likes |
+| POST   | `/social/posts/{post_id}/report` | Report post |
+| POST   | `/social/posts/{post_id}/share-link` | Create share link |
+| GET    | `/social/share/{token}` | Resolve share link |
+| POST   | `/social/uploads` | Upload post media |
+| POST   | `/social/posts/{post_id}/flag` | Flag post |
+| POST   | `/social/posts/{post_id}/comments/{comment_id}/flag` | Flag comment |
 
 ## Search
 
@@ -277,6 +366,7 @@ via signed URL; the client verifies `sha256` before flashing.
 | Method | Path | Description |
 |--------|------|-------------|
 | GET    | `/health` | Liveness |
+| GET    | `/ready` | Nginx readiness probe; proxies to backend `/health` (200 = ready) |
 | WS     | `/ws/{user_id}` | Live push (receipt.processed, etc.) |
 
 ## AI gateway (port 8001)
@@ -300,6 +390,7 @@ The Ownership Advisor is a single in-app surface with six sub-modules. Five are 
 | GET    | `/advisor/upgrade` | Next 1-2 tier options (same model), similar-vehicle suggestions, trade-up delta (monthly + total). Deterministic only. |
 | POST   | `/advisor/finance` | Body `{down_payment, term_months, rate_pct}`. Returns amortization table + total cost + effective monthly for `{buy, finance, lease}`. Novated lease returns `{mode: "novated", status: "coming_soon"}`. Deterministic only. |
 | POST   | `/advisor/dream` | Body `{make, model, year}`. Returns lookup (live market median), affordability analysis, repayment estimate (re-uses `/advisor/finance` calc). |
+| POST   | `/advisor/car-check` | Vehicle inspection checklist generation. |
 | POST   | `/advisor/ai` | Body `{question, value, replace, upgrade, finance, dream?}`. Returns `{decision, confidence, rationale, next_actions, model, based_on}`. Routes through 9Router (`AI_ROUTER_URL`); deterministic fallback when unreachable — `model` is `"rule-based-fallback"` and the response shape is identical. |
 
 Response envelope (every advisor response):

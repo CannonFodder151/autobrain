@@ -73,6 +73,11 @@ python3 scripts/sync-compose-to-portainer.py \
   --stack autobrain-hosted --endpoint 5 --file docker-compose.hosted.yml
 ```
 
+> **Stack 122 is inline + digest-pinned (AUT-5132).** `pullImage: true` alone is
+> a no-op: every image is pinned by digest, so a redeploy recreates the same
+> container. Sync the compose into stack 122 first, then verify drift
+> (`--verify-only` exits 7 on mismatch) before treating the deploy as complete.
+
 ### 4. Verify
 ```bash
 # Check actual running digests match compose

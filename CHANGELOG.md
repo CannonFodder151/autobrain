@@ -29,6 +29,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-322)
 - chore(mobile): mobile release v0.3.311+253 — `release-mobile.yml` `promote_to_production` flag now promotes the closed-testing release to Google Play production (staged rollout 10% → 50% → 100%); shared changelog entry for mobile GitHub Release (AUT-322)
 
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (`HOUSEHOLDS_ENABLED`)
+
+### Added (AUT-1399)
+- feat(discord): PR created Discord notification workflow — every merged/new PR posts an embed to `#updates` via n8n Discord reporter (#1793)
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
