@@ -247,8 +247,12 @@ def upgrade() -> None:
                 "provenance_type": row.get("provenance_type") or "manual",
                 "status": "published" if published else "draft",
                 "version": int(row.get("version") or 1),
-                "authored_by": row.get("authored_by"),
-                "reviewed_by": row.get("reviewed_by"),
+                # AUT-5122-seed fix: insert the FK-guarded values (authored_by/reviewed_by
+                # are None when the user id is absent) — the raw row values
+                # bypassed the user_ids check and violated
+                # repair_hints_authored_by_fkey ('system' not in users).
+                "authored_by": authored_by,
+                "reviewed_by": reviewed_by,
                 "reviewed_at": reviewed_at,
                 "review_notes": row.get("review_notes"),
                 "recommended_actions": ra,

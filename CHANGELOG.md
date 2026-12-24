@@ -14,6 +14,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Security (AUT-1961)
 - fix(deps): bump `pypdf` 6.21.4 → 7.2.0 to clear CVE-2026-150312; `pillow` 13.0.0 carries CVE-2026-137940 with no fix released (ignored-vuln in the PR gate pending upstream patch)
 
+### Fixed (AUT-5122)
+- fix(backend, migration): `aut402_repair_hints` seeded `authored_by`/`reviewed_by` from raw seed values, bypassing the user_id guard and FK-violating `repair_hints_authored_by` on 'system'; now inserts the FK-guarded (nullable) values
+
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
