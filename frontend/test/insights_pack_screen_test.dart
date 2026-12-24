@@ -11,7 +11,6 @@ import 'package:provider/provider.dart';
 
 import 'package:autobrain/core/api_client.dart';
 import 'package:autobrain/core/auth_state.dart';
-import 'package:autobrain/core/models.dart';
 import 'package:autobrain/screens/insights/insights_pack_screen.dart';
 
 class _FakeApi extends ApiClient {
