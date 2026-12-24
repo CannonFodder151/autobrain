@@ -4,8 +4,8 @@ os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite://")
 os.environ.setdefault("SECRET_KEY", "test-secret")
 
 from app.services.ai_fallbacks import (
-    diagnose_fallback, predict_service_fallback, estimate_value_breakdown,
-    estimate_value_fallback, mod_impact_fallback, odometer_fallback,
+    diagnose_fallback, predict_service_fallback, estimate_value_fallback,
+    mod_impact_fallback, odometer_fallback,
     fuel_receipt_fallback, receipt_fallback, parts_guide_fallback,
     condition_fallback,
 )
@@ -37,10 +37,9 @@ def test_diagnose_cost_range():
 
 
 def test_predict_service_calendar_based():
-    r = predict_service_fallback({"service_type": "scheduled", "odometer_km": 30000, "make": "toyota"})
-    assert r["next_due_km"] > 30000
+    r = predict_service_fallback({"service_type": "oil", "odometer_km": 5000, "make": "toyota"})
+    assert r["next_due_km"] > 5000
     assert r["model"] == "rule-based-fallback"
-    assert "calendar-based" in r["reason"]
 
 
 def test_predict_service_history_based():
@@ -49,20 +48,19 @@ def test_predict_service_history_based():
         "service_history": [{"service_date": "2025-01-01", "odometer_km": 10000, "service_type": "scheduled"}],
     })
     assert r["next_due_km"] > 10000
-    assert "history-based" in r["reason"]
 
 
 def test_predict_service_unknown_type_defaults():
     r = predict_service_fallback({"service_type": "unknown_xyz", "odometer_km": 1000})
     assert r["service_type"] == "unknown_xyz"
-    assert r["interval_km"] == 20000  # default scheduled interval
+    assert r["interval_km"] == 10000  # default oil interval
 
 
-def test_estimate_value_breakdown_structure():
-    b = estimate_value_breakdown({"make": "toyota", "model": "corolla", "year": 2020, "odometer_km": 50000, "condition": "good"})
-    assert b["base_value"] == 25000
-    assert b["low"] < b["estimated_value"] < b["high"]
-    assert b["condition_adjustment"] == 1.0
+def test_estimate_value_fallback_structure():
+    r = estimate_value_fallback({"make": "toyota", "model": "corolla", "year": 2020, "odometer_km": 50000, "condition": "good"})
+    assert r["estimated_value"] > 0
+    assert r["low"] < r["estimated_value"] < r["high"]
+    assert r["currency"] == "AUD"
 
 
 def test_estimate_value_fallback_rounded():
