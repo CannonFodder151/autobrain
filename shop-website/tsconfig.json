@@ -7,7 +7,8 @@
     "noEmit": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": []
+    "types": [],
+    "allowJs": true
   },
   "include": ["src/**/*.ts", "src/**/*.html"]
 }
