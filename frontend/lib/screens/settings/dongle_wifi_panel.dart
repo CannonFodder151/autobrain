@@ -29,8 +29,10 @@ import 'package:provider/provider.dart';
 import '../../core/auth_state.dart';
 import '../../core/config.dart';
 import '../../core/models.dart';
+import '../../services/dongle/adapter_diagnostics.dart';
 import '../../services/dongle/dongle_api.dart';
 import '../../services/dongle/dongle_ble.dart';
+import '../../widgets/adapter_diagnostics_banner.dart';
 import '../../services/dongle/dongle_firmware_api.dart';
 import '../../services/dongle/dongle_provisioning.dart';
 import '../../services/dongle/dongle_settings.dart';
@@ -58,6 +60,7 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
   DongleInstalledFirmware? _installed;
   DongleFirmwareVersion? _latest;
   String? _firmwareStatus;
+  Widget? _diagnosticBanner;
 
   bool get _enabled => _config.enabled;
 
@@ -245,6 +248,25 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
       if (mounted) setState(() => _firmwareStatus = 'Update failed: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// AUT-1979: runs adapter diagnostics after a successful provisioning and
+  /// shows the warning banner/dialog. Telemetry is best-effort and never
+  /// blocks; diagnostics failures stay silent in the status line.
+  Future<void> _runDiagnostics(String deviceId) async {
+    try {
+      final raw = await DongleBle.diagnose(deviceId);
+      if (!mounted) return;
+      final api = context.read<AuthState>().api;
+      final result = diagnoseAndReport(
+        raw,
+        telemetry: DongleDiagnosticsTelemetry(api),
+      );
+      setState(() => _diagnosticBanner = AdapterDiagnosticsBanner(result: result));
+      await showDiagnosticsDialog(context, result);
+    } catch (_) {
+      // Diagnostics failure must not fail an already-successful provisioning.
     }
   }
 
@@ -491,6 +513,10 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
         // Remember the physical dongle so OBD-tab auto-connect can target it
         // without re-asking (AUT-1573).
         await DongleSettings.saveBleId(_confirmedDeviceId);
+        // AUT-1979: run connection diagnostics (AT probe, service UUID,
+        // firmware version, MAC OUI vs known-bad clones) and surface a banner
+        // + dialog with the support playbook link. Never blocks on telemetry.
+        _runDiagnostics(_confirmedDeviceId!);
       }
       setState(() {
         _status = ack.trim() == 'ok'
@@ -692,7 +718,11 @@ class _DongleWifiPanelState extends State<DongleWifiPanel> {
               ),
             ),
           ),
-          if (_linked != null) ...[
+          if (_diagnosticBanner != null) ...[
+            const SizedBox(height: 8),
+            _diagnosticBanner!,
+          ],
+        if (_linked != null) ...[
             const SizedBox(height: 8),
             // AUT-1673: firmware info + update affordance.
             Card(
