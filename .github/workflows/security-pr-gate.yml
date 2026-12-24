@@ -287,7 +287,8 @@ jobs:
             # per-service so /tmp/audit-${svc}/bin/pip-audit resolves (AUT-2947).
             "/tmp/audit-${svc}/bin/pip" install --quiet pip-audit
             echo "==> auditing $svc (resolved tree)"
-            # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
+            # Ignore Pillow 13.0.0 CVE-2026-137940 (unpatched upstream) and orjson CVEs
+            # (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
             # that are unpatched in upstream orjson (latest 3.13.0 still affected).
             # Track fix at: https://github.com/ijl/orjson/issues
             # pillow==13.0.0 carries CVE-2026-137940; no patched release yet upstream.
