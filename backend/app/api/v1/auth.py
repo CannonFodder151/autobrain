@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, require_admin, require_write
 from app.core.config import settings
+from app.core.features import is_enabled, snapshot
 from app.core.security import (
     create_invite_token,
     create_mfa_token,
@@ -198,10 +199,11 @@ async def auth_config() -> dict:
     prompt the user to update (see autobrain-mobile).
     """
     return {
-        "signup_enabled": settings.SELF_SIGNUP_ENABLED,
-        "mfa_enforced": settings.MFA_ENFORCED,
-        "license_enabled": settings.LICENSE_ENABLED,
+        "signup_enabled": is_enabled("self_signup.enabled"),
+        "mfa_enforced": is_enabled("mfa.enforced"),
+        "license_enabled": is_enabled("license.enabled"),
         "app_version": settings.APP_VERSION,
+        "features": snapshot(),
     }
 
 
