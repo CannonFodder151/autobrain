@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1932)
+- fix(ci): unblock Docker Hub publish pip-audit gate — bump pypdf 6.21.4→7.2.0 (CVE-2026-150312) and temporarily ignore pillow 13.0.0 CVE-2026-137940 (no upstream fix; latest 13.0.0 still affected)
+
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
