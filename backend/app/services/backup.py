@@ -176,6 +176,43 @@ async def restore_all(db: AsyncSession, data: dict) -> None:
 # --- user-scoped profile export (data portability) ---
 # vehicle-scoped tables: (table, vehicle_col). Tables without a direct vehicle
 # column are reached through a parent id via _via.
+# Columns that must never be shipped back in a user-initiated profile export,
+# regardless of which table they live in. These are credentials, device/billing
+# secrets or third-party webhook URLs — an export file is portable JSON that may
+# be emailed, downloaded or stored off-box, so it must not contain anything an
+# attacker could reuse to impersonate the account or contact the user's devices.
+#
+# The exporter projects an explicit allowlist: everything else in `users` is
+# kept (the requester already knows their own email/display name), but these
+# secret columns are always dropped. Other users' data never reaches this path
+# because every vehicle-scoped table is already filtered to the requester's
+# owned vehicles (see _VEHICLE_TABLES above).
+_PROFILE_SECRET_COLUMNS = frozenset({
+    "hashed_password",
+    "mfa_secret",
+    "token_version",
+    "fcm_token",
+    "discord_webhook_url",
+    "stripe_customer_id",
+    "stripe_subscription_id",
+    "stripe_price_id",
+    "iap_purchase_token",
+    "iap_transaction_id",
+    "iap_original_transaction_id",
+    "iap_expires_at",
+    "iap_status",
+})
+
+
+def _project_rows(rows: list[dict]) -> list[dict]:
+    """Drop secret columns from every row so the export stays within its
+    allowlist. Never mutates the input mappings."""
+    return [
+        {key: value for key, value in row.items() if key not in _PROFILE_SECRET_COLUMNS}
+        for row in rows
+    ]
+
+
 _VEHICLE_TABLES = [
     "vehicles", "vehicle_events", "service_records", "fuel_logs",
     "diagnostics", "modifications", "parts", "receipts",
@@ -184,18 +221,23 @@ _VEHICLE_TABLES = [
 
 
 async def serialize_user(db: AsyncSession, user_id: str) -> dict:
-    """Serialize one user + all their vehicles and data (profile export)."""
+    """Serialize one user + all their vehicles and data (profile export).
+
+    The projection is allowlisted: credential/device/billing secret columns are
+    stripped from every table, and no other user's rows are reachable here
+    (vehicle-scoped tables are filtered to this user's owned vehicles only).
+    """
     vehicles = list((await db.execute(
         select(_TABLES["vehicles"]).where(_TABLES["vehicles"].c.user_id == user_id)
     )).mappings().all())
     vehicle_ids = {v["id"] for v in vehicles}
     data: dict[str, list[dict]] = {}
-    data["users"] = [
+    data["users"] = _project_rows([
         {key: _jsonable(r[key]) for key in r.keys()}
         for r in (await db.execute(
             select(_TABLES["users"]).where(_TABLES["users"].c.id == user_id)
         )).mappings().all()
-    ]
+    ])
     for name in _VEHICLE_TABLES:
         table = _TABLES.get(name)
         if table is None:
@@ -203,7 +245,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
         if name == "vehicles":
             # Already fetched above, scoped to this user (the vehicles table has
             # user_id, not vehicle_id).
-            data[name] = [{key: _jsonable(r[key]) for key in r.keys()} for r in vehicles]
+            data[name] = _project_rows([{key: _jsonable(r[key]) for key in r.keys()} for r in vehicles])
             continue
         stmt = select(table)
         if "vehicle_id" in table.c:
@@ -211,7 +253,7 @@ async def serialize_user(db: AsyncSession, user_id: str) -> dict:
         elif "user_id" in table.c:
             stmt = stmt.where(table.c.user_id == user_id)
         rows = (await db.execute(stmt)).mappings().all()
-        data[name] = [{key: _jsonable(r[key]) for key in r.keys()} for r in rows]
+        data[name] = _project_rows([{key: _jsonable(r[key]) for key in r.keys()} for r in rows])
 
     # Children without a direct vehicle_id: service_items, part_movements, extracted_items.
     si = _TABLES["service_records"]
