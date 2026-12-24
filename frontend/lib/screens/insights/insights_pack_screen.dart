@@ -37,7 +37,8 @@ class _InsightsPackScreenState extends State<InsightsPackScreen> {
       _pack = null;
     });
     try {
-      setState(() => _pack = InsightsPack.fromJson(await api.insightsPack(widget.vehicleId)));
+      final pack = await api.insightsPack(widget.vehicleId);
+      if (mounted) setState(() => _pack = InsightsPack.fromJson(pack));
     } on ApiException catch (e) {
       // 404/403 means the feature is off on this server: hide gracefully,
       // no error toast per AUT-405 deliverable 3.

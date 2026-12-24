@@ -133,6 +133,8 @@ class TcoSection {
   final List<MonthlySpend> monthly;
   final TcoForecast forecast;
   final List<String> insights;
+  /// User-facing label shown in the TCO card header (defaults to 'Forecast').
+  final String label;
 
   const TcoSection({
     this.total = 0,
@@ -140,6 +142,7 @@ class TcoSection {
     this.monthly = const [],
     required this.forecast,
     this.insights = const [],
+    this.label = 'Forecast',
   });
 
   factory TcoSection.fromJson(Map<String, dynamic> j) => TcoSection(
@@ -153,6 +156,7 @@ class TcoSection {
         insights: ((j['insights'] as List?) ?? [])
             .map((e) => e.toString())
             .toList(),
+        label: j['label'] as String? ?? 'Forecast',
       );
 }
 
