@@ -29,4 +29,6 @@ regexes = [
     '''6E400004-B5A3-F393-E0A9-E50E24DCCA9E''',
     # BLE GATT topic string used in the OBD recorder (not a secret).
     '''obd\.trip\.pending\.v1''',
+    # Frontend feature-flag name (not a secret).
+    '''diagnostics_v2''',
 ]
