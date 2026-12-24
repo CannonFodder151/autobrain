@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.347] - 2026-12-24
+
 ### Fixed (AUT-328)
 - qa(aut-328): capture real Apple App Store screenshots across 5 device sizes (login + server-setup screens), verified non-placeholder
 
