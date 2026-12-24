@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1958)
+- ci: resolve Security PR gate pip-audit failures — bump pypdf 6.21.4→7.2.0 (CVE-2026-150312, fixed in 7.2.0) in backend/ai; temporarily ignore unpatched pillow CVE-2026-137940 (unfixed in pillow 13.0.0, latest) with tracking comment in both pip-audit gates
+
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
