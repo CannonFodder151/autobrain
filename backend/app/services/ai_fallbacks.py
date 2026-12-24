@@ -172,7 +172,7 @@ def diagnose_fallback(symptoms: str, vehicle: dict | None = None, obd_codes: lis
 
     low = symptoms.lower()
     matched = []
-    for pattern, severity, note in SEVERITY_RULES:
+    for pattern, severity, note in _SEVERITY_RULES:
         if pattern.search(low):
             parts = _parts_for(low)
             cost = _cost_for(low)
