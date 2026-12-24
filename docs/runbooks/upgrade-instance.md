@@ -68,5 +68,15 @@ upgrade.
 
 ## Common failures
 - `/health` 503: check boot logs for migrations/DB/MinIO errors
-- Stack update fails (digest mismatch): run `--verify-only` then re-sync
-- Migration error: inspect `alembic upgrade head` output in container logs
+  (`docker compose logs --tail=100 backend`), DB credentials, and MinIO bucket.
+- Portainer returns 200 but version unchanged: digest-pinned inline stack (EP5)
+  — upload/compose sync + `--verify-only`; do not treat the 200 as evidence.
+- Sync/verify exit codes: `3` stack env empty, `4` PUT rejected, `5` host-port
+  orphan, `6` containers not healthy, `7` running stack does not match compose
+  (see Deployment Guide).
+
+## Related
+- [Deploy Runbook](./deploy.md) — full multi-tier release
+- [Deployment Guide](../Deployment-and-Infrastructure/deployment-guide.md) — stack 122 inline/digest-pinned detail + exit codes
+- [Backup & Restore](./backup-restore.md) — disaster recovery
+- [Secret Rotation](./secret-rotation.md) — rotating keys during upgrade

@@ -11,6 +11,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (`HOUSEHOLDS_ENABLED`)
+
+### Added (AUT-1399)
+- feat(discord): PR created Discord notification workflow — every merged/new PR posts an embed to `#updates` via n8n Discord reporter (#1793)
+
 ## [0.3.347] - 2026-12-24
 
 ### Fixed (AUT-328)
