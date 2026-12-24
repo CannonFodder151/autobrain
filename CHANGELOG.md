@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 
 ## [Unreleased]
+
+## [0.3.346] - 2026-12-24
 ### Added (AUT-6415)
 - feat(docker): merge dongle-server + backup GUI into backend container (AUT-6415)
 
@@ -21,7 +23,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (AUT-322)
 - chore(mobile): mobile release v0.3.311+253 — `release-mobile.yml` `promote_to_production` flag now promotes the closed-testing release to Google Play production (staged rollout 10% → 50% → 100%); shared changelog entry for mobile GitHub Release (AUT-322)
-
 
 ## [0.3.345] - 2026-12-23
 
