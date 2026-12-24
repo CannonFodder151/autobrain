@@ -70,8 +70,9 @@ class TestPipelineStages(unittest.TestCase):
         for name, ep, _health in EXPECTED_STAGES:
             with self.subTest(stage=name):
                 block = self._stage_block(name)
-                self.assertIn(f"|{ep}|", block,
-                              f"{name} uses wrong Portainer endpoint {ep}")
+                self.assertTrue(
+                    f"|{ep}|" in block or f"--endpoint {ep}" in block,
+                    f"{name} uses wrong Portainer endpoint {ep}")
 
     def test_stages_depend_on_each_other(self):
         pairs = list(zip(EXPECTED_STAGES, EXPECTED_STAGES[1:]))

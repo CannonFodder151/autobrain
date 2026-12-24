@@ -22,6 +22,7 @@ os.environ.setdefault("MINIO_SECRET_KEY", "test-minio-secret-key")
 os.environ.setdefault("MINIO_BUCKET", "test-minio-bucket")
 
 from types import SimpleNamespace  # noqa: E402
+from unittest.mock import AsyncMock  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
@@ -307,20 +308,27 @@ async def test_advisor_upgrade_route_envelope(monkeypatch) -> None:
     if app is None:
         return
     from httpx import ASGITransport, AsyncClient
+    from unittest.mock import AsyncMock
     from app.api import deps as deps_mod
     from app.api.v1 import advisor as advisor_mod
+    from app.db.session import get_db
 
     fake_vehicle = _vehicle()
     fake_user = SimpleNamespace(id="u1", free_account=False, role="user")
 
-    async def _override_user():
+    async def _override_get_db():
+        s = AsyncMock()
+        yield s
+
+    def _override_user():
         return fake_user
 
+    app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[deps_mod.get_current_user] = _override_user
 
     async def _fake_compute_upgrade(db, vehicle, odometer_km=None,
-                                    finance_term_months=None,
-                                    rate_pct=None, deposit_pct=None):
+                                     finance_term_months=None,
+                                     rate_pct=None, deposit_pct=None):
         return {
             "currency": "AUD",
             "current_value": 20_000.0,
@@ -355,9 +363,8 @@ async def test_advisor_upgrade_route_envelope(monkeypatch) -> None:
         }
 
     monkeypatch.setattr(advisor_mod, "compute_upgrade", _fake_compute_upgrade)
-    async def _fake_get_vehicle(db, vid, user):
-        return fake_vehicle
-    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle", _fake_get_vehicle)
+    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle",
+                        AsyncMock(return_value=fake_vehicle))
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
@@ -389,13 +396,20 @@ async def test_advisor_upgrade_route_blocks_free_account(monkeypatch) -> None:
     if app is None:
         return
     from httpx import ASGITransport, AsyncClient
+    from unittest.mock import AsyncMock
     from app.api import deps as deps_mod
+    from app.db.session import get_db
 
     fake_user = SimpleNamespace(id="u1", free_account=True, role="user")
 
-    async def _override_user():
+    async def _override_get_db():
+        s = AsyncMock()
+        yield s
+
+    def _override_user():
         return fake_user
 
+    app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[deps_mod.get_current_user] = _override_user
 
     transport = ASGITransport(app=app)

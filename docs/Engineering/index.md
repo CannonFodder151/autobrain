@@ -10,6 +10,7 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 |----------|---------|
 | [architecture.md](./architecture.md) | Component architecture + diagrams |
 | [api-spec.md](./api-spec.md) | REST + WebSocket API reference |
+| [insights-pack-api.md](./insights-pack-api.md) | AUT-405 Ownership Insights Pack API, flag, PDF export + telemetry |
 | [integrating-autobrain.md](./integrating-autobrain.md) | Human-readable integration guide (users + auth) |
 | [database-schema.md](./database-schema.md) | PostgreSQL schema |
 | [container-architecture.md](./container-architecture.md) | Container image layout, healthchecks, upgrade path |
@@ -36,7 +37,7 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 | Document | Purpose |
 |----------|---------|
 | [mobile-release.md](./mobile-release.md) | Mobile `.aab` release runbook + Discord change-notes delivery |
-| [mobile-app-split.md](./mobile-app-split.md) | `autobrain-mobile` repo creation + sync + release guide |
+| [mobile-app-split.md](./mobile-app-split.md) | `autobrain-mobile` repo creation + sync workflow, structure, build + release pipeline |
 
 ### Integrations
 

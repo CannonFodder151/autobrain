@@ -58,6 +58,23 @@ jobs:
         working-directory: autobrain
         run: ./scripts/sync-mobile.sh "$GITHUB_WORKSPACE/autobrain-mobile"
 
+      - name: Heal corrupt Flutter SDK tool cache
+        # A cancelled/restarted job can interrupt flutter-action mid-extract,
+        # leaving an SDK dir without bin/internal/shared.sh. setup.sh then sees
+        # the dir and skips cloning, so every flutter call fails (AUT-1623).
+        # Delete incomplete installs so flutter-action downloads a clean SDK.
+        run: |
+          set -euo pipefail
+          tool="${RUNNER_TOOL_CACHE:-$RUNNER_WORKSPACE/../_tool}/flutter"
+          [[ -d "$tool" ]] || exit 0
+          for d in "$tool"/*; do
+            [[ -d "$d/flutter" ]] || continue
+            if [[ ! -f "$d/flutter/bin/internal/shared.sh" ]]; then
+              echo "Removing corrupt Flutter SDK: $d"
+              rm -rf "$d"
+            fi
+          done
+
       - name: Compile-guard the synced tree before committing
         # A stale mobile-only delta (e.g. auth_state.dart) can silently miss
         # getters the synced screens now use — never commit or release a tree
@@ -150,6 +167,23 @@ jobs:
           done
           echo "::error::mobile sync push failed after 5 attempts (non-fast-forward)"
           exit 1
+
+      - name: Mobile sanity gate (AUT-IMP-009)
+        # Blocks store promotion on red: synced tree must analyze clean (done
+        # above) and pass a fast sanity test subset. "Build installs, no crash
+        # on launch" is approximated in CI by static analysis + core widget/smoke
+        # tests before dispatching release-mobile.yml / release-ios.yml.
+        if: steps.commit.outputs.changed == 'true'
+        working-directory: autobrain-mobile
+        run: |
+          set -euo pipefail
+          echo "==> mobile sanity: flutter test (smoke)"
+          # Run fast, stable sanity tests; full suite runs in mobile repo CI.
+          flutter test test/widget_test.dart -r expanded 2>&1 || {
+            echo "::error::mobile sanity gate FAILED (widget_test) — blocking store promotion dispatch"
+            exit 1
+          }
+          echo "==> mobile sanity PASS"
 
       - name: Report mobile parity status to Discord
         if: always()

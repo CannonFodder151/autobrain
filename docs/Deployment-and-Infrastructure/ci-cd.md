@@ -11,6 +11,7 @@ How code gets from a branch to running production services.
 | `arm64-runner-keepalive.yml` | every 30 min (`schedule`) | no artifacts — keeps the EP5 ARM64 runner's broker session exercised and canaries the runner |
 | `sync-mobile.yml` | push to `main` touching `frontend/`, `CHANGELOG.md`, `bump-version.sh`, `sync-mobile.sh` (or manual) | `autobrain-mobile` lineage + version sync, dispatches the mobile release pipeline |
 | `release-mobile.yml` *(in `autobrain-mobile`)* | manual dispatch with a `version` input | Signed `.aab` + draft GitHub Release + Discord `#changelog`/`#updates` |
+| `release-ios.yml` *(in `autobrain-mobile`)* | manual dispatch with `version` + `lane` inputs | Signed `.ipa` + GitHub Release + TestFlight/App Store Connect upload |
 
 All workflows run on `ubuntu-latest`. Builds are multi-arch (`linux/amd64`,
 `linux/arm64`). Since AUT-987 each platform is built **natively** on its own
@@ -134,6 +135,58 @@ The job also re-asserts `uname -m == aarch64`, the AUT-2097 canary, so a runner
 replaced by a qemu-shimmed x86 host fails loudly instead of shipping
 mis-labelled manifests.
 
+### macOS runner for iOS releases (AUT-592)
+
+`release-ios.yml` (in `autobrain-mobile`) requires a **self-hosted macOS runner**
+with labels `[self-hosted, macOS, X64]`. GitHub-hosted macOS runners are not
+available on the GitHub Free plan (spending limit blocks all macos-latest jobs).
+
+**Current runner:** `Nathans-iMac-Pro` (physical Mac Pro) — offline as of
+AUT-592 creation.
+
+**Planned runner:** AUT-2725 provisions a dedicated macOS VM. When available,
+narrow the label set to `[self-hosted, macOS, vm-macos]` for isolation.
+
+**Provisioning requirements:**
+
+- macOS 14+ (Sonoma) or 15 (Sequoia)
+- Xcode 16+ (full, not just Command Line Tools)
+- Flutter SDK (stable channel), `flutter doctor` clean for iOS toolchain
+- CocoaPods (`sudo gem install cocoapods`)
+- Apple Distribution certificate + private key in keychain (`security import`)
+- App Store Connect API key (`.p8`) staged at `~/.appstoreconnect/private_keys/`
+- GitHub Actions runner v2.338.2+ (matching existing runner versions)
+
+**Registration:**
+```bash
+REPO=CannonFodder151/autobrain-mobile RUNNER_NAME="Nathans-iMac-Pro" \
+  ./scripts/provision-macos-runner.sh
+```
+See `scripts/provision-macos-runner.sh` for full automation (downloads, configures,
+installs launchd service, starts runner).
+
+**Code signing secrets required in `autobrain-mobile` repo:**
+- `IOS_CERT_P12_BASE64` — Apple Distribution certificate (p12, base64)
+- `IOS_CERT_PASSWORD` — p12 password
+- `IOS_TEAM_ID` — Apple Developer Team ID
+- `APPLE_STORE_API_KEY` — App Store Connect API key (JSON or bare .p8)
+- `APPLE_STORE_KEY_ID` / `APPLE_STORE_ISSUER_ID` — if using bare .p8
+- `IOS_PROVISIONING_PROFILE_BASE64` — optional (AUT-4355: xcodebuild -allowProvisioningUpdates can create it)
+- `CARTO_API_KEY` — CARTO basemap key (required at build time, AUT-5084)
+
+**Verification:**
+```bash
+gh api repos/CannonFodder151/autobrain-mobile/actions/runners \
+  --jq '.runners[] | select(.name=="Nathans-iMac-Pro") | {name, os, status, labels: [.labels[].name]}'
+```
+Expected: `os: macOS`, `status: online`, `labels: ["self-hosted", "macOS", "X64", ...]`
+
+**Troubleshooting:**
+- Runner offline → check `~/actions-runner/_diag/Runner_*.log`
+- Xcode license not accepted → run `sudo xcodebuild -license accept`
+- Keychain not unlocked → runner config uses empty keychain password; certs import to temp keychain at build time
+- `flutter doctor` failures → run `flutter doctor -v` and resolve iOS toolchain items
+
 ## 3. Mobile sync (`sync-mobile.yml`)
 
 On any `main` push touching shared Flutter lineage (`frontend/lib`,
@@ -216,7 +269,37 @@ directive AUT-78; see `docs/deployment-guide.md` for the full checklist).
 - DB migrations run inside the backend container on boot (Alembic `upgrade
   head`); `scripts/deploy.sh` drives remote deploys over SSH.
 
-## 7. Where CI secrets live
+## 7. Arm64 runner watchdog (`runner-watchdog.yml`) — AUT-2471
+
+The arm64 self-hosted runner (`gh-runner-autobrain-arm64`) on EP5 (Oracle VM)
+is critical for native multi-arch image builds. AUT-2395 showed the runner can
+silently de-register from GitHub Actions (e.g. crash loop due to missing
+`./bin/Runner.Listener`) and go unnoticed for hours, blocking all multi-arch
+builds.
+
+**Solution:** A cron-based GitHub Actions workflow (`.github/workflows/runner-watchdog.yml`)
+runs every 10 minutes on `ubuntu-latest` (GitHub-hosted, so it works even if the
+self-hosted runner is down):
+
+1. **Check** — Queries the GitHub Actions API (`GET /repos/.../actions/runners`)
+   for the arm64 runner's registration and status.
+2. **Restart** — If the runner is offline/unregistered, restarts its Docker
+   container on EP5 via the Portainer API (`POST /endpoints/5/docker/containers/{id}/restart`).
+3. **Cooldown** — Only one restart per 24h; subsequent detections within the
+   cooldown period are skipped (state tracked via workflow artifact).
+4. **Alert** — Posts to Discord `#incidents` via the n8n Reporter on the first
+   recreation, with links to the container logs. Escalates to the Deployment
+   Lead if the restart fails or the container is missing.
+
+**Secrets required:**
+- `PORTAINER_API_KEY` — EP5 Portainer API key (same secret used by deploy workflows)
+- `GH_PAT` — Classic PAT with `actions:read` on `CannonFodder151/autobrain`
+
+**Negative test:** After deployment, the watchdog runs hourly without recreating
+a healthy runner. The cooldown mechanism ensures it does not interfere with
+normal operation.
+
+## 8. Where CI secrets live
 
 GitHub Actions secrets on `CannonFodder151/autobrain`:
 `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (image publish),

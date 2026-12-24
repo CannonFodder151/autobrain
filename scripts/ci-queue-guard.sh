@@ -82,7 +82,7 @@ else
   list_err=$(mktemp)
   if ! runs=$(gh api "repos/CannonFodder151/$repo/actions/runs?status=queued&per_page=100" \
              --jq '.workflow_runs[]
-                   | "\(.id)\t\(.created_at)\t\(.event)\t\(.head_branch)\t\(.name)\t\(.head_sha)"' \
+                   | "\(.id)\t\(.created_at)\t\(.event)\t\(.head_branch)\t\(.name)\t\(.head_sha)\t\(.updated_at)"' \
            | sort -t$'\t' -k2,2 2>"$list_err"); then
     echo "::warning::skipped $repo — queued-runs lookup failed: $(tr '\n' ' ' <"$list_err")"
     rm -f "$list_err"
@@ -102,7 +102,7 @@ while IFS=$'\t' read -r id created event branch name sha; do
   newest["$name"$'\t'"$branch"]="$id"
 done <<< "$runs"
 
-while IFS=$'\t' read -r id created event branch name sha; do
+while IFS=$'\t' read -r id created event branch name sha updated; do
   if [ -z "$id" ]; then continue; fi
   case "$event" in schedule) continue ;; esac
 
@@ -110,11 +110,14 @@ while IFS=$'\t' read -r id created event branch name sha; do
   #    been queued for hours still gets freed. This is the deliberate exception to
   #    "always keep the newest": the run can never start, and its commit can be
   #    re-run or superseded by the next push.
+  #    AUT-1524: measure from the last state change (updated_at). A rerun of an old
+  #    run resets updated_at, so an operator's fresh retry gets a full grace period
+  #    instead of being cancelled immediately on created_at age.
   case "$event" in
     pull_request|pull_request_target) ttl=$pr_ttl ;;
     *) ttl=$push_ttl ;;
   esac
-  a=$(age_min "$created")
+  a=$(age_min "${updated:-$created}")
   if [ "$a" -ge "$ttl" ]; then
     cancel "$id" "queued ${a}m >= ${ttl}m ceiling"
     continue

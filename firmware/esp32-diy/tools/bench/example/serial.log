@@ -1,0 +1,6 @@
+AutoBrain-Tripper v0.2.0 boot — wake cause: boot/power-on
+BOOT reset_reason=1
+ignition ON — capturing trip
+DIAG heap=201000 lfs_used=4096 lfs_total=1048576 dropped=0 csv_rows=0
+DIAG heap=200200 lfs_used=4608 lfs_total=1048576 dropped=0 csv_rows=6
+DIAG heap=199800 lfs_used=5120 lfs_total=1048576 dropped=0 csv_rows=12

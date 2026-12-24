@@ -52,12 +52,21 @@ inline size_t csv_to_gps_json(const char* csv, char* out, size_t n) {
     while (*p) {
         const char* nl = strchr(p, '\n');
         size_t len = nl ? (size_t)(nl - p) : strlen(p);
-        // epoch,rpm,speed,coolant,throttle,lat,lon[,soc_pct,pack_v,pack_a,pack_temp_c,odo_km,ev_mode]
-        // Fixed-position reads tolerate both old (7-field) and new (13-field) rows.
+        // lat,lon are the last two fields in both old (7-field) and new
+        // (13-field EV) rows; locate the last two commas so appended fields
+        // don't shift the read.
         uint32_t epoch = 0;
         int32_t lat = 0, lon = 0;
-        if (len > 0 &&
-            sscanf(p, "%u,%*[^,],%*[^,],%*[^,],%*[^,],%d,%d", &epoch, &lat, &lon) >= 3 &&
+        const char* c2 = nullptr;  // comma before lon
+        const char* c1 = nullptr;  // comma before lat
+        for (const char* q = p + len; q > p; --q) {
+            if (q[-1] != ',') continue;
+            if (!c2) c2 = q - 1;
+            else { c1 = q - 1; break; }
+        }
+        if (len > 0 && c1 && c2 &&
+            sscanf(p, "%u", &epoch) == 1 &&
+            sscanf(c1 + 1, "%d,%d", &lat, &lon) == 2 &&
             (lat != 0 || lon != 0)) {
             int need = snprintf(NULL, 0, "%s{\"t\":%u,\"lat\":%.7f,\"lon\":%.7f}",
                                 first ? "" : ",", epoch, lat / 1e7, lon / 1e7);

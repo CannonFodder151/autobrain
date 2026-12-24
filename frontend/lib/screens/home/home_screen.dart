@@ -31,6 +31,8 @@ import '../vehicles/vehicle_timeline_screen.dart';
 import '../servo_spy/servo_spy_screen.dart';
 import '../advisor/overview_screen.dart';
 import '../advisor/car_check_screen.dart';
+import '../fuel/petrol_price_map_screen.dart';
+import '../households/households_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -273,7 +275,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         Center(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 600),
-                            child: _FeatureGrid(vehicle: _selected!),
+                            child: _FeatureGrid(
+                              vehicle: _selected!,
+                              householdsEnabled: auth.householdsEnabled,
+                            ),
                           ),
                         ),
                       ],
@@ -394,13 +399,14 @@ class _HeroStat extends StatelessWidget {
 }
 
 class _FeatureGrid extends StatelessWidget {
-  const _FeatureGrid({required this.vehicle});
+  const _FeatureGrid({required this.vehicle, this.householdsEnabled = false});
   final Vehicle vehicle;
+  final bool householdsEnabled;
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = context.isDesktop;
-    final items = [
+    final items = <_Feature>[
       _Feature('Timeline', Icons.timeline, const Color(0xFF0B6B6A),
           VehicleTimelineScreen(vehicleId: vehicle.id)),
       _Feature('Services', Icons.build, const Color(0xFF2563EB),
@@ -434,8 +440,13 @@ class _FeatureGrid extends StatelessWidget {
           _AdvisorEntry(vehicle: vehicle)),
       const _Feature('Servo Spy', Icons.local_gas_station, Color(0xFFF59E0B),
           ServoSpyScreen()),
+      const _Feature('Petrol Prices', Icons.local_gas_station, Color(0xFF059669),
+          PetrolPriceMapScreen(state: 'WA')),
       const _Feature('Community Garage', Icons.groups, Color(0xFF0D9488),
           CommunityGarageScreen()),
+      if (householdsEnabled)
+        _Feature('Households', Icons.house, const Color(0xFF7C3AED),
+            const HouseholdsScreen()),
     ];
     final width = MediaQuery.of(context).size.width;
     final cols = isDesktop

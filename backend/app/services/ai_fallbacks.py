@@ -19,7 +19,7 @@ from typing import Any
 
 _SEVERITY_RULES: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"check engine|misfire|overheat|smoke|stall|limp", re.I), "high",
-     "A warning light, misfire or overheating points to a drivability issue. Do not delay."),
+     "A warning light, misfire or overheating points to a drivability issue. Arrange inspection promptly."),
     (re.compile(r"brake|squeal|grind|pulse", re.I), "high", "Brake noises are safety-critical. Inspect pads and rotors."),
     (re.compile(r"won'?t start|no start|no crank|clicking", re.I), "high",
      "Starting failure. Check battery voltage, starter motor and fuel delivery."),
@@ -209,67 +209,145 @@ def diagnose_fallback(symptoms: str, vehicle: dict | None = None, obd_codes: lis
 
 # --- Service Prediction ---------------------------------------------------
 
+# Intervals mirror ai/app/fallbacks/service_prediction.py so the deterministic
+# answer is identical when the AI gateway is down. Every schedule type has an
+# explicit entry; unknown types fall back to the general "scheduled" interval
+# rather than silently inheriting the legacy oil interval (AUT-1654 / AUT-1635).
 SERVICE_INTERVALS: dict[str, dict[str, Any]] = {
+    "scheduled": {"interval_km": 20000, "interval_months": 12},
+    "tyre_rotation": {"interval_km": 10000, "interval_months": 12},
+    "air_filter": {"interval_km": 30000, "interval_months": 24},
+    "brake_fluid": {"interval_km": 50000, "interval_months": 24},
+    "coolant": {"interval_km": 100000, "interval_months": 48},
+    "transmission": {"interval_km": 80000, "interval_months": 48},
+    "spark_plugs": {"interval_km": 60000, "interval_months": 48},
+    "timing_belt": {"interval_km": 100000, "interval_months": 60},
+    "brake_pads": {"interval_km": 40000, "interval_months": 36},
+    "battery": {"interval_km": 60000, "interval_months": 48},
+    # Existing legacy / auxiliary types remain supported.
     "oil": {"interval_km": 10000, "interval_months": 6},
     "logbook": {"interval_km": 15000, "interval_months": 12},
     "major": {"interval_km": 30000, "interval_months": 24},
     "tune": {"interval_km": 20000, "interval_months": 12},
     "brake": {"interval_km": 40000, "interval_months": 24},
     "tyre": {"interval_km": 50000, "interval_months": 36},
-    "battery": {"interval_km": 40000, "interval_months": 36},
-    "coolant": {"interval_km": 50000, "interval_months": 36},
-    "transmission": {"interval_km": 60000, "interval_months": 36},
     "timing": {"interval_km": 100000, "interval_months": 60},
 }
 
+_LEGACY_OIL_TYPES = frozenset({"oil", "oil_change"})
+
+_MAKE_INTERVAL_MULT: dict[str, float] = {
+    "toyota": 0.9, "honda": 0.9, "mazda": 0.95, "ford": 1.0,
+    "holden": 1.0, "bmw": 1.1, "audi": 1.1, "mercedes": 1.1,
+    "land rover": 1.2, "jaguar": 1.2, "subaru": 0.95,
+}
+
+def _normalize_service_type(value: Any) -> str:
+    service_type = str(value or "scheduled").strip().lower()
+    if service_type in _LEGACY_OIL_TYPES:
+        return "scheduled"
+    return service_type
 
 def predict_service_fallback(payload: dict) -> dict:
-    """Deterministic service prediction based on manufacturer intervals."""
-    service_type = payload.get("service_type", "oil").lower()
-    current_km = payload.get("odometer_km", 0) or 0
-    last_service_km = payload.get("last_service_km", 0) or 0
-    last_service_date = payload.get("last_service_date")
+    """Deterministic service prediction from request-derived inputs only.
 
-    intervals = SERVICE_INTERVALS.get(service_type, SERVICE_INTERVALS["oil"])
-    interval_km = intervals["interval_km"]
-    interval_months = intervals["interval_months"]
-
-    since_service_km = current_km - last_service_km
-    due_in_km = max(0, interval_km - since_service_km)
-
+    Uses odometer, optional last_service_km/last_service_days_ago and the
+    supplied service_history. Never reads fields the predict request does not
+    send (AUT-1635: the old fallback read an unsent last_service_date).
+    """
     from datetime import date, timedelta
+
+    service_type = _normalize_service_type(payload.get("service_type"))
+    make = str(payload.get("make") or "").strip().lower()
+    history = [h for h in (payload.get("service_history") or []) if isinstance(h, dict)]
+
+    intervals = SERVICE_INTERVALS.get(service_type, SERVICE_INTERVALS["scheduled"])
+    interval_km = int(intervals["interval_km"] * _MAKE_INTERVAL_MULT.get(make, 1.0))
+    interval_months = int(intervals["interval_months"])
+
+    try:
+        odo = int(payload.get("odometer_km") or 0)
+    except (TypeError, ValueError):
+        odo = 0
+    last_km = payload.get("last_service_km")
+    try:
+        last_km = int(last_km) if last_km is not None else None
+    except (TypeError, ValueError):
+        last_km = None
+    last_days = payload.get("last_service_days_ago")
+    try:
+        last_days = int(last_days) if last_days is not None else None
+    except (TypeError, ValueError):
+        last_days = None
+
     today = date.today()
-    next_due_km = current_km + due_in_km
+    basis_tags: list[str] = []
+    if history:
+        same = [
+            h for h in history
+            if _normalize_service_type(h.get("service_type")) == service_type
+        ]
+        refs = same or history
+        last = refs[-1]
+        if last_km is None and last.get("odometer_km") is not None:
+            try:
+                last_km = int(last.get("odometer_km"))
+            except (TypeError, ValueError):
+                pass
+        points = sorted({
+            int(h.get("odometer_km") or 0)
+            for h in same
+            if h.get("odometer_km")
+        })
+        if len(points) >= 2:
+            gaps = [b - a for a, b in zip(points, points[1:]) if b - a > 0]
+            if gaps:
+                measured = round(sum(gaps) / len(gaps))
+                if measured > 0:
+                    interval_km = int(measured * _MAKE_INTERVAL_MULT.get(make, 1.0))
+        if last_days is None and last.get("service_date"):
+            try:
+                last_days = max(
+                    (today - date.fromisoformat(str(last["service_date"]))).days, 0
+                )
+            except (ValueError, TypeError):
+                pass
+        basis_tags.append("history-based")
 
-    if last_service_date:
-        try:
-            last_date = date.fromisoformat(last_service_date)
-            next_due_date = (last_date + timedelta(days=interval_months * 30)).isoformat()
-        except (ValueError, TypeError):
-            next_due_date = (today + timedelta(days=interval_months * 30)).isoformat()
+    if last_days is not None:
+        due_in_days = max(interval_months * 30 - last_days, 0)
+        basis_tags.append("time-based")
     else:
-        next_due_date = (today + timedelta(days=interval_months * 30)).isoformat()
+        due_in_days = interval_months * 30
+        basis_tags.append("calendar-based")
 
-    confidence = 0.85 if since_service_km < interval_km else 0.6
-
+    next_due_km = last_km + interval_km if last_km else ((odo // interval_km) + 1) * interval_km
+    due_in_km = max(next_due_km - odo, 0)
+    next_due_date = today + timedelta(days=due_in_days)
+    confidence = 0.85 if history else (0.8 if last_km or last_days is not None else 0.6)
+    reason = (
+        f"Based on {len(history)} past service record(s) ({' + '.join(basis_tags)}), "
+        f"{service_type.replace('_', ' ')} on {make or 'this vehicle'} is due every "
+        f"~{interval_km:,} km / {interval_months} months. "
+        f"Next due at {next_due_km:,} km (in {due_in_km:,} km) or {next_due_date.isoformat()}."
+    )
     return {
         "service_type": service_type,
         "interval_km": interval_km,
         "interval_months": interval_months,
         "due_in_km": due_in_km,
-        "due_in_days": max(0, int((interval_months * 30) - (today - date.fromisoformat(last_service_date)).days)) if last_service_date else interval_months * 30,
+        "due_in_days": due_in_days,
         "next_due_km": next_due_km,
-        "next_due_date": next_due_date,
+        "next_due_date": next_due_date.isoformat(),
         "confidence": confidence,
-        "reason": f"Manufacturer interval for {service_type} service is {interval_km}km / {interval_months} months",
+        "reason": reason,
         "model": "rule-based-fallback",
     }
 
-
 # --- Valuation (Resale) ---------------------------------------------------
 
-def estimate_value_fallback(payload: dict) -> dict:
-    """Deterministic valuation based on make/model/year/km heuristics."""
+def estimate_value_breakdown(payload: dict) -> dict:
+    """Deterministic valuation components (used by fallback + insights drivers)."""
     make = (payload.get("make") or "").strip().lower()
     model = (payload.get("model") or "").strip().lower()
     year = payload.get("year") or 2020
@@ -292,13 +370,30 @@ def estimate_value_fallback(payload: dict) -> dict:
     condition_adjustment = {"excellent": 1.1, "good": 1.0, "fair": 0.9, "poor": 0.8}.get(condition, 1.0)
 
     estimated_value = base_value * depreciation * km_adjustment * condition_adjustment
-    low = estimated_value * 0.85
-    high = estimated_value * 1.15
-
     return {
-        "estimated_value": round(estimated_value),
-        "low": round(low),
-        "high": round(high),
+        "make": make,
+        "model": model,
+        "year": year,
+        "odometer_km": odometer_km,
+        "condition": condition,
+        "base_value": base_value,
+        "age_years": age,
+        "depreciation": depreciation,
+        "km_adjustment": km_adjustment,
+        "condition_adjustment": condition_adjustment,
+        "estimated_value": estimated_value,
+        "low": estimated_value * 0.85,
+        "high": estimated_value * 1.15,
+    }
+
+
+def estimate_value_fallback(payload: dict) -> dict:
+    """Deterministic valuation based on make/model/year/km heuristics."""
+    b = estimate_value_breakdown(payload)
+    return {
+        "estimated_value": round(b["estimated_value"]),
+        "low": round(b["low"]),
+        "high": round(b["high"]),
         "currency": "AUD",
         "confidence": 0.65,
         "model": "rule-based-fallback",
