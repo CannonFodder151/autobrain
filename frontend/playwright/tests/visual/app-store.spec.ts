@@ -13,7 +13,7 @@ const devices = [
 
 const screens = [
   { name: 'login', path: '/' },
-  { name: 'signup', path: '/?signup=1' },
+  { name: 'server-setup', path: '/?screen=server-setup' },
 ];
 
 for (const device of devices) {
