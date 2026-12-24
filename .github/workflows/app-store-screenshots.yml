@@ -1,0 +1,109 @@
+name: App Store Screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/app-store-screenshots.yml'
+
+concurrency:
+  group: app-store-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  generate-screenshots:
+    name: Generate App Store screenshots
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: flutter pub get (frontend)
+        working-directory: frontend
+        run: flutter pub get
+
+      - name: Build Flutter web app
+        working-directory: frontend
+        run: flutter build web --release
+
+      - name: Start Flutter web server
+        working-directory: frontend/build/web
+        run: |
+          python3 -m http.server 8080 &
+          echo "SERVER_PID=$!" >> $GITHUB_ENV
+          sleep 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+          cache-dependency-path: frontend/playwright/pnpm-lock.yaml
+
+      - name: Install Playwright dependencies
+        working-directory: frontend/playwright
+        run: pnpm install
+
+      - name: Install Playwright browsers
+        working-directory: frontend/playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run App Store screenshot tests
+        working-directory: frontend/playwright
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:8080
+        run: npx playwright test --config playwright.screenshot.config.ts visual/app-store.spec.ts
+
+      - name: Verify screenshots
+        working-directory: ${{ github.workspace }}
+        run: python3 -W ignore::DeprecationWarning verify_screenshots.py
+
+      - name: Upload screenshots as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: frontend/playwright/tests/visual/screenshots/
+          retention-days: 30
+
+      - name: Stop Flutter web server
+        if: always()
+        run: kill ${{ env.SERVER_PID }} || true
+
+  notify-discord:
+    name: Notify Discord
+    needs: generate-screenshots
+    runs-on: [self-hosted, linux, x64]
+    if: always()
+    steps:
+      - name: Send Discord notification
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "No Discord webhook configured"
+            exit 0
+          fi
+          if [ "${{ needs.generate-screenshots.result }}" = "success" ]; then
+            COLOR="0x2ECC71"
+            STATE="passed"
+          else
+            COLOR="0xE74C3C"
+            STATE="failed"
+          fi
+          curl -sS --max-time 30 -X POST "$DISCORD_WEBHOOK" \
+            -H "Content-Type: application/json" \
+            -d "$(jq -nc --arg c updates --arg t "App Store Screenshots — $STATE" --arg col "$COLOR" \
+              --arg d "Branch: ${{ github.ref_name }}\nCommit: ${{ github.sha }}\nRun: [#${{ github.run_number }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})" \
+              '{channel:$c,title:$t,description:$d,color:$col,author:"CI",fields:[{name:"Workflow",value:"App Store Screenshots",inline:true},{name:"Status",value:"${{ needs.generate-screenshots.result }}",inline:true}]}')" \
+            || echo "Discord notification failed"
