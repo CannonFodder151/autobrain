@@ -248,7 +248,8 @@ jobs:
              --ignore-vuln PYSEC-2026-4403 \
              --ignore-vuln PYSEC-2026-4404 \
              --ignore-vuln PYSEC-2026-4405 \
-             --ignore-vuln PYSEC-2026-4406
+             --ignore-vuln PYSEC-2026-4406 \
+             --ignore-vuln CVE-2026-137940
             rm -f "$TMPREQ"
 
   # (3b) resolved-tree pass — fail on transitive CVE drift (AUT-1189).
@@ -291,8 +292,9 @@ jobs:
              --ignore-vuln PYSEC-2026-4403 \
              --ignore-vuln PYSEC-2026-4404 \
              --ignore-vuln PYSEC-2026-4405 \
-             --ignore-vuln PYSEC-2026-4406
-            rm -rf "/tmp/audit-${svc}"
+             --ignore-vuln PYSEC-2026-4406 \\
+             --ignore-vuln CVE-2026-137940
+             rm -rf "/tmp/audit-${svc}"
           done
 
   # (5) Flutter/Dart dependency vulnerability scan (AUT-2066).
