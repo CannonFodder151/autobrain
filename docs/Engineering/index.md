@@ -50,6 +50,7 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 | Document | Purpose |
 |----------|---------|
 | [obd-integration.md](./obd-integration.md) | OBD-II port roadmap & next steps |
+| [adapter-support-playbook.md](./adapter-support-playbook.md) | Support playbook for top adapter failure modes |
 | [obd2-dongle/README.md](./obd2-dongle/README.md) | OBD-II dongle firmware builds |
 | [obd2-dongle/nodemcu32s-build-guide.md](./obd2-dongle/nodemcu32s-build-guide.md) | NodeMCU-32S build guide |
 
