@@ -9,6 +9,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import 'adapter_diagnostics.dart';
 import 'dongle_ble_stub.dart' if (dart.library.io) 'dongle_ble_io.dart' as impl;
 
 class DongleBle {
@@ -38,6 +39,10 @@ class DongleBle {
   /// AUT-1573: clears car codes on the confirmed dongle (firmware mode 04).
   static Future<void> clearCodes(String deviceId) =>
       (clearCodesOverride ?? impl.BleImpl.clearCodes)(deviceId);
+
+  /// AUT-1979: runs connection diagnostics on the confirmed dongle.
+  static Future<AdapterDiagnosticInput> diagnose(String deviceId) =>
+      (diagnoseOverride ?? impl.BleImpl.diagnose)(deviceId);
 
   /// AUT-1673: reads model, firmware version and serial number over BLE.
   /// The result is not cached; caller should persist to backend via
@@ -72,6 +77,10 @@ class DongleBle {
   static Future<DongleSyncResult> Function(String deviceId)? syncOverride;
   @visibleForTesting
   static Future<void> Function(String deviceId)? clearCodesOverride;
+  @visibleForTesting
+  static Future<AdapterDiagnosticInput> Function(String deviceId)?
+      diagnoseOverride;
+
   @visibleForTesting
   static Future<({String model, String firmwareVersion, String serialNumber})>
       Function(String deviceId)? readDeviceInfoOverride;

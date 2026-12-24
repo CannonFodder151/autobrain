@@ -23,6 +23,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import 'adapter_diagnostics.dart';
 import 'dongle_ble.dart';
 import 'dongle_provisioning.dart';
 
@@ -375,6 +376,88 @@ class BleImpl {
       firmwareVersion: firmwareVersion,
       serialNumber: serialNumber
     );
+  }
+
+  /// AUT-1979: runs connection diagnostics on the confirmed dongle.
+  ///
+  /// Sends `ATI`, checks the service UUID, reads the firmware version and
+  /// derives the MAC/OUI. Returns raw signals for the diagnostics service.
+  static Future<AdapterDiagnosticInput> diagnose(String deviceId) async {
+    if (!supported) {
+      throw DongleBleException(
+          'Connection diagnostics are only available in the mobile app.');
+    }
+    final device = await _findDongle(deviceId);
+    String serviceUuid = '';
+    String firmwareVersion = '';
+    bool atResponded = false;
+    try {
+      await device.connect(timeout: const Duration(seconds: 15));
+      for (final s in await device.discoverServices()) {
+        if (s.uuid.toString().toUpperCase() != _serviceUuid) continue;
+        serviceUuid = _serviceUuid;
+        for (final c in s.characteristics) {
+          if (c.uuid.toString().toUpperCase() != _provisionCharUuid) continue;
+          // AT identification probe: firmware replies with the firmware
+          // version string on success. A missing/empty reply means the AT
+          // handler is not answering (old firmware or not an adapter).
+          try {
+            final ack = await _writeAndRead(c, utf8.encode('ATI'));
+            if (ack.isNotEmpty && !ack.startsWith('err:')) {
+              atResponded = true;
+              final m = RegExp(r'\d+\.\d+(?:\.\d+)?').firstMatch(ack);
+              if (m != null) firmwareVersion = m.group(0)!;
+            }
+          } catch (_) {
+            // Non-fatal: fall through to readDeviceInfo below.
+          }
+        }
+      }
+      // Fall back to the dedicated info characteristics when ATI is not
+      // supported (older firmware).
+      if (firmwareVersion.isEmpty) {
+        try {
+          final info = await readDeviceInfo(deviceId);
+          if (info.firmwareVersion.isNotEmpty) {
+            firmwareVersion = info.firmwareVersion;
+            atResponded = true;
+          }
+        } catch (_) {}
+      }
+    } on DongleBleException {
+      rethrow;
+    } catch (e) {
+      throw DongleBleException('Could not run diagnostics: $e');
+    } finally {
+      if (device.isConnected) {
+        await device.disconnect().catchError((_) {});
+      }
+    }
+    return AdapterDiagnosticInput(
+      atResponded: atResponded,
+      serviceUuid: serviceUuid,
+      firmwareVersion: firmwareVersion,
+      macAddress: deviceId,
+    );
+  }
+
+  /// Writes to [c] and returns the first notification/reply within [timeout].
+  /// Used for the AT identification probe (AUT-1979).
+  static Future<String> _writeAndRead(
+    BluetoothCharacteristic c,
+    List<int> payload, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final done = Completer<String>();
+    final sub = c.onValueReceived.listen((v) {
+      if (!done.isCompleted) done.complete(utf8.decode(v));
+    });
+    try {
+      await c.write(payload);
+      return await done.future.timeout(timeout);
+    } finally {
+      await sub.cancel();
+    }
   }
 
   /// Writes a firmware blob to the dongle in chunks (AUT-1673 OTA).

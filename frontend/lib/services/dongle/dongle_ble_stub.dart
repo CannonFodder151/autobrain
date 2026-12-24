@@ -2,6 +2,7 @@
 /// See [dongle_ble_io.dart] for the flutter_blue_plus implementation.
 library;
 
+import 'adapter_diagnostics.dart';
 import 'dongle_ble.dart';
 
 class BleImpl {
@@ -35,5 +36,10 @@ class BleImpl {
 
   static Future<void> applyOta(String deviceId, List<int> blob) {
     throw DongleBleException('OTA update is only supported on the mobile app.');
+  }
+
+  static Future<AdapterDiagnosticInput> diagnose(String deviceId) {
+    throw DongleBleException(
+        'Connection diagnostics are only supported on the mobile app.');
   }
 }
