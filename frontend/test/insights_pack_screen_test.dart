@@ -84,14 +84,21 @@ class _EmptyApi extends ApiClient {
         'sample': true,
         'insufficient_history': true,
         'disclaimer': 'Indicative estimate only, not financial advice.',
-        'readiness': {'score': 0, 'band': '—', 'confidence': '—'},
-        'factors': const [],
-        'valuation': const {},
-        'trend': {'enough_history': false, 'snapshots': const []},
-        'tco': {
-          'forecast': {'label': 'Forecast'},
-        },
-      };
+        'readiness': <String, dynamic>{
+        'score': 0,
+        'band': '—',
+        'confidence': '—',
+      },
+      'factors': <dynamic>[],
+      'valuation': <String, dynamic>{},
+      'trend': <String, dynamic>{
+        'enough_history': false,
+        'snapshots': <dynamic>[],
+      },
+      'tco': <String, dynamic>{
+        'forecast': <String, dynamic>{'label': 'Forecast'},
+      },
+    };
 
   @override
   Future<List<int>> export(String path) async => <int>[1, 2, 3];
@@ -113,8 +120,8 @@ void main() {
 
     expect(find.text('Ownership Insights'), findsOneWidget);
     expect(find.text('Readiness score'), findsOneWidget);
-    expect(find.text('Service records'), findsOneWidget);
-    expect(find.text('Fuel logs'), findsOneWidget);
+    expect(find.text('Service records (positive)'), findsOneWidget);
+    expect(find.text('Fuel logs (neutral)'), findsOneWidget);
     expect(find.textContaining('\$16000'), findsOneWidget);
     expect(find.text('Estimate'), findsOneWidget);
     expect(find.textContaining('Valuation trend'), findsOneWidget);
