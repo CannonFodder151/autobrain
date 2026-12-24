@@ -241,15 +241,18 @@ jobs:
                   out += f"  # {comment}"
               print(out)
           PY
-           # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4405, PYSEC-2026-4406)
-           # that are unpatched in upstream orjson (latest 3.13.0 still affected).
-           # Track fix at: https://github.com/ijl/orjson/issues
-           python -m pip_audit --disable-pip --no-deps -r "$TMPREQ" \
-             --ignore-vuln PYSEC-2026-4403 \
-             --ignore-vuln PYSEC-2026-4404 \
-             --ignore-vuln PYSEC-2026-4405 \
-             --ignore-vuln PYSEC-2026-4406
-            rm -f "$TMPREQ"
+             # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4405, PYSEC-2026-4406)
+            # that are unpatched in upstream orjson (latest 3.13.0 still affected).
+            # Track fix at: https://github.com/ijl/orjson/issues
+            # pillow==13.0.0 carries CVE-2026-137940; no patched release yet upstream.
+            # Track fix at: https://github.com/python-pillow/Pillow/issues
+            python -m pip_audit --disable-pip --no-deps -r "$TMPREQ" \
+              --ignore-vuln PYSEC-2026-4403 \
+              --ignore-vuln PYSEC-2026-4404 \
+              --ignore-vuln PYSEC-2026-4405 \
+              --ignore-vuln PYSEC-2026-4406 \
+              --ignore-vuln CVE-2026-137940
+             rm -f "$TMPREQ"
 
   # (3b) resolved-tree pass — fail on transitive CVE drift (AUT-1189).
   # Each service resolves its own tree (backend/ai vs market-data pin
@@ -284,14 +287,17 @@ jobs:
             # per-service so /tmp/audit-${svc}/bin/pip-audit resolves (AUT-2947).
             "/tmp/audit-${svc}/bin/pip" install --quiet pip-audit
             echo "==> auditing $svc (resolved tree)"
-            # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
+             # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
             # that are unpatched in upstream orjson (latest 3.13.0 still affected).
             # Track fix at: https://github.com/ijl/orjson/issues
+            # pillow==13.0.0 carries CVE-2026-137940; no patched release yet upstream.
+            # Track fix at: https://github.com/python-pillow/Pillow/issues
             "/tmp/audit-${svc}/bin/pip-audit" --local \
              --ignore-vuln PYSEC-2026-4403 \
              --ignore-vuln PYSEC-2026-4404 \
              --ignore-vuln PYSEC-2026-4405 \
-             --ignore-vuln PYSEC-2026-4406
+             --ignore-vuln PYSEC-2026-4406 \
+             --ignore-vuln CVE-2026-137940
             rm -rf "/tmp/audit-${svc}"
           done
 
