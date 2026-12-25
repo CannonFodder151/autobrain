@@ -553,7 +553,7 @@ ignition OFF — sleeping
 ```
 
 Then it deep-sleeps. The full state machine:
-[`../firmware/esp32-diy/docs/auto-sleep.md`](../../firmware/esp32-diy/docs/auto-sleep.md)
+[`../firmware/esp32-diy/docs/auto-sleep.md`](../../../firmware/esp32-diy/docs/auto-sleep.md)
 
 ### Bench test (no car)
 | Check | How | Pass |
