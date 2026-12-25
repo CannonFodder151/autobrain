@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-2075)
+- feat(backend): add /vehicles/{vehicle_id}/electricity CRUD endpoints (GET/POST/PATCH/DELETE) with ElectricityLog model, schema, service, and alembic migration; recomputes km_per_kwh/cost_per_km efficiency chaining on create/update/delete
+
 ## [0.3.353] - 2026-12-25
 
 ### Fixed (AUT-1034)
