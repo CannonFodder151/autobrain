@@ -33,6 +33,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [0.3.352] - 2026-12-25
 
+### Added (AUT-2120)
+- feat(frontend): run dart+Playwright coverage and fill gaps (AUT-2120) — Flutter coverage 22.8% (2913/12789 lines); added gap tests for fuel price alerts, service reminders, share link view, OBD screen, dark mode, passkey register flow, OBD live WS; added network-intercepted Playwright E2E; added visual-baseline-refresh CI workflow.
+
+## [0.3.348] - 2026-12-25
+
 ### Fixed (AUT-2093)
 - fix(alembic): unify migration heads into single head `m3rge09` (merge aut402_repair_hints + aut908_db_indexes), resolve repair_hints FK violation on fresh DB by validating authored_by/reviewed_by against users (AUT-2093)
 
