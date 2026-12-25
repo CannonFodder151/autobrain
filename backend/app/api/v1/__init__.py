@@ -51,6 +51,8 @@ api_router.include_router(shares.router)
 api_router.include_router(services.router)
 api_router.include_router(service_plan.router)
 api_router.include_router(fuel.router)
+from app.api.v1.electricity import router as electricity_router
+api_router.include_router(electricity_router)
 api_router.include_router(fuel_servo.router)
 api_router.include_router(fuel_prices.router)
 api_router.include_router(diagnostics.router)
