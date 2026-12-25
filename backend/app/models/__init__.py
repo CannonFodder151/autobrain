@@ -20,6 +20,7 @@ from app.models.fuel_station import FuelStation, FuelPrice, FuelPriceArbitration
 from app.models.fuel_price import FuelPricePollState, FuelPriceSnapshot, FuelPriceWatchlist
 from app.models.notification import NotificationPreference, NotificationDelivery
 from app.models.share import VehicleShare
+from app.models.household import Household, HouseholdMember, HouseholdVehicle, HouseholdInvite
 from app.models.refresh_token import RevokedRefreshToken
 from app.models.passkey import PasskeyCredential
 from app.models.engineer import Engineer, EngineerReview

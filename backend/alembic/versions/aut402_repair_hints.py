@@ -228,6 +228,10 @@ def upgrade() -> None:
             rid = _uuid()
             authored_by = row.get("authored_by") if row.get("authored_by") in user_ids else None
             reviewed_by = row.get("reviewed_by") if row.get("reviewed_by") in user_ids else None
+            # `authored_by`/`reviewed_by` are FKs to users.id; seeded rows whose
+            # author/reviewer are not seeded users must be nulled (else alembic
+            # upgrade head raises ForeignKeyViolationError on fresh DBs) and kept
+            # draft so a published hint never has an unresolvable author.
             published = _publish_gate(row) and authored_by is not None
             ra = row.get("recommended_actions") or []
             reviewed_at = None

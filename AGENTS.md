@@ -78,7 +78,7 @@ no API key, $0).
 - **API**: REST + WebSocket, versioned at `/api/v1`
 - **Auth**: JWT (access + refresh rotation), TOTP MFA (RFC 6238), passkeys (WebAuthn)
 - **AI**: All inference via 9Router (OpenAI-compatible); deterministic rule-based fallbacks
-- **Async**: Celery (Redis broker) for background tasks, Celery Beat for scheduling
+- **Async**: Celery (Redis broker) for background tasks, Celery Beat for scheduling; worker+beat merged into the backend container (AUT-3153)
 - **Storage**: MinIO (S3-compatible) for files, PostgreSQL for relational data
 - **Frontend**: Flutter web served by nginx, proxies API/WebSocket/AI same-origin
 
@@ -100,6 +100,16 @@ no API key, $0).
 - **Hosted**: Oracle Cloud VM, Portainer stack, GHCR images, nightly 03:00–04:00 AEST window
 - **Health checks**: `/health` on all services, post-deploy smoke required
 - **Rollback**: Portainer stack redeploy previous image tag
+
+### Docs & release hygiene
+- Update Outline + the GitHub `docs/` mirror in the same change; the public mirror is sanitized (no secrets, internal endpoints, board-sensitive notes).
+- Every user-facing change gets a CHANGELOG entry under `[Unreleased]` with its AUT id (see `CONTRIBUTING.md`); docs-only changes do not need one.
+- New/changed endpoints must update `docs/Engineering/api-spec.md`; README setup changes only when instructions change.
+
+### CI / PR gates
+- PRs must pass QA + Security gates at the exact head (AUT-2230; `scripts/merge-gated.mjs --repo CannonFodder151/autobrain --pr NUMBER --origin AUT-NNN`). Never arm GitHub auto-merge (`allow_auto_merge=false`).
+- Release gates include merge-conflict-marker, compileall, app import, backend smoke (`/health`, `/api/v1/auth/config`, login 401), and post-deploy smoke (`scripts/post-deploy-smoke.sh`).
+- Changelog gate: user-facing changes need a CHANGELOG entry or CI fails.
 
 ### AI Module Pattern
 Each AI module follows deterministic-first pattern:
@@ -130,6 +140,8 @@ flutter test
 
 # Deployment
 ./scripts/publish-images.sh <tag>
+./scripts/update-compose-pins.py          # rewrite compose digest pins
+./scripts/sync-compose-to-portainer.py --stack autobrain-hosted --endpoint 5 --file docker-compose.hosted.yml
 ./scripts/upgrade-instances.sh
 ./scripts/post-deploy-smoke.sh <url>
 ./scripts/prune-images.sh

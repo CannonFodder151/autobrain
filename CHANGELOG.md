@@ -11,46 +11,59 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [0.3.347] - 2026-12-24
+## [0.3.359] - 2026-12-25
 
-### Fixed (AUT-328)
-- qa(aut-328): capture real Apple App Store screenshots across 5 device sizes (login + server-setup screens), verified non-placeholder
+### Fixed (AUT-2306)
+- fix(backend): return Household object from add_vehicle_to_household instead of _out dict, resolving 'dict object has no attribute id' in test_household_crud_end_to_end (PR #2221)
 
-## [0.3.346] - 2026-12-24
-### Added (AUT-6415)
-- feat(docker): merge dongle-server + backup GUI into backend container (AUT-6415)
+## [0.3.358] - 2026-12-25
 
-### Fixed (AUT-4821)
-- fix(backup): `run_backup_offsite` now raises `RuntimeError` when `_push_offsite` returns `False`, so Celery reports FAIL instead of SUCCESS on a silent no-op; regression test added in `test_backup_offsite.py::test_push_failure_raises` (AUT-4821)
+### Added (AUT-1675)
+- feat(frontend): Ownership Insights report UI + PDF export (AUT-405 Phase 1) — web report screen with readiness score/band/confidence/heuristic label, factor rows, valuation estimate range + drivers + market freshness, trend table with 'Not enough history yet' state, TCO totals/monthly spend/12-month forecast + basis + heuristic label + insights, canonical disclaimer, sample-data marker, and PDF download via GET /vehicles/{id}/insights-pack/export?format=pdf. Entry gated behind INSIGHTS_PACK_ENABLED.
+## [0.3.357] - 2026-12-25
 
-### Added (AUT-3857)
-- feat(health-score): Vehicle Health Score deterministic-first module with rule-based fallback + 9Router enrichment; `GET /vehicles/{id}/health-score` endpoint (AUT-3857)
+### Added (AUT-1034)
+- feat(security): add app-level security response headers middleware (HSTS, X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer) (PR #2156)
 
-### Added (AUT-322)
-- chore(mobile): mobile release v0.3.311+253 — `release-mobile.yml` `promote_to_production` flag now promotes the closed-testing release to Google Play production (staged rollout 10% → 50% → 100%); shared changelog entry for mobile GitHub Release (AUT-322)
+## [0.3.356] - 2026-12-25
 
-## [0.3.345] - 2026-12-23
+### Fixed (AUT-2081)
+- fix(backend): resolve backend ai_fallbacks CI test collection failure by correcting estimate_value_fallback import and predict_service assertions (AUT-2081)
 
-### Added (AUT-1825)
-- feat(frontend): household invite/accept UI, role-gated dashboard, alerts and export — household invite/accept UI (owner initiates, viewer sees), role-based views (owner full / viewer read-only), aggregate maintenance/fuel/cost dashboard, per-vehicle rego + service alerts display, privacy-safe export bundle UI, compile-time `HOUSEHOLDS_ENABLED` flag (default off)
+## [0.3.355] - 2026-12-25
 
-## [0.3.344] - 2026-12-21
+### Added (AUT-1677)
+- feat(aut-1677): wire INSIGHTS_PACK_ENABLED env flag across compose tiers + gating tests (PR #2008)
 
-### Added (AUT-405 / AUT-1674)
-- feat(insights): add Ownership Insights Pack backend API (`GET /api/v1/vehicles/{id}/insights-pack`) with deterministic resale readiness, valuation drivers/trend status, TCO parity with `/analytics`, cached market freshness, canonical disclaimer, PDF export, `INSIGHTS_PACK_ENABLED` gate (default off) and view/export structured telemetry
+## [0.3.354] - 2026-12-25
 
-## [0.3.343] - 2026-12-21
+### Changed (AUT-2052)
+- fix(docker-compose): expose INSIGHTS_PACK_ENABLED env var across all backend tiers (default/demo/hosted/prod) (AUT-2052)
 
-### Added (AUT-1662)
-- feat(backend): service history exports now include record ID/status/completed/created timestamps, next-due fields, AI prediction rationale, item breakdown, `generated_at` + `schema_version` metadata, and a ZIP `manifest.json` with file list/timestamps; emits `service_history_exported` telemetry without VIN/PII
+## [0.3.353] - 2026-12-25
 
-## [0.3.342] - 2026-12-21
+### Fixed (AUT-1034)
+- fix(security): parameterize SQL in engineer search (AUT-1034)
 
-### Fixed (AUT-738)
-- test: override `get_db` dependency and make `_override_user` sync so `test_advisor_upgrade_route_envelope` runs self-contained without a real database connection in CI
+## [0.3.352] - 2026-12-25
 
-### Added (AUT-1659)
-- feat(notifications): per-vehicle reminder cadence settings UI on the web notifications screen (`service_reminder_repeat_days`, 0..90, default 0 = once per service cycle) with helper copy and out-of-range validation
+### Fixed (AUT-2093)
+- fix(alembic): unify migration heads into single head `m3rge09` (merge aut402_repair_hints + aut908_db_indexes), resolve repair_hints FK violation on fresh DB by validating authored_by/reviewed_by against users (AUT-2093)
+
+## [0.3.351] - 2026-12-25
+
+### Added (AUT-2155)
+- feat(frontend): Community Garage build-sheet publish/unpublish UI with opt-in field gating (share scope) + share link generation in the build editor; author can hide a build from the feed while keeping it editable
+
+## [0.3.350] - 2026-12-25
+
+### Added (AUT-1675)
+- feat(frontend): Ownership Insights report UI + PDF export — readiness score, valuation, trend and TCO cards, sample-data banner, graceful 404/403 gating behind `INSIGHTS_PACK_ENABLED`, PDF export via `GET /vehicles/{id}/insights-pack/export?format=pdf`, plus unit widget tests
+
+## [0.3.349] - 2026-12-25
+
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (`HOUSEHOLDS_ENABLED`)
 
 ## [0.3.341] - 2026-12-21
 
@@ -112,6 +125,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-2081)
 - fix(backend): resolve backend ai_fallbacks CI test collection failure by correcting estimate_value_fallback import and predict_service assertions (AUT-2081)
 - test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
+
+### Fixed (AUT-3813)
+- fix(qa): resolve SEVERITY_RULES NameError in backend AI fallback diagnose_fallback so the rule-based diagnostic fallback no longer crashes; add unit tests covering all rule-based AI fallbacks (diagnostics, service prediction, valuation, mod impact, odometer, receipts, parts guide, condition)
 
 ## [0.3.331] - 2026-12-20
 
