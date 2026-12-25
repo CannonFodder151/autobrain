@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from app.services.obd_dtc import describe_dtc, normalize_dtc
+from pydantic import BaseModel, Field
 
 
 class ObdCodeCreate(BaseModel):
