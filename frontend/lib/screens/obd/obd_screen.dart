@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api_client.dart';
 import '../../core/auth_state.dart';
@@ -33,9 +34,11 @@ class _ObdScreenState extends State<ObdScreen> {
   final ObdTripMonitor _monitor = ObdTripMonitor.instance;
 
   List<ObdCode> _codes = const [];
+  List<ObdPartRecommendation> _recommendations = const [];
   bool _enabled = false;
   bool _autoConnect = false;
   bool _loading = true;
+  bool _loadingRecommendations = false;
   bool _syncing = false;
   String? _adapterStatus;
   String? _bleId;
@@ -103,6 +106,7 @@ class _ObdScreenState extends State<ObdScreen> {
         _coverage = coverage ?? _coverage;
       });
       _monitor.arm(widget.vehicleId);
+      await _loadRecommendations();
       // AUT-1573: auto-connect on open — silent best-effort sync.
       if (_autoConnect && _enabled && _bleId != null) {
         _connectAndSync(manual: false);
@@ -111,6 +115,43 @@ class _ObdScreenState extends State<ObdScreen> {
       debugPrint('ObdScreen._load failed: ${e.runtimeType}: $e');
     }
     setState(() => _loading = false);
+  }
+
+  Future<void> _loadRecommendations() async {
+    if (_codes.isEmpty) {
+      if (mounted) setState(() => _recommendations = const []);
+      return;
+    }
+    setState(() => _loadingRecommendations = true);
+    try {
+      final api = context.read<AuthState>().api;
+      final raw = await api.get(
+          '/vehicles/${widget.vehicleId}/obd/codes/recommendations');
+      final list = raw is Map && raw['recommendations'] is List
+          ? raw['recommendations'] as List
+          : (raw is List ? raw : const []);
+      final recs = list
+          .map((e) =>
+              ObdPartRecommendation.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (!mounted) return;
+      setState(() => _recommendations = recs);
+    } catch (e) {
+      debugPrint('ObdScreen._loadRecommendations failed: ${e.runtimeType}: $e');
+      if (mounted) setState(() => _recommendations = const []);
+    } finally {
+      if (mounted) setState(() => _loadingRecommendations = false);
+    }
+  }
+
+  Future<void> _openCartLink(ObdPartRecommendation rec) async {
+    final uri = Uri.tryParse(rec.cartDeepLink);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open cart link')));
+    }
   }
 
   Future<void> _setVin() async {
@@ -630,6 +671,45 @@ class _ObdScreenState extends State<ObdScreen> {
                           icon: const Icon(Icons.smart_toy),
                           label: const Text('Diagnose all codes with AI'),
                         ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Text('Recommended parts',
+                                style:
+                                    Theme.of(context).textTheme.titleMedium),
+                            const Spacer(),
+                            if (_loadingRecommendations)
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (!_loadingRecommendations && _recommendations.isEmpty)
+                          const Text('No part recommendations for these codes.',
+                              style: TextStyle(color: Colors.grey))
+                        else
+                          for (final rec in _recommendations)
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.build_circle_outlined),
+                                title: Text(rec.partName),
+                                subtitle: Text(
+                                  '${rec.code} · ${rec.partCategory} · ${rec.reason}\n'
+                                  'Fitment confidence: ${(rec.fitmentConfidence * 100).round()}%',
+                                ),
+                                isThreeLine: true,
+                                trailing: FilledButton.icon(
+                                  onPressed: () => _openCartLink(rec),
+                                  icon: const Icon(Icons.add_shopping_cart,
+                                      size: 18),
+                                  label: const Text('Add to cart'),
+                                ),
+                              ),
+                            ),
                       ],
                       if (AppConfig.isMobile && _enabled) ...[
                         const SizedBox(height: 24),

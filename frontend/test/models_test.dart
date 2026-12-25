@@ -31,6 +31,21 @@ void main() {
     expect(low.needsReorder, isTrue);
   });
 
+  test('ObdPartRecommendation.fromJson parses backend payload', () {
+    final r = ObdPartRecommendation.fromJson(const {
+      'code': 'P0301',
+      'part_name': 'Spark Plug',
+      'part_category': 'ignition',
+      'fitment_confidence': 0.85,
+      'reason': 'Cylinder 1 misfire',
+      'cart_deep_link': 'https://www.supercheapauto.com.au/spare-parts/ignition',
+      'vehicle': {'make': 'Toyota', 'model': 'Camry', 'year': 2021},
+    });
+    expect(r.partName, 'Spark Plug');
+    expect(r.fitmentConfidence, 0.85);
+    expect(r.cartDeepLink, contains('supercheapauto'));
+  });
+
   test('Vehicle equality is id-based', () {
     final a = Vehicle.fromJson(const {'id': 'v1', 'nickname': 'A'});
     final b = Vehicle.fromJson(const {'id': 'v1', 'nickname': 'B'});
