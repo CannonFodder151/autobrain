@@ -141,10 +141,14 @@ class ShareOut(BaseModel):
 
 class ShareInviteOut(BaseModel):
     """A share as seen by the invitee (pending or accepted)."""
-
     id: str
     status: str  # pending/accepted
     vehicle_id: str
     vehicle_nickname: str
     owner_name: str
     created_at: datetime
+
+
+class VehicleSelect(BaseModel):
+    """Set or clear the user's selected vehicle. ``null`` clears the selection."""
+    vehicle_id: str | None = None
