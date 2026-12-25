@@ -172,7 +172,7 @@ def diagnose_fallback(symptoms: str, vehicle: dict | None = None, obd_codes: lis
 
     low = symptoms.lower()
     matched = []
-    for pattern, severity, note in SEVERITY_RULES:
+    for pattern, severity, note in _SEVERITY_RULES:
         if pattern.search(low):
             parts = _parts_for(low)
             cost = _cost_for(low)
@@ -528,3 +528,5 @@ def condition_fallback(payload: dict) -> dict:
         "confidence": 0.7,
         "model": "rule-based-fallback",
     }
+
+# Deterministic fallbacks mirror ai/app/fallbacks/ (AUT-2081 / AUT-2202 CI re-trigger).

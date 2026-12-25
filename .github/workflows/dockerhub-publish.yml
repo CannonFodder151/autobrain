@@ -158,11 +158,17 @@ jobs:
           # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
           # that are unpatched in upstream orjson (latest 3.13.0 still affected).
           # Track fix at: https://github.com/ijl/orjson/issues
+          # Pillow CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): ImageMath INT32_MIN
+          # divide/modulo hardware exception via crafted TIFF. No fix released
+          # (pillow 13.0.0 still affected, last_affected=13.0.0); ignored here
+          # pending the upstream patch, matching security-pr-gate.yml, so the
+          # publish pip-audit gate does not block on an unfixable direct dep.
           python3 -m pip_audit --disable-pip --no-deps -r "$TMPREQ" \
             --ignore-vuln PYSEC-2026-4403 \
             --ignore-vuln PYSEC-2026-4404 \
             --ignore-vuln PYSEC-2026-4405 \
-            --ignore-vuln PYSEC-2026-4406
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
           rm -f "$TMPREQ"
 
   auto-bump:

@@ -325,3 +325,73 @@ CVE-2026-38754   # busybox ifsbreakup heap overflow: no untrusted shell input; o
 # AutoBrain imports msgpack; Celery/kombu serializer is pinned to json.
 # Time-boxed: re-check 2027-01-15; drop when a python tag ships msgpack >= 1.2.3.
 CVE-2026-114613  # msgpack fix 1.2.3 not in image: NOT imported; celery serializer=json, unreachable
+
+# --- AUT-1070 / AUT-2208: pgsty/minio@sha256:b6bfe723 residual CVEs -------------
+# Image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+# (MinIO RELEASE.2026-08-04T00-00-00Z). Improves over vulnerable
+# elestio/minio@sha256:25348a25 (RELEASE.2025-09-07 rebuild): 9->4 CRITICAL,
+# 146->71 HIGH (trivy 0.77 DB 2026-12-21). No publicly available MinIO image
+# ships zero CRITICAL/HIGH; residual set below is risk-accepted per AUT-2208
+# (CTO decision) because no patched public image exists. Re-check 2027-02-28;
+# drop entries + bump MINIO_IMAGE digest once a patched public image ships.
+#
+# Exposure mitigation (all compose + k8s manifests): MinIO runs as uid 1000,
+# read_only rootfs, cap_drop ALL, no-new-privileges, internal network only
+# (backend proxies; never internet-exposed), digest-pinned image.
+#
+# RHEL 9.8 base packages (glibc, pcre2) — fixed in RHEL 9.9; no pgsty respin yet.
+# glibc AT_SECURE/OUTPUT_CHARSET requires an AT_SECURE (setuid) program; MinIO is
+# not setuid and runs as non-root. pcre2 OOB requires attacker-controlled regex;
+# MinIO compiles no user-supplied regex. Unreachable in our deployment.
+CVE-2026-136270  # glibc AT_SECURE OUTPUT_CHARSET LPE: minio not setuid, runs as uid 1000
+CVE-2026-146838  # glibc char-conv buffer overflow: no untrusted charset conversion in minio
+CVE-2026-103111  # pcre2 OOB write: needs attacker-controlled regex; minio compiles none
+CVE-2026-86145   # pcre2 OOB write: same as above
+CVE-2026-89161   # pcre2 JIT memory corruption: same as above
+#
+# Go stdlib (Go 1.26.5) shipped in both minio and mcli binaries. MinIO serves
+# its S3/Console API over HTTP(S), so net/http/crypto/tls paths are reachable
+# in principle, but MinIO is internal-only (backend-proxied, not internet
+# exposed) and runs hardened. Risk-accepted until Go 1.26.10/1.27.3 ships in a
+# public MinIO image.
+CVE-2026-111943  # stdlib: crypto/x509 MITM; minio TLS only on internal network
+CVE-2026-33818   # stdlib: net/http; internal-only exposure
+CVE-2026-39821   # stdlib: net/url punycode; internal-only
+CVE-2026-46600   # stdlib: net/http; internal-only
+CVE-2026-56853   # stdlib: net/http; internal-only
+CVE-2026-56858   # stdlib: html/template; minio renders no untrusted templates
+CVE-2026-56859   # stdlib: encoding/xml; internal-only
+CVE-2026-56860   # stdlib: net/url; internal-only
+CVE-2026-56862   # stdlib: crypto/tls KeyUpdate; internal-only
+CVE-2026-78667   # stdlib: net/http Range DoS; internal-only
+CVE-2026-78669   # stdlib: net/http HTTP/2 SETTINGS DoS; internal-only
+CVE-2026-97031   # stdlib: crypto/tls ECH DoS; internal-only
+CVE-2026-97044   # stdlib: net/http DNS label DoS; internal-only
+CVE-2026-97048   # stdlib: net/http header parsing; internal-only
+CVE-2026-97049   # stdlib: net/http Content-Disposition; internal-only
+CVE-2026-97053   # stdlib: HTTPS proxy info leak; no proxy in use
+#
+# Vendored Go modules in minio/mcli (no patched public image yet).
+CVE-2026-116587  # go-jose/v4: JWE decompression DoS; minio auth tokens only
+CVE-2026-85280   # go-openapi/swag/yamlutils: internal API docs only
+CVE-2026-116591  # klauspost/compress zstd DoS; trusted compressed input only
+CVE-2026-37236   # grpc-gateway X-HTTP-Method-Override bypass; minio uses grpc internally
+CVE-2026-56854   # x/crypto/ssh auth bypass; minio does not expose SSH
+CVE-2026-78661   # x/net/html DoS; internal-only
+CVE-2026-56851   # x/text DoS; internal-only
+CVE-2026-84304   # grpc DoS; internal cluster RPC only
+CVE-2026-84445   # grpc info leak; internal cluster RPC only
+#
+# rabbitmq/amqp091-go (minio notification/webhook path). MinIO only uses AMQP
+# when explicitly configured for bucket notifications; AutoBrain does not enable
+# AMQP notifications. Unreachable in our deployment.
+CVE-2026-77403  # amqp091-go: unreachable (AMQP notifications not enabled)
+CVE-2026-77404  # amqp091-go: unreachable
+CVE-2026-77405  # amqp091-go: unreachable (CRITICAL)
+CVE-2026-77406  # amqp091-go: unreachable
+CVE-2026-77407  # amqp091-go: unreachable
+CVE-2026-77408  # amqp091-go: unreachable (CRITICAL)
+CVE-2026-77410  # amqp091-go: unreachable
+CVE-2026-77411  # amqp091-go: unreachable (CRITICAL)
+CVE-2026-77412  # amqp091-go: unreachable
+CVE-2026-79921  # amqp091-go: unreachable
