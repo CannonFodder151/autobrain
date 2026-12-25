@@ -155,3 +155,81 @@ def test_seed_publish_gate_and_draft():
     for row in seed:
         if passes(row):
             assert "not a verified procedure" in row["confidence_rationale"].lower()
+
+
+def test_seed_filters_unknown_authored_by_to_none():
+    """AUT-2116 regression: seed must not insert authored_by='system' (FK violation)."""
+    import types
+
+    import sqlalchemy as sa
+
+    import alembic
+    from alembic import context
+    from pathlib import Path
+    import importlib.util
+
+    _path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "aut402_repair_hints.py"
+    _spec = importlib.util.spec_from_file_location("_aut402_repair_hints", _path)
+    m = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(m)
+
+    context.is_offline_mode = lambda: False
+
+    class FakeConn:
+        def __init__(self):
+            self.values = None
+            self.scalars = {"count": 0, "users": []}
+
+        def execute(self, stmt, *a, **kw):
+            text = str(stmt)
+            if "count(*) FROM repair_hints" in text:
+                return types.SimpleNamespace(scalar=lambda: self.scalars["count"])
+            if "SELECT id FROM users" in text:
+                return [(u,) for u in self.scalars["users"]]
+            return self
+
+        def insert(self):  # not used; _hints.insert() called directly
+            return self
+
+    conn = FakeConn()
+    alembic.op.get_bind = lambda: conn
+
+    class FakeInspector:
+        def get_table_names(self):
+            return ["repair_hints", "users", "diagnostics", "repair_hint_feedback"]
+
+        def get_columns(self, t):
+            return [{"name": "obd_codes"}]
+
+        def get_indexes(self, t):
+            return ["uq_repair_hint_feedback_diag", "uq_repair_hint_feedback_nodiag"]
+
+        def get_unique_constraints(self, t):
+            return []
+
+    orig_inspect = sa.inspect
+    sa.inspect = lambda bind: FakeInspector()
+
+    original_insert = m._hints.insert
+
+    class FakeInsert:
+        def values(self, v):
+            conn.values = v
+            return self
+
+    m._hints.insert = lambda: FakeInsert()
+
+    try:
+        m.upgrade()
+    except Exception:
+        pass
+    finally:
+        alembic.op.get_bind = lambda: None
+        sa.inspect = orig_inspect
+        m._hints.insert = original_insert
+
+    vals = conn.values
+    assert vals is not None and len(vals) > 0, "seed values not captured"
+    for v in vals:
+        assert v.get("authored_by") != "system", f"authored_by='system' leaked: {v.get('authored_by')}"
+        assert v.get("authored_by") in (None, "autobrain"), v.get("authored_by")
