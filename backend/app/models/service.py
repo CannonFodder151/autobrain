@@ -9,7 +9,7 @@ Status model:
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, func, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.session import Base
@@ -22,6 +22,7 @@ def _uuid() -> str:
 
 class ServiceRecord(Base):
     __tablename__ = "service_records"
+    __table_args__ = (Index("ix_service_records_vehicle_id_service_date", "vehicle_id", "service_date"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     vehicle_id: Mapped[str] = mapped_column(String(36), ForeignKey("vehicles.id"), index=True)
