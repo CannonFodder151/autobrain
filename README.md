@@ -91,9 +91,12 @@ curl http://localhost:8001/health        # AI gateway
 
 ## API Documentation
 
+- **Base URL**: `/api/v1` (e.g. `http://localhost:8000/api/v1`). Auth: `Authorization: Bearer <access_token>` (JWT).
 - **OpenAPI/Swagger**: http://localhost:8000/docs (backend), http://localhost:8001/docs (AI gateway)
 - **OpenAPI JSON**: http://localhost:8000/openapi.json
 - **ReDoc**: http://localhost:8000/redoc
+
+Auth (token lifecycle): `POST /auth/login` → `token_pair` (`access` + `refresh`). `POST /auth/refresh` rotates the refresh token (old `jti` revoked; replay rejected). `POST /auth/logout` bumps `token_version`, revoking all outstanding tokens. See [API spec](docs/Engineering/api-spec.md) for the full auth table incl. MFA, passkeys, password reset.
 
 See [`openapi.json`](openapi.json) in the repo root for the full specification.
 
