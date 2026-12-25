@@ -1,0 +1,79 @@
+# AutoBrain Hosted — Prometheus alert rules (AUT-1854)
+groups:
+  - name: host_alerts
+    interval: 30s
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage above 80% for 5 minutes (current {{ $value | printf \"%.1f\" }}%)."
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage above 85% for 5 minutes (current {{ $value | printf \"%.1f\" }}%)."
+
+      - alert: HighDiskUsage
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Less than 10% disk space available on / (current {{ $value | printf \"%.1f\" }}%)."
+
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "node_exporter unreachable"
+          description: "node_exporter on {{ $labels.instance }} has been down for 2 minutes."
+
+  - name: service_health_alerts
+    interval: 30s
+    rules:
+      - alert: BackendDown
+        expr: probe_success{job="blackbox"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend unreachable ({{ $labels.instance }})"
+          description: "Backend health probe failed for 2 minutes."
+
+      - alert: PostgresDown
+        expr: probe_success{job="blackbox_tcp",instance="tcp://postgres:5432"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postgres unreachable"
+          description: "TCP probe to postgres:5432 failed for 2 minutes."
+
+      - alert: RedisDown
+        expr: probe_success{job="blackbox_tcp",instance="tcp://redis:6379"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis unreachable"
+          description: "TCP probe to redis:6379 failed for 2 minutes."
+
+      - alert: MinioDown
+        expr: probe_success{job="blackbox_tcp",instance="tcp://minio:9000"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Minio unreachable"
+          description: "TCP probe to minio:9000 failed for 2 minutes."

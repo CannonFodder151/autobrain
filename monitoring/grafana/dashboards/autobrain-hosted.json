@@ -1,0 +1,146 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "autobrain-hosted",
+    "title": "AutoBrain Hosted Infrastructure",
+    "timezone": "browser",
+    "panels": [
+      {
+        "type": "stat",
+        "title": "CPU Usage (%)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+            "legendFormat": "{{ instance }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "orange", "value": 80 },
+                { "color": "red", "value": 90 }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Memory Usage (%)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+            "legendFormat": "{{ instance }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "orange", "value": 85 },
+                { "color": "red", "value": 95 }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Disk Usage (%)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "(1 - (node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})) * 100",
+            "legendFormat": "{{ instance }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "green", "value": null },
+                { "color": "orange", "value": 80 },
+                { "color": "red", "value": 90 }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "stat",
+        "title": "Service Health (Up/Down)",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "max by (job) (probe_success{job=\"blackbox\"} or probe_success{job=\"blackbox_tcp\"} or up{job=\"node\"} or up{job=\"prometheus\"})",
+            "legendFormat": "{{ job }}"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "bool",
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                { "color": "red", "value": null },
+                { "color": "green", "value": 1 }
+              ]
+            }
+          }
+        },
+        "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 }
+      },
+      {
+        "type": "timeseries",
+        "title": "Node CPU Usage",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)",
+            "legendFormat": "{{ instance }}"
+          }
+        ],
+        "gridPos": { "x": 0, "y": 4, "w": 12, "h": 6 }
+      },
+      {
+        "type": "timeseries",
+        "title": "Memory Available vs Total",
+        "datasource": "Prometheus",
+        "targets": [
+          { "expr": "node_memory_MemAvailable_bytes", "legendFormat": "Available" },
+          { "expr": "node_memory_MemTotal_bytes", "legendFormat": "Total" }
+        ],
+        "gridPos": { "x": 12, "y": 4, "w": 12, "h": 6 }
+      },
+      {
+        "type": "timeseries",
+        "title": "Service Probe Success",
+        "datasource": "Prometheus",
+        "targets": [
+          { "expr": "probe_success{job=\"blackbox\"}", "legendFormat": "Backend HTTP" },
+          { "expr": "probe_success{job=\"blackbox_tcp\",instance=\"tcp://postgres:5432\"}", "legendFormat": "Postgres TCP" },
+          { "expr": "probe_success{job=\"blackbox_tcp\",instance=\"tcp://redis:6379\"}", "legendFormat": "Redis TCP" },
+          { "expr": "probe_success{job=\"blackbox_tcp\",instance=\"tcp://minio:9000\"}", "legendFormat": "MinIO TCP" }
+        ],
+        "gridPos": { "x": 0, "y": 10, "w": 24, "h": 6 }
+      }
+    ],
+    "time": { "from": "now-1h", "to": "now" },
+    "refresh": "30s"
+  },
+  "overwrite": true
+}

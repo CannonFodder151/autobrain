@@ -1,0 +1,69 @@
+# AutoBrain Hosted — Prometheus scrape config (AUT-1854)
+#
+# Targets live on the hosted stack's internal compose network (172.18.0.0/16).
+# Metrics source per service:
+#   backend      -> blackbox HTTP probe of /health (app exposes no /metrics)
+#   postgres     -> blackbox TCP probe of :5432
+#   redis        -> blackbox TCP probe of :6379
+#   minio        -> blackbox TCP probe of :9000
+#   host         -> node_exporter (CPU/mem/disk, node, process)
+#   prometheus   -> its own /metrics
+#
+# Docker static configs are used intentionally: the hosted stack is a fixed
+# deployment on 172.18.0.0/16 with static service IPs, so file_sd is not needed.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    environment: hosted
+    service: autobrain-hosted
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: node
+    static_configs:
+      - targets: ['node_exporter:9100']
+        labels:
+          instance: 'oracle-vm-10.0.3.39'
+
+  # Blackbox probes for service health (backend HTTP /health, infra TCP).
+  # blackbox_exporter returns probe_success/probe_duration_* as Prometheus metrics.
+  - job_name: blackbox
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://backend:8000/health
+          - http://backend:8001/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox_exporter:9115
+
+  - job_name: blackbox_tcp
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - tcp://postgres:5432
+          - tcp://redis:6379
+          - tcp://minio:9000
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox_exporter:9115
