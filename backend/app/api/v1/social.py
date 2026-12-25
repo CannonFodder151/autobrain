@@ -79,14 +79,18 @@ class ReportIn(BaseModel):
 
 
 class PostUpdate(BaseModel):
-    """Full build edit (AUT-675): title, caption, photo order/swap and scope.
+    """Full build edit (AUT-675): title, caption, photo order/swap, scope and
+    publish status. Omitted fields stay unchanged.
 
-    Omitted fields stay unchanged; pass `null` or an empty string to clear.
+    `status` toggles a build between "published" (visible in the feed and
+    shareable via a share link) and "hidden" (kept but removed from the feed;
+    only the author can republish it).
     """
     title: str | None = Field(default=None, max_length=200)
     caption: str | None = Field(default=None, max_length=1000)
     photo_ids: list[str] | None = Field(default=None, max_length=12)
     share_scope: ShareScopeIn | None = None
+    status: str | None = Field(default=None, max_length=20)
 
 
 class FlagIn(BaseModel):
@@ -164,6 +168,7 @@ async def _serialize(db: AsyncSession, build: SocialBuild, viewer: User | None) 
         "liked_by_me": liked,
         "comment_count": await _comment_count(db, build.id),
         "created_at": build.created_at.isoformat(),
+        "status": build.status,
     }
 
 
@@ -437,12 +442,11 @@ async def my_posts(
 ) -> dict:
     """The caller's own builds (My Builds tab, AUT-501). Local-only; remote
     copies have no local author."""
+    # Include hidden builds so the author can see + republish them from My
+    # Builds; hidden builds stay excluded from the public feed (see /feed).
     rows = await db.scalars(
         select(SocialBuild)
-        .where(
-            SocialBuild.status == "published",
-            SocialBuild.author_user_id == user.id,
-        )
+        .where(SocialBuild.author_user_id == user.id)
         .order_by(SocialBuild.created_at.desc())
         .limit(200)
     )
@@ -520,14 +524,19 @@ async def update_post(
     """Edit a build (AUT-675): name/title, caption, photo reorder/upload/remove
     and share scope. Ownership check matches delete: 404 for non-owners so
     posts cannot be probed (PW-8)."""
-    build = await _get_published(db, post_id)
-    if build.author_user_id != user.id:
+    build = await db.get(SocialBuild, post_id)
+    if build is None or build.author_user_id != user.id:
         raise HTTPException(status_code=404, detail="Post not found")
     if build.origin == "remote":
         raise HTTPException(
             status_code=400, detail="Remote builds can only be edited on their origin server"
         )
     fields = payload.model_fields_set
+    if "status" in fields:
+        status = (payload.status or "").strip().lower()
+        if status not in ("published", "hidden"):
+            raise HTTPException(status_code=400, detail="Invalid status")
+        build.status = status
     if "title" in fields:
         build.title = payload.title.strip() if payload.title and payload.title.strip() else build.title
     if "caption" in fields:
@@ -830,10 +839,15 @@ async def delete_post(
     (AUT-902). Non-owners get a 404, not a 403, so they cannot tell a post
     exists (PW-8).
     """
-    build = await _get_published(db, post_id)
-    is_author = build.author_user_id == user.id
-    if not is_author and user.role != "admin":
+    build = await db.get(SocialBuild, post_id)
+    if build is None or build.origin == "remote":
         raise HTTPException(status_code=404, detail="Post not found")
+    is_author = build.author_user_id == user.id
+    if not is_author:
+        if user.role != "admin":
+            raise HTTPException(status_code=404, detail="Post not found")
+        # Admins remove published builds from community pages only.
+        build = await _get_published(db, post_id)
     origin = build.origin
     await _tombstone_removed_build(db, build)
     # Bulk deletes/update run immediately, so every child row is gone before the
