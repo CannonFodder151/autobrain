@@ -13,7 +13,17 @@ from alembic import op
 revision: str = "aut2106cart0001"
 down_revision: str | None = "m3rge09"
 
+def _has_table(name: str) -> bool:
+    from alembic import context
+    if context.is_offline_mode():
+        return False
+    bind = op.get_bind()
+    return name in sa.inspect(bind).get_table_names()
+
+
 def upgrade() -> None:
+    if _has_table("cart_items"):
+        return
     op.create_table(
         "cart_items",
         sa.Column("id", sa.String(length=36), primary_key=True),
