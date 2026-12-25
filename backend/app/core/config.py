@@ -160,6 +160,8 @@ class Settings(BaseSettings):
     REGO_LOOKUP_API_KEY: str = ""
     MARKET_DATA_URL: str = ""
     MARKET_DATA_API_KEY: str = ""
+    VIN_LOOKUP_URL: str = ""
+    VIN_LOOKUP_API_KEY: str = ""
 
     # 7-Eleven fuel prices (projectzerothree.info). Public, keyless, server-cached
     # snapshot — no AI involved. Override the URL only for self-hosting a mirror.
