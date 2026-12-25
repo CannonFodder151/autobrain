@@ -5,10 +5,10 @@ Revises: aut402_repair_hints
 Create Date: 2026-12-25 00:00:00.000000
 """
 
-from typing import Sequence, Union
+from typing import Any, Sequence, Union
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 revision: str = "aut2243_sel_vehicle"
 down_revision: Union[str, None] = "aut402_repair_hints"
@@ -16,16 +16,26 @@ branch_labels: Union[Sequence[str], None] = None
 depends_on: Union[Sequence[str], None] = None
 
 
+def _columns(table: str) -> list[dict[str, Any]]:
+    if context.is_offline_mode():
+        return []
+    insp = sa.inspect(op.get_bind())
+    if table not in insp.get_table_names():
+        return []
+    return insp.get_columns(table)
+
+
 def upgrade() -> None:
-    op.add_column(
-        "users",
-        sa.Column(
-            "selected_vehicle_id",
-            sa.String(36),
-            sa.ForeignKey("vehicles.id", ondelete="SET NULL"),
-            nullable=True,
-        ),
-    )
+    if "selected_vehicle_id" not in {c["name"] for c in _columns("users")}:
+        op.add_column(
+            "users",
+            sa.Column(
+                "selected_vehicle_id",
+                sa.String(36),
+                sa.ForeignKey("vehicles.id", ondelete="SET NULL"),
+                nullable=True,
+            ),
+        )
 
 
 def downgrade() -> None:
