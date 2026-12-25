@@ -124,11 +124,10 @@ void main() {
     test('manual trips are not auto-logged', () {
       final e = LogEntry.fromJson(const {'id': 'l3', 'source': 'manual'});
       expect(e.isAutoLogged, isFalse);
-    });
   });
-}
+  });
 
-group('Household models', () {
+  group('Household models', () {
   test('Household.fromJson parses backend payload', () {
     final h = Household.fromJson(const {
       'id': 'hh1',
@@ -228,4 +227,5 @@ group('Household models', () {
     expect(d.monthly, isEmpty);
     expect(d.vehicles, isEmpty);
   });
-});
+  });
+}
