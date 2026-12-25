@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-2027)
+- fix(alembic): use validated authored_by/reviewed_by in repair_hints seed — migration `aut402_repair_hints` now inserts the validated values (None for non-user seeds) instead of the raw seed values, fixing the `repair_hints_authored_by_fkey` violation on the `system` row (AUT-2027)
+
 ## [0.3.346] - 2026-12-24
 ### Added (AUT-6415)
 - feat(docker): merge dongle-server + backup GUI into backend container (AUT-6415)
