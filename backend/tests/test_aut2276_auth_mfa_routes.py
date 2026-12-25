@@ -7,6 +7,10 @@ os.environ["SECRET_KEY"] = "aut2276-test-secret"
 os.environ["MFA_ENFORCED"] = "true"
 os.environ["SELF_SIGNUP_ENABLED"] = "true"
 
+from app.core.config import settings as _settings  # noqa: E402
+_settings.MFA_ENFORCED = True
+_settings.SELF_SIGNUP_ENABLED = True
+
 import uuid  # noqa: E402
 
 import pytest  # noqa: E402
