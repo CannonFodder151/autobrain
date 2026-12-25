@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-1034)
+- fix(security): parameterize SQL in engineer search (AUT-1034)
+
 ## [0.3.352] - 2026-12-25
 
 ### Fixed (AUT-2093)
