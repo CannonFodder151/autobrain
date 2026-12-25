@@ -1,6 +1,9 @@
 """Fitment lookup routes (AUT-2047)."""
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+
+from app.api.deps import get_current_user
+from app.models.user import User
 
 from app.schemas.fitment import FitmentRequest, FitmentResponse
 from app.services import fitment as fitment_service
@@ -9,7 +12,10 @@ router = APIRouter(prefix="/fitment", tags=["fitment"])
 
 
 @router.post("/lookup", response_model=FitmentResponse)
-async def lookup_fitment(payload: FitmentRequest) -> FitmentResponse:
+async def lookup_fitment(
+    payload: FitmentRequest,
+    user: User = Depends(get_current_user),
+) -> FitmentResponse:
     """Resolve fitment from VIN, license plate, and/or OBD2-derived VIN.
 
     Pass any combination; each supplied source runs independently and the

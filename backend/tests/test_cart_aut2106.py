@@ -164,6 +164,8 @@ async def test_cart_rejects_other_users_vehicle() -> None:
 @pytest.mark.asyncio
 async def test_fitment_lookup_endpoints() -> None:
     """Fitment API (AUT-2047) is the fitment-lookup half of AUT-2106."""
+    w = await _world()
+    headers = {"Authorization": f"Bearer {w['token']}"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         # GET /vin
         r = await client.get("/api/v1/fitment/vin", params={"vin": "1HGCM82633A004352"})
@@ -181,9 +183,10 @@ async def test_fitment_lookup_endpoints() -> None:
         assert body["make"] == "Toyota"
         assert body["model"] == "Crown"
 
-        # POST /lookup unified
+        # POST /lookup unified (requires caller auth)
         r = await client.post(
             "/api/v1/fitment/lookup",
+            headers=headers,
             json={"vin": "1HGCM82633A004352", "plate": "TCRWN123", "state": "VIC"},
         )
         assert r.status_code == 200
@@ -191,6 +194,13 @@ async def test_fitment_lookup_endpoints() -> None:
         assert body["count"] == 2 if False else body["metadata"]["count"] == 2
         assert {x["source"] for x in body["results"]} == {"vin", "plate"}
         assert body["primary"] is not None
+
+        # unauthenticated POST /lookup is rejected
+        r = await client.post(
+            "/api/v1/fitment/lookup",
+            json={"vin": "1HGCM82633A004352", "plate": "TCRWN123", "state": "VIC"},
+        )
+        assert r.status_code == 401
 
         # invalid vin returns 422 from validation (min_length 5) or structured error
         r = await client.get("/api/v1/fitment/vin", params={"vin": "!!"})
