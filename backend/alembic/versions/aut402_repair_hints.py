@@ -237,6 +237,10 @@ def upgrade() -> None:
                     reviewed_at = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
                 except ValueError:
                     reviewed_at = None
+            # FK columns must reference real users; fake seed IDs would break upgrade.
+            if reviewed_by is None:
+                published = False
+                reviewed_at = None
             values.append({
                 "id": rid,
                 "code": row.get("code"),
@@ -247,8 +251,8 @@ def upgrade() -> None:
                 "provenance_type": row.get("provenance_type") or "manual",
                 "status": "published" if published else "draft",
                 "version": int(row.get("version") or 1),
-                "authored_by": row.get("authored_by"),
-                "reviewed_by": row.get("reviewed_by"),
+                "authored_by": authored_by,
+                "reviewed_by": reviewed_by,
                 "reviewed_at": reviewed_at,
                 "review_notes": row.get("review_notes"),
                 "recommended_actions": ra,
