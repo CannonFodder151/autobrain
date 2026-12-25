@@ -93,16 +93,21 @@ struct LivePids {
     uint16_t maf_x100;
     uint8_t throttle;
     int8_t intake_c;
+    uint8_t fuel;        // PID 0x2F, %
+    int8_t timing_deg;   // PID 0x0E, degrees BTDC
+    uint16_t voltage_mv; // PID 0x42, millivolts
 };
 
 inline int format_live_json(const LivePids& p, char* out, size_t n) {
     return snprintf(out, n,
                     "{\"rpm\":%u,\"speed\":%u,\"coolant\":%d,\"load\":%u,"
-                    "\"maf\":%u.%02u,\"throttle\":%u,\"iat\":%d}",
+                    "\"maf\":%u.%02u,\"throttle\":%u,\"iat\":%d,"
+                    "\"fuel\":%u,\"timing\":%d,\"voltage_mv\":%u}",
                     (unsigned)p.rpm, (unsigned)p.speed, (int)p.coolant,
                     (unsigned)p.load, (unsigned)(p.maf_x100 / 100),
                     (unsigned)(p.maf_x100 % 100), (unsigned)p.throttle,
-                    (int)p.intake_c);
+                    (int)p.intake_c, (unsigned)p.fuel, (int)p.timing_deg,
+                    (unsigned)p.voltage_mv);
 }
 
 // ---- Mode 01 PID 0x01 readiness monitors ----

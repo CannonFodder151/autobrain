@@ -14,6 +14,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-1675)
 - feat(frontend): Ownership Insights report UI + PDF export — readiness score, valuation, trend and TCO cards, sample-data banner, graceful 404/403 gating behind `INSIGHTS_PACK_ENABLED`, PDF export via `GET /vehicles/{id}/insights-pack/export?format=pdf`, plus unit widget tests
 
+## [0.3.349] - 2026-12-25
+
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (`HOUSEHOLDS_ENABLED`)
+
+### Added (AUT-1399)
+- feat(discord): PR created Discord notification workflow — every merged/new PR posts an embed to `#updates` via n8n Discord reporter (#1793)
+
+## [0.3.348] - 2026-12-25
+
+### Fixed (AUT-2093)
+- fix(alembic): unify migration heads into single head `m3rge09` (merge aut402_repair_hints + aut908_db_indexes), resolve repair_hints FK violation on fresh DB by validating authored_by/reviewed_by against users (AUT-2093)
+
 ## [0.3.347] - 2026-12-24
 
 ### Fixed (AUT-328)
@@ -32,6 +45,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-322)
 - chore(mobile): mobile release v0.3.311+253 — `release-mobile.yml` `promote_to_production` flag now promotes the closed-testing release to Google Play production (staged rollout 10% → 50% → 100%); shared changelog entry for mobile GitHub Release (AUT-322)
 
+### Added (AUT-1749)
+- feat(frontend): household multi-vehicle UI — household list/create/pending invites, shared dashboard, member and vehicle management, owner export ZIP, shared vehicle badge, flag-gated home tile (`HOUSEHOLDS_ENABLED`)
+
+### Added (AUT-1399)
+- feat(discord): PR created Discord notification workflow — every merged/new PR posts an embed to `#updates` via n8n Discord reporter (#1793)
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)

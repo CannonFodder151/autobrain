@@ -446,6 +446,11 @@ static void run_trip() {
     if (cfg.vin[0] && g_ev_profile == nullptr) {
         select_ev_profile(cfg.vin);
     }
+    // AUT-748: apply live-stream defaults, then honor the provisioned PID set/rate.
+    live_config_defaults(cfg);
+    uint8_t stream_pids[16];
+    size_t stream_n = parse_live_pids(cfg.live_pids, stream_pids, 16);
+    uint32_t sample_ms = cfg.live_rate_ms ? cfg.live_rate_ms : SAMPLE_MS;
 
     // AUT-441: capture diagnostic snapshots while the ECU is awake.
     if (dtc_read_now()) {
@@ -481,18 +486,35 @@ static void run_trip() {
             int16_t pack_a = (int16_t)(have_ev ? ev_vals[EV_CH_PACK_I] : 0);
             uint8_t ev_mode = have_ev ? classify_ev_mode(rpm_val, pack_a) : 0;
 
-            // AUT-441: extended live PIDs streamed over BLE every sample.
+            // AUT-748: stream the provisioned PID set (defaults if unset) at the
+            // provisioned rate. Each PID that answers is folded into the live
+            // snapshot; non-responders keep their default (zero) value.
             autobrain::LivePids live = {};
             live.rpm = rpm_val;
             live.speed = speed_val;
-            if (have_rpm || have_spd) {
-                uint8_t c_resp[8], l_resp[8], m_resp[8], t_resp[8], i_resp[8];
-                if (pid_request(0x05, c_resp)) live.coolant = pid_coolant(c_resp[2]);
-                if (pid_request(0x04, l_resp)) live.load = pid_load(l_resp[2]);
-                if (pid_request(0x10, m_resp))
-                    live.maf_x100 = pid_maf_x100(m_resp[2], m_resp[3]);
-                if (pid_request(0x11, t_resp)) live.throttle = pid_throttle(t_resp[2]);
-                if (pid_request(0x0F, i_resp)) live.intake_c = pid_intake_temp(i_resp[2]);
+            bool streamed = false;
+            if (stream_n > 0) {
+                for (size_t i = 0; i < stream_n; i++) {
+                    uint8_t pid = stream_pids[i];
+                    uint8_t resp[8];
+                    if (!pid_request(pid, resp)) continue;
+                    streamed = true;
+                    switch (pid) {
+                        case 0x0C: live.rpm = pid_rpm(resp[2], resp[3]); break;
+                        case 0x0D: live.speed = pid_speed(resp[2]); break;
+                        case 0x05: live.coolant = pid_coolant(resp[2]); break;
+                        case 0x04: live.load = pid_load(resp[2]); break;
+                        case 0x10: live.maf_x100 = pid_maf_x100(resp[2], resp[3]); break;
+                        case 0x11: live.throttle = pid_throttle(resp[2]); break;
+                        case 0x0F: live.intake_c = pid_intake_temp(resp[2]); break;
+                        case 0x2F: live.fuel = pid_fuel(resp[2]); break;
+                        case 0x0E: live.timing_deg = pid_timing_deg(resp[2]); break;
+                        case 0x42: live.voltage_mv = pid_voltage_mv(resp[2], resp[3]); break;
+                        default: break;
+                    }
+                }
+            }
+            if (streamed) {
                 char stream[128];
                 autobrain::format_live_json(live, stream, sizeof stream);
                 ble.publishLive(stream);
@@ -540,9 +562,9 @@ static void run_trip() {
 
         // Trip-gating invariant (sleep_heuristics.h): any activity resets the
         // quiet window, so sleep only becomes eligible between trips.
-        quiet = next_quiet(quiet, any, SAMPLE_MS);
+        quiet = next_quiet(quiet, any, sample_ms);
         if (should_sleep(quiet, TRIP_END_MS)) break;  // sustained silence => engine off
-        delay(SAMPLE_MS);
+        delay(sample_ms);
     }
 
     // AUT-2706: classify vehicle type on first trip; persist on WiFi upload.
