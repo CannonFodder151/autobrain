@@ -528,3 +528,5 @@ def condition_fallback(payload: dict) -> dict:
         "confidence": 0.7,
         "model": "rule-based-fallback",
     }
+
+# Deterministic fallbacks mirror ai/app/fallbacks/ (AUT-2081 / AUT-2202 CI re-trigger).
