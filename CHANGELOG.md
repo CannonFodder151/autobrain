@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.355] - 2026-12-25
+
 ### Added (AUT-1677)
 - feat(aut-1677): wire INSIGHTS_PACK_ENABLED env flag across compose tiers + gating tests (PR #2008)
 
