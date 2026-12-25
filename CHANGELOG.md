@@ -11,6 +11,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-2117)
+- feat(frontend): diagnostics/OBD screen one-tap add-to-cart from OBD2 recommendations — recommended parts section with fitment confidence and cart deep link (AUT-2117)
+
+
 ## [0.3.348] - 2026-12-25
 
 ### Fixed (AUT-2093)
