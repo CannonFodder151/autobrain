@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+
+### Added (AUT-1675)
+- feat(frontend): Ownership Insights report UI + PDF export (AUT-405 Phase 1) — web report screen with readiness score/band/confidence/heuristic label, factor rows, valuation estimate range + drivers + market freshness, trend table with 'Not enough history yet' state, TCO totals/monthly spend/12-month forecast + basis + heuristic label + insights, canonical disclaimer, sample-data marker, and PDF download via GET /vehicles/{id}/insights-pack/export?format=pdf. Entry gated behind INSIGHTS_PACK_ENABLED.
 ## [0.3.357] - 2026-12-25
 
 ### Added (AUT-1034)
