@@ -110,6 +110,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - fix(frontend): wrap backend-unreachable screen in MaterialApp so a failed boot probe renders the retry UI instead of crashing with a null-check error
 - test(frontend): capture real App Store screenshots (login + signup) for 6.9/6.7/6.5/5.5 iPhone and 12.9 iPad sizes, with dimension/content verification script
 
+### Fixed (AUT-3813)
+- fix(qa): resolve SEVERITY_RULES NameError in backend AI fallback diagnose_fallback so the rule-based diagnostic fallback no longer crashes; add unit tests covering all rule-based AI fallbacks (diagnostics, service prediction, valuation, mod impact, odometer, receipts, parts guide, condition)
+
 ## [0.3.331] - 2026-12-20
 
 ### Fixed (AUT-1087)
