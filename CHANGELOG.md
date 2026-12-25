@@ -17,6 +17,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed (AUT-2257)
 - fix(alembic): guard hosted-shaped upgrade/downgrade for selected_vehicle_id migration (PR #2172)
 
+### Fixed (AUT-2258)
+- fix(alembic): make vehicle-selection migration idempotent + break sqlite FK cycle via use_alter=True (PR #2181)
+
 ## [0.3.359] - 2026-12-25
 
 ### Fixed (AUT-2306)
