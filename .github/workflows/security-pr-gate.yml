@@ -176,7 +176,7 @@ jobs:
             docker/worker/Dockerfile \
             market-data/Dockerfile; do
             echo "==> trivy config $f"
-            trivy config --severity HIGH,CRITICAL --exit-code 1 "$f" || fail=1
+            "$HOME/.local/bin/trivy" config --severity HIGH,CRITICAL --exit-code 1 "$f" || fail=1
           done
           exit $fail
 
