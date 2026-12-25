@@ -5,12 +5,15 @@ toggle is off, and requires premium entitlement (rev 4). Federation off = the
 feed still works, local builds only.
 """
 
+import html as _html
+import json
 import secrets
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_premium, require_premium_write
@@ -926,4 +929,295 @@ async def flag_build_comment(
         reason=reason,
     ))
     await db.commit()
+
+
+# ---------------------------------------------------------------------------
+# Public SEO / discovery surface (AUT-403-SEO).
+#
+# These routes require no auth: share links and public profiles are meant to
+# be indexed and rendered with Open Graph / Twitter meta tags by crawlers and
+# social scrapers. Only published, opted-in builds surface here (a build only
+# receives a share token when its author creates a share link), so nothing
+# private is exposed. When the social feature is disabled by the admin every
+# route below 403s, matching the rest of the social API.
+# ---------------------------------------------------------------------------
+
+public_router = APIRouter(prefix="/social/public", tags=["social-public"])
+
+_MAX_PAGE = 100
+
+
+def _seo_title(title: str, fallback: str) -> str:
+    return (title or "").strip() or fallback
+
+
+async def _public_build_payload(db: AsyncSession, build: SocialBuild) -> dict:
+    data = await _serialize(db, build, None)
+    vehicle_id = build.vehicle_id
+    data["vehicle_id"] = vehicle_id
+    data["insight_url"] = f"/api/v1/mods/{vehicle_id}/impact" if vehicle_id else None
+    data["share_page_url"] = f"/social/share/{build.share_token}" if build.share_token else None
+    if build.author_user_id:
+        data["profile_url"] = f"/u/{build.author_user_id}"
+    return data
+
+
+def _seo_html(
+    title: str,
+    description: str,
+    image_url: str | None,
+    canonical: str,
+    body: str,
+    extra_head: str = "",
+) -> str:
+    image_meta = (
+        f'<meta property="og:image" content="{_html.escape(image_url, quote=True)}">'
+        f'<meta name="twitter:image" content="{_html.escape(image_url, quote=True)}">'
+        if image_url
+        else ""
+    )
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "@id": canonical,
+        "name": title,
+        "description": description,
+        "url": canonical,
+        "image": image_url,
+        "publisher": {
+            "@type": "Organization",
+            "name": "AutoBrain",
+            "url": "/",
+        },
+    }
+    return (
+        "<!DOCTYPE html>"
+        "<html><head>"
+        "<meta charset='utf-8'>"
+        "<meta name='robots' content='index,follow'>"
+        f"<meta name='description' content='{_html.escape(description, quote=True)}'>"
+        f"<meta property='og:title' content='{_html.escape(title, quote=True)}'>"
+        f"<meta property='og:description' content='{_html.escape(description, quote=True)}'>"
+        f"<meta property='og:type' content='website'>"
+        f"{image_meta}"
+        f"<meta property='og:url' content='{_html.escape(canonical, quote=True)}'>"
+        f"<link rel='canonical' href='{_html.escape(canonical, quote=True)}'>"
+        f"<meta name='twitter:card' content='summary_large_image'>"
+        f"<meta name='twitter:title' content='{_html.escape(title, quote=True)}'>"
+        f"<meta name='twitter:description' content='{_html.escape(description, quote=True)}'>"
+        f"{extra_head}"
+        f"<script type='application/ld+json'>{json.dumps(ld, ensure_ascii=False)}</script>"
+        f"<title>{_html.escape(title, quote=True)} — AutoBrain Community Garage</title>"
+        "</head>"
+        f"<body>{body}</body></html>"
+    )
+
+
+@public_router.get("/share/{token}", response_class=HTMLResponse)
+async def public_share_page(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> HTMLResponse:
+    """Public share page with Open Graph meta tags (no auth)."""
+    build = await db.scalar(
+        select(SocialBuild).where(SocialBuild.share_token == token)
+    )
+    if not build or build.status != "published":
+        raise HTTPException(status_code=404, detail="Build not found")
+    payload = await _public_build_payload(db, build)
+    title = _seo_title(
+        build.title, f"Shared build by {payload['author_display_name']}"
+    )
+    description = build.caption or (
+        f"A shared build by {payload['author_display_name']} "
+        f"from {payload['server_name'] or 'AutoBrain'}"
+    )
+    image_url = payload.get("photos", [None])[0] if payload.get("photos") else None
+    insight_link = (
+        f'<p><a href="{payload["insight_url"]}">Mod-impact insights</a></p>'
+        if payload.get("insight_url")
+        else ""
+    )
+    byline = f"By {_html.escape(payload['author_display_name'], quote=True)}"
+    if payload["server_name"]:
+        byline += f" from {_html.escape(payload['server_name'], quote=True)}"
+    body = (
+        f"<h1>{_html.escape(title, quote=True)}</h1>"
+        f"<p>{_html.escape(description, quote=True)}</p>"
+        f"<p>{byline}</p>"
+        f"<p><a href='{payload['share_page_url']}'>View shared build</a></p>"
+        f"{insight_link}"
+        f"<p>{payload['like_count']} likes · {payload['comment_count']} comments</p>"
+    )
+    return HTMLResponse(
+        content=_seo_html(title, description, image_url, payload["share_page_url"], body),
+        status_code=200,
+    )
+
+
+@public_router.get("/share/{token}/json")
+async def public_share_json(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> dict:
+    """Public share payload for crawlers/scrapers (no auth)."""
+    build = await db.scalar(
+        select(SocialBuild).where(SocialBuild.share_token == token)
+    )
+    if not build or build.status != "published":
+        raise HTTPException(status_code=404, detail="Build not found")
+    return await _public_build_payload(db, build)
+
+
+@public_router.get("/profile/{user_id}", response_class=HTMLResponse)
+async def public_profile_page(
+    user_id: str,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> HTMLResponse:
+    """Public profile page listing a user's published builds (no auth)."""
+    rows = await db.scalars(
+        select(SocialBuild)
+        .where(
+            SocialBuild.author_user_id == user_id,
+            SocialBuild.status == "published",
+        )
+        .order_by(desc(SocialBuild.created_at))
+        .limit(20)
+    )
+    builds = list(rows)
+    if not builds:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    user = await db.get(User, user_id)
+    display_name = user.display_name if user else "Unknown"
+    server_name = builds[0].server_name
+    title = f"{display_name}'s Community Garage"
+    description = f"Shared builds by {display_name}" + (
+        f" from {server_name}" if server_name else ""
+    )
+    image_url = None
+    first = await _public_build_payload(db, builds[0])
+    if first.get("photos"):
+        image_url = first["photos"][0]
+    payloads = [await _public_build_payload(db, b) for b in builds]
+    items = "".join(
+        f"<li><a href='{p['share_page_url']}'>{_html.escape(p['title'] or 'Untitled build', quote=True)}</a></li>"
+        for p in payloads
+        if p.get("share_page_url")
+    )
+    body = (
+        f"<h1>{_html.escape(title, quote=True)}</h1>"
+        f"<p>{_html.escape(description, quote=True)}</p>"
+        f"<ul>{items}</ul>"
+    )
+    return HTMLResponse(
+        content=_seo_html(
+            title, description, image_url, f"/u/{user_id}", body,
+            extra_head=f"<meta property='og:site_name' content='AutoBrain Community Garage'>",
+        ),
+        status_code=200,
+    )
+
+
+@public_router.get("/profile/{user_id}/json")
+async def public_profile_json(
+    user_id: str,
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> dict:
+    """Public profile payload for crawlers/scrapers (no auth)."""
+    rows = await db.scalars(
+        select(SocialBuild)
+        .where(
+            SocialBuild.author_user_id == user_id,
+            SocialBuild.status == "published",
+        )
+        .order_by(desc(SocialBuild.created_at))
+        .limit(20)
+    )
+    builds = list(rows)
+    if not builds:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    user = await db.get(User, user_id)
+    return {
+        "user_id": user_id,
+        "display_name": user.display_name if user else "Unknown",
+        "server_name": builds[0].server_name,
+        "build_count": len(builds),
+        "builds": [await _public_build_payload(db, b) for b in builds],
+    }
+
+
+@public_router.get("/discover")
+async def discover(
+    limit: int = Query(default=20, ge=1, le=_MAX_PAGE),
+    cursor: str | None = Query(default=None, max_length=64),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> dict:
+    """Public discovery feed hook: recent published builds (no auth)."""
+    stmt = (
+        select(SocialBuild)
+        .where(SocialBuild.status == "published")
+        .order_by(desc(SocialBuild.created_at))
+        .limit(limit)
+    )
+    if cursor:
+        try:
+            when = datetime.fromisoformat(cursor)
+        except ValueError:
+            when = None
+        if when is not None:
+            stmt = stmt.where(SocialBuild.created_at < when)
+    rows = await db.scalars(stmt)
+    items = [await _public_build_payload(db, b) for b in rows]
+    next_cursor = items[-1]["created_at"] if len(items) == limit else None
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@public_router.get("/sitemap.xml", response_class=Response)
+async def sitemap(
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_social_feature),
+) -> Response:
+    """XML sitemap of discoverable share pages and public profiles."""
+    tokens = await db.scalars(
+        select(SocialBuild.share_token)
+        .where(
+            SocialBuild.status == "published",
+            SocialBuild.share_token.is_not(None),
+        )
+        .limit(2000)
+    )
+    user_ids = await db.scalars(
+        select(SocialBuild.author_user_id)
+        .where(
+            SocialBuild.status == "published",
+            SocialBuild.author_user_id.is_not(None),
+        )
+        .distinct()
+        .limit(500)
+    )
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>"]
+    for token in tokens:
+        lines.append(
+            f"  <url><loc>/social/share/{token}</loc><changefreq>monthly</changefreq></url>"
+        )
+    for user_id in user_ids:
+        lines.append(
+            f"  <url><loc>/u/{user_id}</loc><changefreq>monthly</changefreq></url>"
+        )
+    lines.append("</urlset>")
+    return Response(content="\n".join(lines), media_type="application/xml", status_code=200)
+
+
+@public_router.get("/robots.txt", response_class=PlainTextResponse)
+async def robots_txt() -> PlainTextResponse:
+    """Robots guidance pointing crawlers at the public sitemap."""
+    return PlainTextResponse(
+        content="User-agent: *\nAllow: /social/share/\nAllow: /u/\nSitemap: /sitemap.xml\n",
+        status_code=200,
+    )
     return {"message": "Flag submitted for review"}
