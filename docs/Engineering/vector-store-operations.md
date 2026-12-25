@@ -3,7 +3,7 @@
 Runbook for the pgvector store: what exists today, the `halfvec` target, the
 regulatory corpus backfill, and how to upgrade the embedding model.
 
-Companion to [vector.md](./vector.md) (schema reference for the user-data
+Companion to [vector.md](./ai/vector.md) (schema reference for the user-data
 embeddings). This doc covers **operations and the target design**.
 
 > AUT-3927 marked this doc delivered, but it was never committed. Restored under
