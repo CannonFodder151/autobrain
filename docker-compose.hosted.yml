@@ -139,7 +139,7 @@ services:
     # unusable on EP5. pgsty/minio mirrors the official layout (minio + mc as
     # mcli, /bin/sh) and its arm64 manifest carries genuine aarch64 binaries.
     # Release RELEASE.2026-08-04T00-00-00Z; multi-arch index digest below.
-    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    image: ${MINIO_IMAGE:-pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372}
     restart: unless-stopped
     # AUT-1242-C2: bucket init folded into the server entrypoint to drop the
     # one-shot minio-init sidecar. Start minio in the background, wait for it
