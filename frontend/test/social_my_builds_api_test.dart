@@ -86,4 +86,22 @@ void main() {
     await SocialApi(api).updatePost('b1', caption: '');
     expect(api.lastBody, {'caption': ''});
   });
+
+  test('setBuildStatus PATCHes status (publish/unpublish)', () async {
+    final api = _FakeApi()
+      ..response = {'id': 'b1', 'status': 'hidden'};
+    final social = SocialApi(api);
+    final updated = await social.setBuildStatus('b1', false);
+    expect(api.requests, ['PATCH /social/posts/b1']);
+    expect(api.lastBody, {'status': 'hidden'});
+    expect(updated.status, 'hidden');
+    expect(updated.isPublished, isFalse);
+  });
+
+  test('setBuildStatus publish sets status published', () async {
+    final api = _FakeApi()..response = {'id': 'b1', 'status': 'published'};
+    final updated = await SocialApi(api).setBuildStatus('b1', true);
+    expect(api.lastBody, {'status': 'published'});
+    expect(updated.isPublished, isTrue);
+  });
 }
