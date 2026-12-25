@@ -840,14 +840,20 @@ async def delete_post(
     exists (PW-8).
     """
     build = await db.get(SocialBuild, post_id)
-    if build is None or build.origin == "remote":
+    if build is None:
         raise HTTPException(status_code=404, detail="Post not found")
     is_author = build.author_user_id == user.id
-    if not is_author:
-        if user.role != "admin":
-            raise HTTPException(status_code=404, detail="Post not found")
-        # Admins remove published builds from community pages only.
+    if is_author:
+        # Authors may unshare their own builds (published or hidden).
+        pass
+    elif user.role == "admin":
+        # Admins remove published builds (local or federated copy) from community
+        # pages only (AUT-902); hidden builds stay author-only.
         build = await _get_published(db, post_id)
+        if build is None:
+            raise HTTPException(status_code=404, detail="Post not found")
+    else:
+        raise HTTPException(status_code=404, detail="Post not found")
     origin = build.origin
     await _tombstone_removed_build(db, build)
     # Bulk deletes/update run immediately, so every child row is gone before the
