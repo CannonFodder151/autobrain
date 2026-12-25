@@ -11,6 +11,8 @@ from app.services.ownership import (
     effective_feature_owner,
     get_accessible_vehicle,
     get_owned_vehicle,
+    resolve_active_vehicle,
+    set_selected_vehicle,
     sync_odometer_from_fuel,
 )
 from app.core.logging import get_logger
@@ -26,6 +28,7 @@ from app.schemas.vehicle import (
     TimelineEventOut,
     VehicleCreate,
     VehicleOut,
+    VehicleSelect,
     VehicleUpdate,
 )
 from app.schemas.valuation import ValuationRequest, ValuationResponse
@@ -208,6 +211,34 @@ async def create_vehicle(
     await db.commit()
     await db.refresh(vehicle)
     return vehicle
+
+
+@router.get("/selected", response_model=VehicleOut)
+async def get_selected(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Vehicle:
+    """Resolve and return the user's active vehicle (selected → primary → first)."""
+    vehicle = await resolve_active_vehicle(db, user)
+    if vehicle is None:
+        raise HTTPException(status_code=404, detail="No vehicle available")
+    return await sync_odometer_from_fuel(db, vehicle)
+
+
+@router.patch("/selected", response_model=VehicleOut)
+async def patch_selected(
+    payload: VehicleSelect,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_write),
+) -> Vehicle:
+    """Set or clear the user's selected vehicle (vehicle-selection context)."""
+    vehicle = await set_selected_vehicle(db, user, payload.vehicle_id)
+    if vehicle is None:
+        # Cleared selection — resolve fallback so app always has a context.
+        vehicle = await resolve_active_vehicle(db, user)
+    if vehicle is None:
+        raise HTTPException(status_code=404, detail="No vehicle available")
+    return await sync_odometer_from_fuel(db, vehicle)
 
 
 @router.get("/{vehicle_id}", response_model=VehicleOut)
