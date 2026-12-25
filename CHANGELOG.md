@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-2081)
+- fix(backend): resolve backend ai_fallbacks CI test collection failure by correcting estimate_value_fallback import and predict_service assertions (AUT-2081)
+
 ## [0.3.355] - 2026-12-25
 
 ### Added (AUT-1677)
