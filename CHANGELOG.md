@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.351] - 2026-12-25
+
 ### Added (AUT-2155)
 - feat(frontend): Community Garage build-sheet publish/unpublish UI with opt-in field gating (share scope) + share link generation in the build editor; author can hide a build from the feed while keeping it editable
 
