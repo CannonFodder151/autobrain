@@ -29,6 +29,55 @@ inline uint8_t pid_throttle(uint8_t a) {
     return (uint8_t)((uint16_t)a * 100 / 255);
 }
 
+// Fuel level PID 0x2F: value = A * 100 / 255 % (PHEV).
+inline uint8_t pid_fuel(uint8_t a) {
+    return (uint8_t)((uint16_t)a * 100 / 255);
+}
+
+// Timing advance PID 0x0E: value = (A - 128) degrees BTDC, signed.
+inline int8_t pid_timing_deg(uint8_t a) {
+    return (int8_t)(a - 128);
+}
+
+// Control module voltage PID 0x42: value = (A*256 + B) / 1000 V,
+// returned as integer millivolts so the BLE JSON stays exact.
+inline uint16_t pid_voltage_mv(uint8_t a, uint8_t b) {
+    return (uint16_t)(((uint16_t)a << 8) | b);
+}
+
+// Parse a CSV of hex PIDs ("0C,0D,05,42") into out, capped at max. Returns
+// the count written. Empty/whitespace-only input yields 0 (caller applies
+// the default PID set). Pure, host-testable.
+inline size_t parse_live_pids(const char* csv, uint8_t* out, size_t max) {
+    if (!out || max == 0) return 0;
+    size_t n = 0;
+    if (csv) {
+        char tmp[16];
+        size_t ti = 0;
+        auto flush = [&]() -> bool {
+            if (ti == 0) return true;
+            tmp[ti] = '\0';
+            char* end = nullptr;
+            unsigned long v = strtoul(tmp, &end, 16);
+            if (end != tmp + ti || v > 0xFF) return false;  // invalid hex / range
+            if (n < max) out[n++] = (uint8_t)v;
+            ti = 0;
+            return true;
+        };
+        for (const char* p = csv; ; ++p) {
+            char c = *p;
+            if (c == '\0' || c == ',' || c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                if (!flush()) return n;
+                if (c == '\0') break;
+            } else if (ti < sizeof(tmp) - 1) {
+                tmp[ti++] = c;
+            }
+        }
+    }
+    return n;
+}
+
+
 // Build a mode-01 single-PID CAN request frame (11-bit id 0x7DF).
 inline void build_pid_request(uint8_t frame[8], uint8_t pid) {
     memset(frame, 0, 8);
