@@ -158,6 +158,8 @@ class Settings(BaseSettings):
     # External providers (optional)
     REGO_LOOKUP_URL: str = ""
     REGO_LOOKUP_API_KEY: str = ""
+    VIN_LOOKUP_URL: str = ""
+    VIN_LOOKUP_API_KEY: str = ""
     MARKET_DATA_URL: str = ""
     MARKET_DATA_API_KEY: str = ""
 
