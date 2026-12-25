@@ -93,7 +93,7 @@ async def _out(db: AsyncSession, household: Household) -> dict:
 
 async def add_vehicle_to_household(
     db: AsyncSession, household: Household, user: User, vehicle_id: str
-) -> dict:
+) -> Household:
     await _require_owner(db, household, user.id)
     vehicle = await db.get(Vehicle, vehicle_id)
     if not vehicle or vehicle.user_id != user.id:
@@ -109,7 +109,7 @@ async def add_vehicle_to_household(
     link = HouseholdVehicle(household_id=household.id, vehicle_id=vehicle_id)
     db.add(link)
     await db.commit()
-    return await _out(db, household)
+    return household
 
 
 async def remove_vehicle_from_household(
