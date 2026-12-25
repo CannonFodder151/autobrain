@@ -12,7 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.fuel import FuelLog
 from app.models.mod import Modification
 from app.models.service import ServiceRecord
-from app.schemas.analytics import AnalyticsResponse, CostForecast, MonthlySpend, SpendSummary
+from app.schemas.analytics import (
+    AnalyticsResponse,
+    CostForecast,
+    HouseholdDashboardResponse,
+    MonthlySpend,
+    SpendSummary,
+)
 
 
 async def load_vehicle_tco_rows(db: AsyncSession, vehicle_id: str) -> tuple[list, list, list, list]:
@@ -137,3 +143,70 @@ def _insights(fuel, services, mods, tco, total_km) -> list[str]:
     if not out:
         out.append("Add fuel and service records to unlock AI insights.")
     return out
+
+
+async def compute_household_analytics(
+    db: AsyncSession, vehicle_ids: list[str]
+) -> HouseholdDashboardResponse:
+    """Aggregate TCO/fuel/service/mod totals across a household's vehicles.
+
+    Dashboard totals equal the sum of per-vehicle analytics (all-time) for the
+    same vehicle set, so the household view is exactly the fleet roll-up and
+    matches ``GET /vehicles/{id}/analytics`` summed across vehicles.
+    """
+    totals = {
+        "fuel_total": 0.0,
+        "service_total": 0.0,
+        "mod_total": 0.0,
+        "parts_total": 0.0,
+        "total_cost_of_ownership": 0.0,
+        "total_km_tracked": 0.0,
+        "count_fuel": 0,
+        "count_services": 0,
+        "count_mods": 0,
+    }
+    monthly: dict[str, dict] = {}
+
+    for vehicle_id in vehicle_ids:
+        data = await compute_analytics(db, vehicle_id)
+        s = data.summary
+        totals["fuel_total"] += s.fuel_total
+        totals["service_total"] += s.service_total
+        totals["mod_total"] += s.mod_total
+        totals["parts_total"] += s.parts_total
+        totals["total_cost_of_ownership"] += s.total_cost_of_ownership
+        totals["total_km_tracked"] += s.total_km_tracked or 0.0
+        totals["count_fuel"] += s.count_fuel
+        totals["count_services"] += s.count_services
+        totals["count_mods"] += s.count_mods
+        for bucket in data.monthly:
+            m = monthly.setdefault(
+                bucket.month, {"fuel": 0.0, "service": 0.0, "mod": 0.0}
+            )
+            m["fuel"] += bucket.fuel
+            m["service"] += bucket.service
+            m["mod"] += bucket.mod
+
+    monthly_list = [
+        MonthlySpend(month=k, **v) for k, v in sorted(monthly.items())
+    ]
+
+    total_km = totals["total_km_tracked"]
+    tco = totals["total_cost_of_ownership"]
+
+    return HouseholdDashboardResponse(
+        totals=SpendSummary(
+            fuel_total=round(totals["fuel_total"], 2),
+            service_total=round(totals["service_total"], 2),
+            mod_total=round(totals["mod_total"], 2),
+            parts_total=round(totals["parts_total"], 2),
+            total_cost_of_ownership=round(tco, 2),
+            cost_per_km=round(tco / total_km, 4) if total_km > 0 else None,
+            total_km_tracked=round(total_km, 1),
+            count_fuel=totals["count_fuel"],
+            count_services=totals["count_services"],
+            count_mods=totals["count_mods"],
+        ),
+        monthly=monthly_list,
+        vehicle_count=len(vehicle_ids),
+    )
