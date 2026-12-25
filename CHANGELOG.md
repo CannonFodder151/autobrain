@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.359] - 2026-12-25
+
 ### Fixed (AUT-2306)
 - fix(backend): return Household object from add_vehicle_to_household instead of _out dict, resolving 'dict object has no attribute id' in test_household_crud_end_to_end (PR #2221)
 
