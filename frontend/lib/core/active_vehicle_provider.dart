@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/models.dart';
 import '../core/auth_state.dart';
+import '../core/api_client.dart';
 
 class ActiveVehicleProvider extends ChangeNotifier {
   ActiveVehicleProvider({required this.auth});
@@ -56,4 +57,4 @@ class ActiveVehicleProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-"
+
