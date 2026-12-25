@@ -11,6 +11,14 @@ path = ".gitleaks-default.toml"
 
 [allowlist]
 description = "AutoBrain known non-secret fixtures/examples (AUT-1746)."
+# Historical commits that leaked a secret which has since been removed/rotated.
+# gitleaks scans all refs (workflow_dispatch), so pre-existing historical
+# leaks must be allowlisted by commit to keep CI green. Tracked in AUT-2142.
+commits = [
+    # discord_poster.js:10 hardcoded DB_PASSWORD (commit 2baed55a) — removed
+    # in 8b59f7b6 (env-var read); secret superseded. AUT-2142.
+    "2baed55a1e12f68641703e1d3265a7f9c091bf0b",
+]
 # Go's regexp.Match is unanchored, so these match anywhere in the path.
 paths = [
     # Docs contain example/illustrative tokens in API walkthroughs.
@@ -29,4 +37,6 @@ regexes = [
     '''6E400004-B5A3-F393-E0A9-E50E24DCCA9E''',
     # BLE GATT topic string used in the OBD recorder (not a secret).
     '''obd\.trip\.pending\.v1''',
+    # Frontend feature-flag name (not a secret). AUT-1931/AUT-2142.
+    '''diagnostics_v2''',
 ]
