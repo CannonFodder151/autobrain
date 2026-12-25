@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-2258)
+- fix(alembic): make vehicle-selection migration idempotent + break sqlite FK cycle via use_alter=True (PR #2181)
+
 ## [0.3.347] - 2026-12-24
 
 ### Fixed (AUT-328)
