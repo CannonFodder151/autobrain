@@ -325,8 +325,7 @@ async def add_recommended_part_to_cart(
     part = Part(
         vehicle_id=vehicle_id,
         name=payload.name,
-        part_number=payload.part_number,
-        sku=payload.sku,
+        sku=payload.sku or payload.part_number,
         category=payload.category,
         quantity=payload.quantity,
         unit_cost=payload.estimated_cost or 0.0,
