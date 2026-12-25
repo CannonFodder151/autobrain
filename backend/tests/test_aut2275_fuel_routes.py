@@ -47,7 +47,6 @@ async def _world() -> dict:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_list_fuel_empty() -> None:
     world = await _world()
     c = world["client"]
@@ -62,7 +61,6 @@ async def test_list_fuel_empty() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_add_and_list_fuel() -> None:
     world = await _world()
     c = world["client"]
@@ -90,7 +88,6 @@ async def test_add_and_list_fuel() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_add_fuel_with_fy_filter() -> None:
     world = await _world()
     c = world["client"]
@@ -115,7 +112,6 @@ async def test_add_fuel_with_fy_filter() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_update_fuel() -> None:
     world = await _world()
     c = world["client"]
@@ -152,7 +148,6 @@ async def test_update_fuel() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_update_fuel_rejects_nonpositive_odometer() -> None:
     world = await _world()
     c = world["client"]
@@ -178,7 +173,6 @@ async def test_update_fuel_rejects_nonpositive_odometer() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_delete_fuel() -> None:
     world = await _world()
     c = world["client"]
@@ -204,7 +198,6 @@ async def test_delete_fuel() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_fuel_stats() -> None:
     world = await _world()
     c = world["client"]
@@ -229,7 +222,6 @@ async def test_fuel_stats() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_export_fuel_csv() -> None:
     world = await _world()
     c = world["client"]
@@ -255,7 +247,6 @@ async def test_export_fuel_csv() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_upload_fuel_receipt() -> None:
     world = await _world()
     c = world["client"]
@@ -278,7 +269,6 @@ async def test_upload_fuel_receipt() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_seven_eleven_prices() -> None:
     # Stub the network fetch so no external call is made.
     import app.services.fuel_prices as fp_svc
@@ -306,7 +296,6 @@ async def test_seven_eleven_prices() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="requires PostgreSQL - pre-existing CI issue")
 async def test_unauthorized_rejected() -> None:
     world = await _world()
     c = world["client"]
