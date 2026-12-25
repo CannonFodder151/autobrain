@@ -120,7 +120,7 @@ async def test_select_and_clear_persist_on_user():
             assert body["id"] == world.vehicle_id
 
             # /me surfaces selected_vehicle_id
-            resp = await client.get("/api/v1/me", headers=_auth(world))
+            resp = await client.get("/api/v1/auth/me", headers=_auth(world))
             assert resp.status_code == 200, resp.text
             assert resp.json()["selected_vehicle_id"] == world.vehicle_id
 
