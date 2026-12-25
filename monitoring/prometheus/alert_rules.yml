@@ -77,3 +77,21 @@ groups:
         annotations:
           summary: "Minio unreachable"
           description: "TCP probe to minio:9000 failed for 2 minutes."
+
+      - alert: BackendHTTPErrorRate
+        expr: 1 - avg by (instance) (rate(probe_success{job="blackbox"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High backend HTTP error rate on {{ $labels.instance }}"
+          description: "More than 5% of backend health probes failed over 5 minutes (current {{ $value | printf \"%.1f%%\" }}%)."
+
+      - alert: BackendHTTPErrorRateCritical
+        expr: 1 - avg by (instance) (rate(probe_success{job="blackbox"}[5m])) > 0.25
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical backend HTTP error rate on {{ $labels.instance }}"
+          description: "More than 25% of backend health probes failed over 5 minutes (current {{ $value | printf \"%.1f%%\" }}%)."

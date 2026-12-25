@@ -1,0 +1,20 @@
+# AutoBrain Hosted — Alertmanager config (AUT-2152)
+# Routes Prometheus alerts to Discord #ops via webhook.
+# The Discord webhook URL is substituted from the `discord_ops_webhook` secret
+# at deploy time (see scripts/seed-secrets.sh); do not commit a real URL.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: discord-ops
+  group_by: ['alertname', 'instance']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: discord-ops
+    webhook_configs:
+      - url: '__DISCORD_OPS_WEBHOOK__'
+        send_resolved: true

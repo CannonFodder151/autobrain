@@ -577,6 +577,22 @@ services:
       default:
         ipv4_address: 172.18.0.103
 
+  # AUT-2152: Alertmanager routes Prometheus alerts to Discord #ops.
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9093:9093"
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - /data/autobrain/monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    networks:
+      default:
+        ipv4_address: 172.18.0.104
+
 volumes:
   # AUT-1552: EP5's live data lives in the pre-existing volumes below. Keep
   # them external + named so a stack sync never creates empty project-prefixed
@@ -588,6 +604,7 @@ volumes:
   minio-data:
   prometheus-data:
   grafana-data:
+  alertmanager-data:
   hub-data:
     external: true
     name: hub_data

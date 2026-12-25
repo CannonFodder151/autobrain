@@ -52,6 +52,16 @@ In `monitoring/prometheus/alert_rules.yml`:
   `HighDiskUsage` (<10% on `/` 5m), `NodeDown` (node_exporter unreachable).
 - **Service health**: `BackendDown` (probe failed 2m), `PostgresDown`,
   `RedisDown`, `MinioDown` (TCP probes failed 2m).
+- **HTTP error rate** (AUT-2152): `BackendHTTPErrorRate` (>5% probes
+  failed 5m, warning), `BackendHTTPErrorRateCritical` (>25%, critical).
+
+### Alerting routing (AUT-2152)
+
+Prometheus alerts are routed through Alertmanager to the Discord `#ops`
+channel. Alertmanager runs in the hosted compose stack (port 9093, bound to
+127.0.0.1). Seed `monitoring/alertmanager/alertmanager.yml` on the host and
+store the Discord webhook as `/data/autobrain/secrets/discord_ops_webhook`
+(Alertmanager config references it via `__DISCORD_OPS_WEBHOOK__`).
 
 ### Host seeding
 
