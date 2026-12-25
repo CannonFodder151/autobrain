@@ -1,6 +1,7 @@
 """ORM models. Imported for Alembic autogenerate and app wiring."""
 
 from app.models.user import User
+from app.models.vass import VASCheck, VASRule
 from app.models.device import Device
 from app.models.dongle_firmware import DongleFirmware, DongleInstalledFirmware
 from app.models.vehicle import Vehicle, VehicleEvent

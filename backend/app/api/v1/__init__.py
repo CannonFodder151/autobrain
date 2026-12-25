@@ -36,6 +36,7 @@ from app.api.v1 import (
     social,
     valuation,
     vehicles,
+    vass,
 )
 
 api_router = APIRouter()
@@ -61,6 +62,7 @@ api_router.include_router(mods.router)
 api_router.include_router(receipts.router)
 api_router.include_router(parts.router)
 api_router.include_router(valuation.router)
+api_router.include_router(vass.router)
 api_router.include_router(advisor.router)
 api_router.include_router(analytics.router)
 api_router.include_router(insights_pack.router)
