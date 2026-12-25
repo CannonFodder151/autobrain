@@ -24,20 +24,50 @@ badges per service, per environment:
 
 ## Metrics / dashboards
 
-Deploy Prometheus + Grafana, or use the Docker healthchecks with a simple
-uptime monitor:
+Prometheus + Grafana are configured in the hosted stack (AUT-1854). The
+`monitoring/` directory holds all config; it is bind-mounted from
+`/data/autobrain/monitoring` on the Oracle VM host and must be seeded before
+the stack comes up (same pattern as secrets via `scripts/seed-secrets.sh`).
+Ports are bound to `127.0.0.1` only — external access goes through
+nginx-proxy-manager + Cloudflare.
 
 | Signal | Source |
 |--------|--------|
-| Uptime / restarts | `docker ps`, Portainer container list |
-| Health | Portainer healthcheck badges; `curl /health` per tier |
+| Uptime / restarts | `docker ps`, Portainer container list, Prometheus `up` |
+| Health | Portainer healthcheck badges; `curl /health` per tier; blackbox probe |
 | API errors | backend JSON logs (grep `"level":"error"`) |
+| CPU / memory / disk | node_exporter (host) + Grafana dashboard |
+| Service health | blackbox_exporter probes (backend HTTP /health, postgres/redis/minio TCP) |
 | Router status | `GET http://ai:8001/health` → `router_enabled` |
 | OCR failures | `ocr_status=failed` in receipts |
 | Queue depth | Celery `inspect active`, Redis `llen` on broker queues |
-| Disk | `df -h` (backups + MinIO grow fastest) |
 | AI fallback rate | Log grep for `router_unreachable_using_fallback` (indicates router down; system works via fallbacks) |
 | Backup health | `backup` web GUI (port 8080) health/stats; email alerts on failure/corruption |
+
+### Alert rules (AUT-1854)
+
+In `monitoring/prometheus/alert_rules.yml`:
+
+- **Host**: `HighCPUUsage` (>80% 5m), `HighMemoryUsage` (>85% 5m),
+  `HighDiskUsage` (<10% on `/` 5m), `NodeDown` (node_exporter unreachable).
+- **Service health**: `BackendDown` (probe failed 2m), `PostgresDown`,
+  `RedisDown`, `MinioDown` (TCP probes failed 2m).
+
+### Host seeding
+
+Before the first deploy with monitoring enabled, seed the config + secrets on
+the Oracle VM host:
+
+```bash
+# Copy monitoring configs from the repo to the host
+scp -r monitoring/* administrator@10.0.3.39:/data/autobrain/monitoring/
+
+# Generate the Grafana admin password and store as a Paperclip secret
+# (file: /data/autobrain/secrets/grafana_admin_password)
+```
+
+Then sync the updated compose into the Portainer stack (see
+`scripts/sync-compose-to-portainer.py`).
 
 ## Alerting
 
