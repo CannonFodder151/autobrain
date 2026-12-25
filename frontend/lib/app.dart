@@ -17,6 +17,10 @@ import 'screens/auth/signup_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/households/household_invite_screen.dart';
 import 'screens/settings/license_screen.dart';
+import 'screens/rego/rego_lookup_screen.dart';
+import 'screens/garage/garage_screen.dart';
+import 'screens/settings/settings_screen.dart';
+import 'screens/vehicles/vehicle_list_screen.dart';
 
 class AutoBrainApp extends StatefulWidget {
   const AutoBrainApp({super.key});
@@ -152,6 +156,16 @@ class _AutoBrainAppState extends State<AutoBrainApp> {
       home = const ServerSetupScreen();
     } else if (forcedScreen == 'login') {
       home = const LoginScreen();
+    } else if (forcedScreen == 'signup') {
+      home = const SignupScreen();
+    } else if (forcedScreen == 'rego') {
+      home = const RegoLookupScreen();
+    } else if (forcedScreen == 'settings') {
+      home = const SettingsScreen();
+    } else if (forcedScreen == 'vehicles') {
+      home = const VehicleListScreen();
+    } else if (forcedScreen == 'garage') {
+      home = const GarageScreen();
     }
 
     return MaterialApp(

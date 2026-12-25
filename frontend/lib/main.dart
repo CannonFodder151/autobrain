@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'core/auth_state.dart';
+import 'core/active_vehicle_provider.dart';
 import 'core/config.dart';
 import 'core/connectivity_service.dart';
 import 'core/misconfigured_backend_screen.dart';
@@ -26,8 +27,15 @@ void main() async {
   await AppConfig.validate();
   final bootError = AppConfig.lastValidationOk == false;
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AuthState(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthState()),
+        ChangeNotifierProxyProvider<AuthState, ActiveVehicleProvider>(
+          create: (ctx) => ActiveVehicleProvider(auth: ctx.read<AuthState>()),
+          update: (_, auth, provider) =>
+              provider ??= ActiveVehicleProvider(auth: auth),
+        ),
+      ],
       child: bootError
           ? const MaterialApp(home: MisconfiguredBackendScreen())
           : const AutoBrainApp(),
