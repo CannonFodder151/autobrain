@@ -12,6 +12,7 @@ Operational runbooks for common and critical operations.
 | [secret-rotation.md](./secret-rotation.md) | Rotate secrets (JWT, API keys, passwords, database) |
 | [health-check.md](./health-check.md) | Service health verification and troubleshooting |
 | [incident-response.md](./incident-response.md) | Incident classification, escalation, and resolution |
+| [upgrade-instance.md](./upgrade-instance.md) | Single-tier/hotfix upgrade with verification + rollback |
 
 ## Adding a Runbook
 
