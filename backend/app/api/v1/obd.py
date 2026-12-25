@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import authenticate_ws, get_current_user, require_write
 from app.db.session import get_db
 from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
+from app.models.part import Part
 from app.models.user import User
 from app.models.vehicle import Vehicle
 from app.schemas.obd import (
@@ -31,21 +32,26 @@ from app.schemas.obd import (
     LiveSamplesIn,
     Mode6ItemIn,
     Mode6Out,
+    AddToCartOut,
+    AddToCartRequest,
     ObdClearedCode,
     ObdClearOut,
     ObdCodeCreate,
     ObdCodeOut,
     ObdCodesReadRequest,
     ObdCodeUpdate,
+    ObdRecommendationsOut,
     ObdSessionOut,
     ObdSettingsOut,
     ObdVinRequest,
+    PartRecommendation,
     ReadinessIn,
     ReadinessOut,
 )
 from app.schemas.vehicle import VehicleOut
 from app.services.obd_dtc import describe_dtc, normalize_dtc
 from app.services.ownership import get_accessible_vehicle
+from app.services.parts_recommendation import recommend_parts_for_codes
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/obd", tags=["obd"])
 
@@ -257,6 +263,97 @@ async def clear_codes(
     _require_obd(user, vehicle)
     await db.execute(delete(ObdCode).where(ObdCode.vehicle_id == vehicle_id))
     await db.commit()
+
+
+# --- Parts recommendations ---
+
+
+@router.get("/recommendations", response_model=ObdRecommendationsOut)
+async def obd_recommendations(
+    vehicle_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ObdRecommendationsOut:
+    """Map the vehicle's unresolved OBD fault codes to replacement parts.
+
+    Each part carries a fitment confidence derived from the vehicle's VIN /
+    YMM / engine so the shop knows how confidently a part fits before it's
+    added to cart.
+    """
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    codes = list(
+        (await db.scalars(
+            select(ObdCode.code).where(ObdCode.vehicle_id == vehicle_id)
+        )).all()
+    )
+    recs = recommend_parts_for_codes(
+        codes,
+        {
+            "vin": vehicle.vin,
+            "make": vehicle.make,
+            "model": vehicle.model,
+            "year": vehicle.year,
+            "engine": vehicle.engine,
+        },
+    )
+    if recs:
+        basis = recs[0]["fitment_basis"]
+        reason = recs[0]["fitment_reason"]
+    else:
+        basis, reason = _fitment_basis(vehicle)
+    return ObdRecommendationsOut(
+        vehicle_id=vehicle_id,
+        recommendations=[PartRecommendation(**r) for r in recs],
+        fitment_basis=basis,
+        fitment_reason=reason,
+    )
+
+
+@router.post("/recommendations/add-to-cart", response_model=AddToCartOut, status_code=201)
+async def add_recommended_part_to_cart(
+    vehicle_id: str,
+    payload: AddToCartRequest,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_write),
+) -> AddToCartOut:
+    """One-tap add-to-cart for a recommended replacement part.
+
+    Persists the part to the vehicle's parts inventory (the shopping cart) and
+    returns a deep-link URL the diagnostics screen can open.
+    """
+    await get_accessible_vehicle(db, vehicle_id, user)
+    part = Part(
+        vehicle_id=vehicle_id,
+        name=payload.name,
+        sku=payload.sku or payload.part_number,
+        category=payload.category,
+        quantity=payload.quantity,
+        unit_cost=payload.estimated_cost or 0.0,
+        notes="Recommended from OBD2 diagnostics",
+    )
+    db.add(part)
+    await db.flush()
+    await db.refresh(part)
+    await db.commit()
+    return AddToCartOut(
+        part_id=part.id,
+        name=part.name,
+        vehicle_id=vehicle_id,
+        cart_url=f"/vehicles/{vehicle_id}/parts",
+        message="Added to cart",
+    )
+
+
+def _fitment_basis(vehicle: Vehicle) -> tuple[str, str]:
+    if vehicle.vin:
+        return "vin", f"VIN-verified fitment ({vehicle.vin})"
+    if vehicle.make and vehicle.model and vehicle.year and vehicle.engine:
+        return "ymm+engine", f"{vehicle.year} {vehicle.make} {vehicle.model} ({vehicle.engine}) fitment"
+    if vehicle.make and vehicle.model and vehicle.year:
+        return "ymm", f"{vehicle.year} {vehicle.make} {vehicle.model} fitment"
+    if vehicle.make and vehicle.model:
+        return "ymm-partial", f"{vehicle.make} {vehicle.model} fitment (year unknown)"
+    return "none", "No vehicle identity recorded; fitment unverified"
 
 
 # --- Live sessions ---
