@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "aut2106cart0001"
-down_revision: str | None = "aut402_repair_hints"
+down_revision: str | None = "m3rge09"
 
 def upgrade() -> None:
     op.create_table(
