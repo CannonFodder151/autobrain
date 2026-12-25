@@ -164,6 +164,8 @@ async def test_cart_rejects_other_users_vehicle() -> None:
 @pytest.mark.asyncio
 async def test_fitment_lookup_endpoints() -> None:
     """Fitment API (AUT-2047) is the fitment-lookup half of AUT-2106."""
+    w = await _world()
+    headers = {"Authorization": f"Bearer {w['token']}"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         # GET /vin
         r = await client.get("/api/v1/fitment/vin", params={"vin": "1HGCM82633A004352"})
@@ -184,6 +186,7 @@ async def test_fitment_lookup_endpoints() -> None:
         # POST /lookup unified
         r = await client.post(
             "/api/v1/fitment/lookup",
+            headers=headers,
             json={"vin": "1HGCM82633A004352", "plate": "TCRWN123", "state": "VIC"},
         )
         assert r.status_code == 200
