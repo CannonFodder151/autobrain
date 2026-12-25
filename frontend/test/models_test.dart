@@ -126,7 +126,6 @@ void main() {
       expect(e.isAutoLogged, isFalse);
     });
   });
-}
 
 group('Household models', () {
   test('Household.fromJson parses backend payload', () {
@@ -229,3 +228,5 @@ group('Household models', () {
     expect(d.vehicles, isEmpty);
   });
 });
+
+}

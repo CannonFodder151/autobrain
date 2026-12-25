@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,7 +204,7 @@ void main() {
     final mapState =
         tester.state<State<FlutterMap>>(find.byType(FlutterMap));
     final controller = mapState.widget.mapController;
-    controller.move(const LatLng(-33.8688, 151.2093), 12);
+    controller!.move(const LatLng(-33.8688, 151.2093), 12);
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
