@@ -90,3 +90,4 @@ __all__ = [
     "SocialServerConfig",
     "SocialRemoteTombstone",
 ]
+from app.models.vass import VASRule, VASCheck
