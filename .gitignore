@@ -65,3 +65,9 @@ graphify-out/cost.json
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Playwright
+frontend/playwright/node_modules/
+frontend/playwright/test-results/
+frontend/playwright/playwright-report/
+coverage/
