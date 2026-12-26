@@ -1006,7 +1006,7 @@ def _seo_html(
         f"<meta name='twitter:title' content='{_html.escape(title, quote=True)}'>"
         f"<meta name='twitter:description' content='{_html.escape(description, quote=True)}'>"
         f"{extra_head}"
-        f"<script type='application/ld+json'>{json.dumps(ld, ensure_ascii=False)}</script>"
+        f"<script type='application/ld+json'>{json.dumps(ld, ensure_ascii=False).replace("</", "<\/")}</script>"
         f"<title>{_html.escape(title, quote=True)} — AutoBrain Community Garage</title>"
         "</head>"
         f"<body>{body}</body></html>"
