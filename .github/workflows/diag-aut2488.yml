@@ -10,25 +10,18 @@ jobs:
       - name: snapshot
         run: |
           set -x
-          echo "=== host ==="; hostname; uname -m
-          echo "=== docker ps ==="; docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}\t{{.ID}}'
-          echo "=== backend inspect ==="
-          docker inspect autobrain-hosted-backend-1 --format '{{.Image}} {{json .Config.Image}} {{json .HostConfig.RestartPolicy}} {{.State.Status}} exit={{.State.ExitCode}} {{.State.OOMKilled}} started={{.State.StartedAt}}'
-          docker image inspect "$(docker inspect -f '{{.Image}}' autobrain-hosted-backend-1)" --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
-          echo "=== exit/log evidence ==="
-          docker logs --tail 200 autobrain-hosted-backend-1 2>&1 | tail -60
-          echo "=== compose files ==="
-          find / -maxdepth 5 \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' \) -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -20
-          for f in $(find / -maxdepth 5 \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' \) -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -10); do
-            echo "--- $f"; docker compose -f "$f" config --images 2>/dev/null | grep -i 'backend\|frontend' | head -5
-          done
-          echo "=== running image migration (fix check) ==="
-          docker run --rm --entrypoint sh "$(docker inspect -f '{{.Image}}' autobrain-hosted-backend-1)" -c 'grep -n "authored_by = row.get" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null; grep -n "in user_ids" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null' 2>&1 || true
-          echo "=== current :hosted tag ==="
-          docker pull ghcr.io/cannonfodder151/autobrain-backend:hosted 2>&1 | tail -2
-          docker image inspect ghcr.io/cannonfodder151/autobrain-backend:hosted --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
-          echo "=== new image migration (fix check) ==="
-          docker run --rm --entrypoint sh ghcr.io/cannonfodder151/autobrain-backend:hosted -c 'grep -n "authored_by = row.get" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null; grep -n "in user_ids" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null' 2>&1 || true
-          echo "=== new image frontend ==="
-          docker pull ghcr.io/cannonfodder151/autobrain-frontend:hosted 2>&1 | tail -1
-          docker image inspect ghcr.io/cannonfodder151/autobrain-frontend:hosted --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
+          echo "=== running image file (220-265) ==="
+          docker run --rm --entrypoint sh sha256:6b9825ec42575724b1c9c14d40d2c9e6f3642d3d8f19c0644fbee18fd2726136 -c 'sed -n "215,270p" /app/alembic/versions/aut402_repair_hints.py' 2>&1
+          echo "=== new image file (215-270) ==="
+          docker run --rm --entrypoint sh ghcr.io/cannonfodder151/autobrain-backend:hosted -c 'sed -n "215,270p" /app/alembic/versions/aut402_repair_hints.py' 2>&1
+          echo "=== running image build label ==="
+          docker image inspect sha256:6b9825ec42575724b1c9c14d40d2c9e6f3642d3d8f19c0644fbee18fd2726136 --format '{{json .Config.Labels}}'
+          echo "=== new image build label ==="
+          docker image inspect ghcr.io/cannonfodder151/autobrain-backend:hosted --format '{{json .Config.Labels}}'
+          echo "=== DB users/repair_hints/alembic_version ==="
+          docker exec -u postgres autobrain-hosted-postgres-1 psql -U postgres -d autobrain -c "select id, email from users where id in ('system','autobrain') order by id" 2>&1
+          docker exec -u postgres autobrain-hosted-postgres-1 psql -U postgres -d autobrain -c "select count(*) as hints, count(*) filter (where authored_by is not null) as with_auth from repair_hints" 2>&1
+          docker exec -u postgres autobrain-hosted-postgres-1 psql -U postgres -d autobrain -c "select version_num from alembic_version" 2>&1
+          docker exec -u postgres autobrain-hosted-postgres-1 psql -U postgres -d autobrain -c "select conname, confrelid::regclass as ref from pg_constraint where conrelid='repair_hints'::regclass" 2>&1
+          echo "=== other inserts into repair_hints ==="
+          grep -rn "repair_hints" /app/alembic/versions/*.py 2>/dev/null | grep -iE "insert|values\(" | head -20 || true
