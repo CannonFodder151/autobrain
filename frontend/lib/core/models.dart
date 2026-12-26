@@ -19,6 +19,7 @@ part 'models/coverage.dart';
 part 'models/modification.dart';
 part 'models/part.dart';
 part 'models/receipt.dart';
+part 'models/ingestion.dart';
 part 'models/valuation.dart';
 part 'models/analytics.dart';
 part 'models/insights_pack.dart';

@@ -26,6 +26,14 @@ jobs:
         width: [1280, 1440, 1920]
     steps:
       - uses: actions/checkout@v4
+      - name: Heal truncated Flutter tool cache
+        shell: bash
+        run: |
+          for d in "$RUNNER_TOOL_CACHE"/flutter/*/flutter; do
+            if [ -d "$d" ] && [ ! -f "$d/bin/internal/shared.sh" ]; then
+              rm -rf "$(dirname "$d")"
+            fi
+          done
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

@@ -7,6 +7,8 @@ import '../../core/api_client.dart';
 import '../../core/auth_state.dart';
 import '../../core/download.dart';
 import '../../core/models.dart';
+import '../../services/ingestion_api.dart';
+import '../../widgets/duplicate_hint_dialog.dart';
 
 enum _ReceiptSource { camera, files }
 
@@ -171,19 +173,35 @@ class _AddFuelScreenState extends State<AddFuelScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final odometer = int.parse(_odo.text);
+    final litres = double.parse(_litres.text);
+    final price = double.parse(_price.text);
+    final typedTotal = double.tryParse(_total.text);
+    final total = typedTotal ?? double.parse((litres * price).toStringAsFixed(2));
+    final api = context.read<AuthState>().api;
+    if (!_isEdit) {
+      final proceed = await showDuplicateWarningIfAny(
+        context: context,
+        api: IngestionApi(api),
+        vehicleId: widget.vehicleId,
+        kind: 'fuel',
+        date: _date.text,
+        total: total,
+        odometerKm: odometer,
+      );
+      if (!proceed || !mounted) return;
+    }
     setState(() => _busy = true);
     final body = <String, dynamic>{
       'fill_date': _date.text,
-      'odometer_km': int.parse(_odo.text),
-      'litres': double.parse(_litres.text),
-      'price_per_litre': double.parse(_price.text),
+      'odometer_km': odometer,
+      'litres': litres,
+      'price_per_litre': price,
       'is_full_tank': _fullTank,
       if (_notes.text.isNotEmpty) 'notes': _notes.text,
-      if (_total.text.isNotEmpty && double.tryParse(_total.text) != null)
-        'total_cost': double.parse(_total.text),
+      'total_cost': typedTotal ?? total,
       if (_receiptId != null) 'receipt_id': _receiptId,
     };
-    final api = context.read<AuthState>().api;
     try {
       if (_isEdit) {
         await api.patch(

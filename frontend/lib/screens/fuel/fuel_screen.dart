@@ -8,6 +8,7 @@ import '../../core/connectivity_service.dart';
 import '../../core/download.dart';
 import '../../core/models.dart';
 import '../../widgets/stale_hint.dart';
+import '../import/csv_import_screen.dart';
 import 'add_fuel_screen.dart';
 
 class FuelScreen extends StatefulWidget {
@@ -72,6 +73,24 @@ class _FuelScreenState extends State<FuelScreen> {
     ];
   }
 
+  Future<void> _openImport() async {
+    final imported = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CsvImportScreen(
+          vehicleId: widget.vehicleId,
+          initialKind: 'fuel',
+        ),
+      ),
+    );
+    if (imported == true) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('CSV import complete')));
+      }
+      _load();
+    }
+  }
+
   Future<void> _openAdd({FuelLog? existing}) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -121,6 +140,11 @@ class _FuelScreenState extends State<FuelScreen> {
       appBar: AppBar(
         title: const Text('Fuel tracker'),
         actions: [
+          IconButton(
+            tooltip: 'Import CSV',
+            onPressed: _openImport,
+            icon: const Icon(Icons.upload_file_outlined),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Export',
             icon: const Icon(Icons.download_outlined),
