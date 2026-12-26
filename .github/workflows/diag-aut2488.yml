@@ -4,19 +4,40 @@ on:
     branches: [main]
 jobs:
   diag:
-    runs-on: [self-hosted, linux, arm64]
+    runs-on: [self-hosted, linux, x64, vm2]
     timeout-minutes: 15
     steps:
-      - name: snapshot
+      - uses: actions/checkout@v4
+      - name: inspect live portainer stack
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
         run: |
           set -x
-          docker run --rm --entrypoint sh sha256:6b9825ec42575724b1c9c14d40d2c9e6f3642d3d8f19c0644fbee18fd2726136 -c 'cat /app/alembic/versions/aut402_repair_hints.py' > /tmp/old.py 2>/dev/null
-          docker run --rm --entrypoint sh ghcr.io/cannonfodder151/autobrain-backend:hosted -c 'cat /app/alembic/versions/aut402_repair_hints.py' > /tmp/new.py 2>/dev/null
-          echo "=== md5 old/new ==="; md5sum /tmp/old.py /tmp/new.py
-          echo "=== DIFF old -> new ==="; diff -u /tmp/old.py /tmp/new.py || true
-          echo "=== grep authored_by in new ==="; grep -n "authored_by\|user_ids" /tmp/new.py
-          echo "=== DB as autobrain ==="
-          docker exec -u autobrain autobrain-hosted-postgres-1 psql -U autobrain -d autobrain -c "select id, email from users where id in ('system','autobrain') order by id" 2>&1
-          docker exec -u autobrain autobrain-hosted-postgres-1 psql -U autobrain -d autobrain -c "select count(*) as hints, count(*) filter (where authored_by is not null) as with_auth from repair_hints" 2>&1
-          docker exec -u autobrain autobrain-hosted-postgres-1 psql -U autobrain -d autobrain -c "select version_num from alembic_version" 2>&1
-          docker exec -u autobrain autobrain-hosted-postgres-1 psql -U autobrain -d autobrain -c "select conname, confrelid::regclass as ref from pg_constraint where conrelid='repair_hints'::regclass" 2>&1
+          python3 - <<'PY'
+import os, json, urllib.request
+api=os.environ["PORTAINER_URL"].rstrip("/")+"/api"
+key=os.environ["PORTAINER_API_KEY"]
+H={"X-API-Key":key}
+def req(path, method="GET", data=None):
+    r=urllib.request.Request(api+path, data=data, headers=H, method=method)
+    if data is not None: r.add_header("Content-Type","application/json")
+    return urllib.request.urlopen(r).read()
+stacks=json.loads(req("/stacks"))
+hosted=[s for s in stacks if s.get("Name")=="autobrain-hosted"]
+print("HOSTED STACKS:", [(s["Id"],s["EndpointId"],s["Name"]) for s in hosted])
+sid=hosted[0]["Id"]; ep=hosted[0]["EndpointId"]
+print("SID",sid,"EP",ep)
+file=json.loads(req(f"/stacks/{sid}/file"))
+content=file.get("StackFileContent","")
+print("=== IMAGE LINES IN STACK ===")
+for line in content.splitlines():
+    if "image:" in line or "autobrain-backend" in line or "autobrain-frontend" in line:
+        print(line.strip())
+print("=== contains old digest 6b9825ec? ===", "6b9825ec" in content)
+print("=== contains frontend digest 74691fe7? ===", "74691fe7" in content)
+import re
+print("=== compose backend image ref ===")
+for l in content.splitlines():
+    if "autobrain-backend" in l: print(repr(l))
+PY
