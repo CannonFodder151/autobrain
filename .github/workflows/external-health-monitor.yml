@@ -1,0 +1,51 @@
+# AUT-1467: external synthetic monitor for the public AutoBrain instances.
+# The default.autobrainservice.app outage (backend crash-looping on conflict
+# markers, /health 502) went undetected. This polls each instance's /health and
+# /api/v1/auth/config every 5 minutes and alerts Discord on any non-200.
+name: External synthetic health monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: external-health-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Poll default/demo/hosted health + auth config
+    runs-on: [self-hosted, linux, x64, vm2]
+    timeout-minutes: 5
+    steps:
+      - name: Poll instances and alert Discord on failure
+        env:
+          DISCORD_REPORT_WEBHOOK: ${{ secrets.DISCORD_REPORT_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for host in default demo hosted; do
+            for path in /health /api/v1/auth/config; do
+              url="https://${host}.autobrainservice.app${path}"
+              code=$(curl -sS -m 15 -o /tmp/body -w '%{http_code}' "$url" || echo 000)
+              body=$(head -c 300 /tmp/body 2>/dev/null || true)
+              echo "$url -> $code $body"
+              if [ "$code" != "200" ]; then
+                failed=1
+                echo "::error::$url returned $code"
+                if [ -n "${DISCORD_REPORT_WEBHOOK:-}" ]; then
+                  curl -sS --max-time 30 -X POST "$DISCORD_REPORT_WEBHOOK" \
+                    -H 'Content-Type: application/json' \
+                    -d "$(jq -nc --arg c incidents --arg t "Synthetic monitor: $host $path is DOWN (HTTP $code)" \
+                      --arg d "URL: $url\nHTTP: $code\nBody: $body\nRun: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+                      '{channel:$c,title:$t,description:$d,color:"0xE74C3C",author:"External health monitor"}')" \
+                    || echo "::warning::Discord alert POST failed"
+                fi
+              fi
+            done
+          done
+          exit "$failed"

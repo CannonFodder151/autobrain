@@ -54,7 +54,18 @@ class AuthState extends ChangeNotifier {
   bool _darkMode = true;
   bool _signupEnabled = true;
   bool _licenseEnabled = false;
+  bool _householdsEnabled = false;
+  bool _insightsPackEnabled = false;
   bool _freeAccount = false;
+  /// Household feature enabled only when both the compile-time flag
+  /// (`--dart-define=HOUSEHOLDS_ENABLED=true`) and the server flag from
+  /// `/auth/config` are on (PRD §A8).
+  bool get householdsEnabled => _householdsEnabled && AppConfig.householdsEnabled;
+  /// Ownership insights pack enabled only when both the compile-time flag
+  /// (`--dart-define=INSIGHTS_PACK_ENABLED=true`) and the server flag from
+  /// `/auth/config` are on (AUT-405 Phase 1).
+  bool get insightsPackEnabled =>
+      _insightsPackEnabled && AppConfig.insightsPackEnabled;
   String? get token => _token;
   String? get role => _role;
   String? get userId => _userId;
@@ -123,6 +134,8 @@ class AuthState extends ChangeNotifier {
       final data = await _anonymous().get('/auth/config') as Map<String, dynamic>;
       _signupEnabled = data['signup_enabled'] != false;
       _licenseEnabled = data['license_enabled'] == true;
+      _householdsEnabled = data['households_enabled'] == true;
+      _insightsPackEnabled = data['insights_pack_enabled'] == true;
       notifyListeners();
     } catch (_) {
       // Defaults to enabled; the backend still enforces SELF_SIGNUP_ENABLED.
@@ -139,6 +152,8 @@ class AuthState extends ChangeNotifier {
     _client = null;
     _signupEnabled = true;
     _licenseEnabled = false;
+    _householdsEnabled = false;
+    _insightsPackEnabled = false;
     _freeAccount = false;
     await _tokens.clear();
     await DongleSettings.clear();

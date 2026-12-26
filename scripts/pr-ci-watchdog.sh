@@ -37,83 +37,16 @@ log() { echo "[pr-ci-watchdog] $*"; }
 
 now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
-# Record incident in mttr-tracking.json for unified MTTR tracking.
-record_mttr_incident() {
-  local github_issue_url="$1"
-  local github_issue_number="$2"
-  local paperclip_issue_url="$3"
-  local owner_agent="$4"
-  local owner_agent_id="$5"
-  local detection_time="$6"
-
-  MTTR_FILE="${GITHUB_WORKSPACE:-$(pwd)}/.github/mttr-tracking.json"
-  
-  # Create a temporary Python script to update the JSON file atomically
-  python3 <<PYEOF
-import json
-import os
-from datetime import datetime, timezone
-
-mttr_file = os.environ.get('MTTR_FILE', '.github/mttr-tracking.json')
-github_issue_url = os.environ.get('GITHUB_ISSUE_URL', '')
-github_issue_number = os.environ.get('GITHUB_ISSUE_NUMBER', '')
-paperclip_issue_url = os.environ.get('PAPERCLIP_ISSUE_URL', '')
-owner_agent = os.environ.get('OWNER_AGENT', '')
-owner_agent_id = os.environ.get('OWNER_AGENT_ID', '')
-detection_time = os.environ.get('DETECTION_TIME', '')
-
-# Load existing data
-if os.path.exists(mttr_file):
-    with open(mttr_file, 'r') as f:
-        data = json.load(f)
-else:
-    data = {"incidents": [], "summary": {}}
-
-# Check if already recorded (by GitHub issue number)
-existing = next((i for i in data["incidents"] if str(i.get("github_issue_number")) == github_issue_number), None)
-if existing:
-    print(f"Incident for GitHub issue #{github_issue_number} already recorded")
-else:
-    incident = {
-        "repo": os.environ.get('FAILED_REPO', ''),
-        "run_id": os.environ.get('FAILED_RUN_ID', ''),
-        "workflow": os.environ.get('FAILED_WORKFLOW', ''),
-        "conclusion": "failure",
-        "created_at": os.environ.get('FAILED_RUN_CREATED_AT', detection_time),
-        "detected_at": detection_time,
-        "github_issue_url": github_issue_url,
-        "github_issue_number": github_issue_number,
-        "paperclip_issue_url": paperclip_issue_url,
-        "owner_agent": owner_agent,
-        "owner_agent_id": owner_agent_id,
-        "resolved_at": None,
-        "mttr_minutes": None,
-        "lead_time_minutes": None,
-    }
-    data["incidents"].append(incident)
-    
-    # Update summary
-    data["summary"]["total_incidents"] = len(data["incidents"])
-    data["summary"]["open_incidents"] = sum(1 for i in data["incidents"] if i["resolved_at"] is None)
-    data["summary"]["last_updated"] = datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')
-    
-    # Write back atomically
-    with open(mttr_file + '.tmp', 'w') as f:
-        json.dump(data, f, indent=2)
-    os.rename(mttr_file + '.tmp', mttr_file)
-    print(f"Recorded incident for GitHub issue #{github_issue_number} in {mttr_file}")
-PYEOF
-}
-
 # Map a failed workflow name to the agent that should own its fix.
 owner_agent_for_workflow() {
   case "$1" in
-    "Backend tests"|"Backend — pytest smoke (model metadata + alembic heads)"|"Backend image build check") echo "Backend Engineer" ;;
-    "PR Checks"|"Visual regression (desktop 1280/1440/1920)"|"Graft Freshness Check") echo "Frontend Engineer" ;;
+    "Backend tests"|"Backend — pytest smoke (model metadata + alembic heads)"|"AI tests") echo "Backend Engineer" ;;
+    "PR Checks") echo "Frontend Engineer" ;;
     "Security — PR gate (secrets, IaC, deps, flutter)"|"Security — full-resolution dependency scan"|"Security — rego-lookup-api PR dependency gate"|"Security — base image CVE scan (trivy)") echo "Security Officer" ;;
-    "Publish images to Docker Hub"|"Build hosted images (multi-arch)"|"Build Shop images (private registry)"|"Upgrade instance chain (AUT-4982)"|"Pipeline stages (demo -> default -> hosted)") echo "DevOps Engineer" ;;
+    "Publish images to Docker Hub"|"Build hosted images (multi-arch)"|"Build Shop images (private registry)"|"Upgrade instance chain (AUT-4982)"|"Build rego-lookup-api arm64 (native)"|"Pipeline stages (demo -> default -> hosted)") echo "DevOps Engineer" ;;
     "Compose structural checks") echo "Platform Engineer" ;;
     "Sync mobile app") echo "Mobile Release Engineer" ;;
+    "Visual regression (desktop 1280/1440/1920)") echo "Frontend Engineer" ;;
     "Code Review") echo "Code Reviewer" ;;
     *) echo "DevOps Engineer" ;;
   esac
@@ -208,47 +141,11 @@ log "Creating GitHub issue"
 OWNER_AGENT=$(owner_agent_for_workflow "$FAILED_WORKFLOW")
 ISSUE_TITLE="[CI Failure] $FAILED_WORKFLOW failed on $FAILED_BRANCH @ $(echo "$FAILED_SHA" | cut -c1-7)"
 
-# Load postmortem template from docs
-POSTMORTEM_TEMPLATE_FILE="${GITHUB_WORKSPACE:-$(pwd)}/docs/Engineering/postmortem-template.md"
-if [ -f "$POSTMORTEM_TEMPLATE_FILE" ]; then
-    POSTMORTEM_TEMPLATE=$(cat "$POSTMORTEM_TEMPLATE_FILE")
-else
-    POSTMORTEM_TEMPLATE="# Postmortem Template
-
-## Incident Summary
-- **What happened**: 
-- **Impact**: 
-- **Duration**: 
-- **Severity**: 
-
-## Timeline
-- **Detected**: 
-- **Investigated**: 
-- **Mitigated**: 
-- **Resolved**: 
-
-## Root Cause
-- **Primary cause**: 
-- **Contributing factors**: 
-
-## Resolution
-- **What was done**: 
-- **Why it worked**: 
-
-## Action Items
-- [ ] Prevent recurrence
-- [ ] Improve detection
-- [ ] Update runbooks
-
-## Lessons Learned"
-fi
-
-DETECTION_TIME=$(now_iso)
 # Build the issue body with postmortem template.
 ISSUE_BODY=$(cat <<ISSUEBODY
 ## CI Failure: $FAILED_WORKFLOW
 
-**Detected:** $DETECTION_TIME UTC
+**Detected:** $(now_iso) UTC
 **Workflow:** $FAILED_WORKFLOW
 **Branch:** $FAILED_BRANCH
 **Commit:** [$FAILED_SHA]($FAILED_RUN_URL/commit/$FAILED_SHA)
@@ -261,14 +158,35 @@ $log_section
 
 ### Postmortem Template
 
-$POSTMORTEM_TEMPLATE
+\`\`\`
+## Incident Summary
+- **What failed:** $FAILED_WORKFLOW on branch $FAILED_BRANCH
+- **When:** $(now_iso) UTC
+- **Detected by:** PR/CI Watchdog (automated)
+- **Severity:** TBD
+- **Impact:** TBD
+
+## Root Cause
+TBD — owner agent to complete.
+
+## Immediate Fix
+TBD
+
+## Prevention
+TBD
+
+## MTTR
+- **Detection time:** $(now_iso) UTC
+- **Resolution time:** TBD
+- **MTTR:** TBD
+\`\`\`
 
 ---
 
 ### Labels for MTTR tracking
-- \`ci-failure\` — this issue tracks a CI failure
-- \`mttr:open\` — MTTR clock is running (resolved when closed)
-- \`watchdog:auto-created\` — created by PR/CI Watchdog automation
+- `ci-failure` — this issue tracks a CI failure
+- `mttr:open` — MTTR clock is running (resolved when closed)
+- `watchdog:auto-created` — created by PR/CI Watchdog automation
 
 cc: @$OWNER_AGENT
 ISSUEBODY
@@ -279,7 +197,9 @@ issue_create_out=$(gh issue create \
   --repo "$FAILED_REPO" \
   --title "$ISSUE_TITLE" \
   --body "$ISSUE_BODY" \
-  --label "ci-failure,mttr:open,watchdog:auto-created" \
+  --label "ci-failure" \
+  --label "mttr:open" \
+  --label "watchdog:auto-created" \
   2>&1) || {
   log "ERROR: gh issue create failed: $issue_create_out"
   exit 1
@@ -318,47 +238,88 @@ PAPERDESC
 )
 
 # Try to create a Paperclip issue via the control plane API.
-# Auth: use a service account PAT if available, otherwise skip gracefully.
-PAPERCLIP_ISSUE_URL=""
-if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
-  # Build jq args conditionally for assigneeAgentId
-  jq_args=(--arg title "$PAPERCLIP_ISSUE_TITLE" --arg desc "$PAPERCLIP_ISSUE_DESC" --arg status "todo" --arg companyId "$PAPERCLIP_COMPANY_ID")
-  jq_filter='{title:$title,description:$desc,status:$status,company_id:$companyId}'
-  if [ -n "$PAPERCLIP_OWNER_AGENT_ID" ]; then
-    jq_args+=(--arg assigneeAgentId "$PAPERCLIP_OWNER_AGENT_ID")
-    jq_filter='{title:$title,description:$desc,status:$status,company_id:$companyId,assigneeAgentId:$assigneeAgentId}'
-  fi
+  # Auth: use a service account PAT if available, otherwise skip gracefully.
+  PAPERCLIP_ISSUE_URL=""
+  if [ -n "${PAPERCLIP_SERVICE_TOKEN:-}" ]; then
+    # Build jq args conditionally for assigneeAgentId (match auto-triage.py format)
+    jq_args=(--arg title "$PAPERCLIP_ISSUE_TITLE" --arg desc "$PAPERCLIP_ISSUE_DESC" --arg status "todo" --arg priority "high")
+    jq_filter='{title:$title,description:$desc,status:$status,priority:$priority}'
+    if [ -n "$PAPERCLIP_OWNER_AGENT_ID" ]; then
+      jq_args+=(--arg assigneeAgentId "$PAPERCLIP_OWNER_AGENT_ID")
+      jq_filter='{title:$title,description:$desc,status:$status,priority:$priority,assigneeAgentId:$assigneeAgentId}'
+    fi
 
-  paperclip_resp=$(curl -sS --max-time 30 \
-    -X POST "$PAPERCLIP_API_URL/api/companies/$PAPERCLIP_COMPANY_ID/issues" \
-    -H "Authorization: Bearer $PAPERCLIP_SERVICE_TOKEN" \
-    -H "Content-Type: application/json" \
-    -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || echo "{}"
+    log "Calling Paperclip API to create issue for agent: $OWNER_AGENT ($PAPERCLIP_OWNER_AGENT_ID)"
+    paperclip_resp=$(curl -sS --max-time 30 -w "\n%{http_code}" \
+      -X POST "$PAPERCLIP_API_URL/api/companies/$PAPERCLIP_COMPANY_ID/issues" \
+      -H "Authorization: Bearer $PAPERCLIP_SERVICE_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d "$(jq -nc "${jq_args[@]}" "$jq_filter")" 2>/dev/null) || paperclip_resp="{}"
+    
+    # Extract HTTP status code (last line) and response body
+    http_code=$(echo "$paperclip_resp" | tail -1)
+    paperclip_body=$(echo "$paperclip_resp" | sed '$d')
 
-  PAPERCLIP_ISSUE_URL=$(echo "$paperclip_resp" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('url',''))" 2>/dev/null || echo "")
-  if [ -n "$PAPERCLIP_ISSUE_URL" ]; then
-    log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
-    [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
+    log "Paperclip API response: HTTP $http_code"
+    [ -n "$paperclip_body" ] && log "Paperclip API body: $paperclip_body"
+
+    PAPERCLIP_ISSUE_IDENTIFIER=$(echo "$paperclip_body" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('identifier',''))" 2>/dev/null || echo "")
+    if [ -n "$PAPERCLIP_ISSUE_IDENTIFIER" ]; then
+      PAPERCLIP_ISSUE_URL="${PAPERCLIP_API_URL%/api}/issues/${PAPERCLIP_ISSUE_IDENTIFIER}"
+      log "Paperclip issue created: $PAPERCLIP_ISSUE_URL"
+      [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && log "Assigned to agent ID: $PAPERCLIP_OWNER_AGENT_ID"
+    else
+      log "WARNING: Paperclip issue creation failed (HTTP $http_code): $paperclip_body"
+      # Try to extract error message
+      error_msg=$(echo "$paperclip_body" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error', d.get('message', 'Unknown error')))" 2>/dev/null || echo "Unknown error")
+      log "Error detail: $error_msg"
+    fi
   else
-    log "WARNING: Paperclip issue creation returned no URL: $paperclip_resp"
+    log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"
   fi
-else
-  log "PAPERCLIP_SERVICE_TOKEN not set — skipping Paperclip issue creation"
-fi
 
-# --- step 5: record MTTR incident --------------------------------------------
+# --- step 5: record MTTR tracking --------------------------------------------
 
-DETECTION_TIME=$(now_iso)
-export FAILED_RUN_CREATED_AT="${FAILED_RUN_CREATED_AT:-$DETECTION_TIME}"
-export GITHUB_ISSUE_URL GITHUB_ISSUE_NUMBER PAPERCLIP_ISSUE_URL OWNER_AGENT PAPERCLIP_OWNER_AGENT_ID DETECTION_TIME FAILED_REPO FAILED_RUN_ID FAILED_WORKFLOW FAILED_RUN_CREATED_AT
-record_mttr_incident "$GITHUB_ISSUE_URL" "$GITHUB_ISSUE_NUMBER" "$PAPERCLIP_ISSUE_URL" "$OWNER_AGENT" "$PAPERCLIP_OWNER_AGENT_ID" "$DETECTION_TIME"
+  log "Recording MTTR tracking data"
+  MTTR_FILE=".github/mttr-tracking.json"
+  if [ -f "$MTTR_FILE" ]; then
+    mttr_data=$(cat "$MTTR_FILE")
+  else
+    mttr_data='{"incidents":[],"summary":{}}'
+  fi
 
-# --- step 6: set GitHub Action outputs -------------------------------------
+  incident_json=$(jq -nc \
+    --arg repo "$FAILED_REPO" \
+    --arg run_id "$FAILED_RUN_ID" \
+    --arg workflow "$FAILED_WORKFLOW" \
+    --arg conclusion "failure" \
+    --arg created_at "$(gh_api "repos/$FAILED_REPO/actions/runs/$FAILED_RUN_ID" --jq '.created_at' 2>/dev/null || echo "")" \
+    --arg detected_at "$(now_iso)" \
+    --arg issue_id "$GITHUB_ISSUE_NUMBER" \
+    --arg owner_agent "$OWNER_AGENT" \
+    --arg paperclip_issue_url "$PAPERCLIP_ISSUE_URL" \
+    '{repo:$repo, run_id:($run_id|tonumber), workflow:$workflow, conclusion:$conclusion, created_at:$created_at, detected_at:$detected_at, issue_id:$issue_id, owner_agent:$owner_agent, paperclip_issue_url:$paperclip_issue_url, resolved_at:null, mttr_minutes:null, lead_time_minutes:null}')
 
-echo "github_issue_url=$GITHUB_ISSUE_URL" >> "$GITHUB_OUTPUT"
-echo "github_issue_number=$GITHUB_ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
-echo "paperclip_issue_url=$PAPERCLIP_ISSUE_URL" >> "$GITHUB_OUTPUT"
-echo "owner_agent=$OWNER_AGENT" >> "$GITHUB_OUTPUT"
-[ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && echo "owner_agent_id=$PAPERCLIP_OWNER_AGENT_ID" >> "$GITHUB_OUTPUT"
+  updated_mttr=$(echo "$mttr_data" | jq --argjson incident "$incident_json" '.incidents += [$incident]')
+  echo "$updated_mttr" > "$MTTR_FILE"
+  log "MTTR tracking recorded for issue #$GITHUB_ISSUE_NUMBER"
 
-log "Watchdog complete. GitHub issue: $GITHUB_ISSUE_URL"
+  # --- step 6: update GitHub issue with Paperclip URL if created ---------------
+
+  if [ -n "$PAPERCLIP_ISSUE_URL" ]; then
+    log "Updating GitHub issue with Paperclip issue URL"
+    # Add Paperclip issue link to the issue body
+    updated_body=$(echo "$ISSUE_BODY" | sed "s/cc: @$OWNER_AGENT/cc: @$OWNER_AGENT\n\n**Paperclip Issue:** $PAPERCLIP_ISSUE_URL/")
+    gh issue edit "$GITHUB_ISSUE_NUMBER" --repo "$FAILED_REPO" --body "$updated_body" 2>/dev/null || log "WARNING: Failed to update GitHub issue with Paperclip URL"
+  fi
+
+  # --- step 7: set GitHub Action outputs -------------------------------------
+
+  echo "github_issue_url=$GITHUB_ISSUE_URL" >> "$GITHUB_OUTPUT"
+  echo "github_issue_number=$GITHUB_ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+  echo "paperclip_issue_url=$PAPERCLIP_ISSUE_URL" >> "$GITHUB_OUTPUT"
+  echo "owner_agent=$OWNER_AGENT" >> "$GITHUB_OUTPUT"
+  [ -n "$PAPERCLIP_OWNER_AGENT_ID" ] && echo "owner_agent_id=$PAPERCLIP_OWNER_AGENT_ID" >> "$GITHUB_OUTPUT"
+
+  log "Watchdog complete. GitHub issue: $GITHUB_ISSUE_URL"
+  [ -n "$PAPERCLIP_ISSUE_URL" ] && log "Paperclip issue: $PAPERCLIP_ISSUE_URL"

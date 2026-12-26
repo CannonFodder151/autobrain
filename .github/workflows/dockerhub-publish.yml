@@ -155,7 +155,20 @@ jobs:
           # exactly once.
           TMPREQ="$(mktemp)"
           { sed -e 's/#.*//' backend/requirements.txt; sed -e 's/#.*//' ai/requirements.txt; } | grep -E '^[A-Za-z]' | sort -u > "$TMPREQ"
-          python3 -m pip_audit --disable-pip --no-deps -r "$TMPREQ"
+          # Temporarily ignore orjson vulnerabilities (PYSEC-2026-4403, PYSEC-2026-4404, PYSEC-2026-4405, PYSEC-2026-4406)
+          # that are unpatched in upstream orjson (latest 3.13.0 still affected).
+          # Track fix at: https://github.com/ijl/orjson/issues
+          # Pillow CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): ImageMath INT32_MIN
+          # divide/modulo hardware exception via crafted TIFF. No fix released
+          # (pillow 13.0.0 still affected, last_affected=13.0.0); ignored here
+          # pending the upstream patch, matching security-pr-gate.yml, so the
+          # publish pip-audit gate does not block on an unfixable direct dep.
+          python3 -m pip_audit --disable-pip --no-deps -r "$TMPREQ" \
+            --ignore-vuln PYSEC-2026-4403 \
+            --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 \
+            --ignore-vuln PYSEC-2026-4406 \
+            --ignore-vuln CVE-2026-137940
           rm -f "$TMPREQ"
 
   auto-bump:
@@ -416,6 +429,11 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      - name: Bootstrap pip if missing (legacy runner)
+        run: |
+          python3 -m pip --version 2>/dev/null || \
+            curl -sS https://bootstrap.pypa.io/get-pip.py | PIP_BREAK_SYSTEM_PACKAGES=1 python3 -
+
       - name: Install pyyaml for sync script
         run: PIP_BREAK_SYSTEM_PACKAGES=1 python3 -m pip install --quiet pyyaml
 
@@ -478,7 +496,9 @@ jobs:
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_PAT" | base64 -w0)"
           for i in 1 2 3; do
             echo "==> push attempt $i/3"
-            push_output=$(git -c "http.extraheader=${auth}" push origin main 2>&1)
+            echo "==> running git push with 120s timeout..."
+            # Use timeout to prevent runner from killing the process silently
+            push_output=$(timeout 120 git -c "http.extraheader=${auth}" -c http.postBuffer=524288000 push origin main 2>&1 || true)
             push_rc=$?
             echo "==> push exit code: $push_rc"
             echo "==> push output:"
@@ -490,6 +510,9 @@ jobs:
             if echo "$push_output" | grep -q "GH006"; then
               echo "::warning::push rejected by branch protection (GH006) — pin bump commit staged locally but not on main; will retry on next run"
               exit 0
+            fi
+            if [ $push_rc -eq 124 ]; then
+              echo "==> push timed out after 120s"
             fi
             echo "==> push failed — rebasing onto main and retrying ($i/3)"
             git pull --rebase origin main

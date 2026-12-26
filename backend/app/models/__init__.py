@@ -5,8 +5,9 @@ from app.models.device import Device
 from app.models.dongle_firmware import DongleFirmware, DongleInstalledFirmware
 from app.models.vehicle import Vehicle, VehicleEvent
 from app.models.logbook import LogEntry
-from app.models.obd import ObdCode
+from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.service import ServiceRecord, ServiceItem
+from app.models.product_event import ProductEvent
 from app.models.fuel import FuelLog
 from app.models.diagnostic import Diagnostic
 from app.models.mod import Modification
@@ -20,10 +21,12 @@ from app.models.fuel_station import FuelStation, FuelPrice, FuelPriceArbitration
 from app.models.fuel_price import FuelPricePollState, FuelPriceSnapshot, FuelPriceWatchlist
 from app.models.notification import NotificationPreference, NotificationDelivery
 from app.models.share import VehicleShare
+from app.models.household import Household, HouseholdMember, HouseholdVehicle, HouseholdInvite
 from app.models.refresh_token import RevokedRefreshToken
 from app.models.passkey import PasskeyCredential
 from app.models.engineer import Engineer, EngineerReview
 from app.models.ha import HaIntegration
+from app.models.repair_hint import RepairHint, RepairHintFeedback
 from app.social.models import (
     SocialBuild,
     SocialComment,
@@ -43,8 +46,12 @@ __all__ = [
     "VehicleEvent",
     "LogEntry",
     "ObdCode",
+    "ObdSession",
+    "ObdSample",
+    "ObdSnapshot",
     "ServiceRecord",
     "ServiceItem",
+    "ProductEvent",
     "FuelLog",
     "Diagnostic",
     "Modification",
@@ -71,6 +78,8 @@ __all__ = [
     "Engineer",
     "EngineerReview",
     "HaIntegration",
+    "RepairHint",
+    "RepairHintFeedback",
     "SocialBuild",
     "SocialPhoto",
     "SocialComment",

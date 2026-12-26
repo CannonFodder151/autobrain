@@ -49,9 +49,9 @@ permissions:
   contents: read
 
 env:
-  POSTGRES_IMAGE: 'pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d'
-  NGINX_FRONTEND_IMAGE: 'nginxinc/nginx-unprivileged:stable-alpine@sha256:ed04ec1ff34502c339ee5c3ae3f855442398edc1d05591e2b98981dcbbd20b1e'
-  PYTHON_BASE_IMAGE: 'python:3.13.16-slim-trixie@sha256:6906dca82c0e83d5994bbf2e7fc33e6b63ce3e7f27c30eafd01dfabeb3c90bf3'
+  POSTGRES_IMAGE: 'pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061'
+  NGINX_FRONTEND_IMAGE: 'nginx/nginx-unprivileged:stable-alpine@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829'
+  PYTHON_BASE_IMAGE: 'python:3.13.18-slim-trixie@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534'
 
 jobs:
   image-scan:
@@ -72,7 +72,7 @@ jobs:
       - name: Pin guard — frontend nginx image must be digest-pinned
         run: |
           set -euo pipefail
-          if grep -qE '^FROM nginxinc/nginx-unprivileged:(stable-alpine|mainline-alpine)$' \
+          if grep -qE '^FROM (nginxinc|nginx)/nginx-unprivileged:(stable-alpine|mainline-alpine)$' \
               docker/frontend/Dockerfile; then
             echo "::error::frontend nginx image is floatably tagged — pin by @sha256 digest (AUT-1740)."
             exit 1

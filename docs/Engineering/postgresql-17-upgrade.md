@@ -5,7 +5,7 @@
 All three tiers (Demo, Default, Hosted) run **PostgreSQL 17** with the **pgvector** extension pre-installed:
 
 ```yaml
-image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
 ```
 
 - **Major bump:** pg16 → pg17 (AUT-1749).

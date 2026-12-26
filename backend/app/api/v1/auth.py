@@ -259,6 +259,7 @@ async def me(
             "iap_status": iap_state,
             "trial_days": billing_svc.TRIAL_PERIOD_DAYS if not current.has_had_trial else 0,
             "trial_available": not current.has_had_trial,
+            "selected_vehicle_id": current.selected_vehicle_id,
         }
     )
 

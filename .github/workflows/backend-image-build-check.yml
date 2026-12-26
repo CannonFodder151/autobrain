@@ -43,6 +43,14 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
+      - name: AUT-1467 — fail on merge-conflict markers before building
+        run: |
+          set -euo pipefail
+          if grep -R -n -E '^(<<<<<<<|=======|>>>>>>>)' backend/app ai/app; then
+            echo "::error::merge-conflict markers found in app source"
+            exit 1
+          fi
+
       - name: Build backend image (${{ matrix.platform }})
         run: |
           set -euo pipefail
@@ -52,4 +60,61 @@ jobs:
             --tag autobrain-backend:build-check \
             --load \
             .
+
+      # AUT-1467: the default.autobrainservice.app outage shipped an image whose
+      # backend crash-looped on merge-conflict markers in app/services/passkey.py;
+      # nothing exercised the built image. Smoke the freshly built image.
+      - name: Post-build container smoke (amd64)
+        if: matrix.platform == 'linux/amd64'
+        run: |
+          set -euo pipefail
+          docker run -d --name autobrain-smoke -p 8000:8000 \
+            -e ENVIRONMENT=development \
+            -e SECRET_KEY=ci-smoke-secret \
+            -e DATABASE_URL=sqlite+aiosqlite:////tmp/smoke.db \
+            -e POSTGRES_USER=smoke -e POSTGRES_PASSWORD=smoke -e POSTGRES_DB=smoke \
+            -e MINIO_ACCESS_KEY=smoke -e MINIO_SECRET_KEY=smoke -e MINIO_BUCKET=smoke \
+            -e REDIS_URL=redis://127.0.0.1:6379/0 \
+            -e CELERY_BROKER_URL=redis://127.0.0.1:6379/1 \
+            -e CELERY_RESULT_BACKEND=redis://127.0.0.1:6379/2 \
+            autobrain-backend:build-check \
+            sh -c 'celery -A app.workers.celery_app:celery_app beat -l info > /tmp/beat.log 2>&1 & exec uvicorn app.main:app --host 0.0.0.0 --port 8000'
+
+          cleanup() { docker logs autobrain-smoke > smoke.log 2>&1 || true; docker rm -f autobrain-smoke >/dev/null 2>&1 || true; }
+          trap cleanup EXIT
+
+          health=000; authcfg=000
+          for i in $(seq 1 60); do
+            if ! docker ps --format '{{.Names}}' | grep -qx autobrain-smoke; then
+              echo "::error::smoke container exited early"; docker logs autobrain-smoke || true; exit 1
+            fi
+            health=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/health || true)
+            authcfg=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/v1/auth/config || true)
+            if [ "$health" = "200" ] && [ "$authcfg" = "200" ]; then break; fi
+            sleep 2
+          done
+          echo "GET /health -> $health"
+          echo "GET /api/v1/auth/config -> $authcfg"
+          [ "$health" = "200" ] && [ "$authcfg" = "200" ]
+
+          login=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/api/v1/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"smoke-nobody@example.com","password":"wrong-password"}' || true)
+          echo "POST /api/v1/auth/login (bad creds) -> $login"
+          [ "$login" = "401" ]
+
+          sleep 3
+          docker logs autobrain-smoke > smoke.log 2>&1 || true
+          if grep -q 'VersionMismatch' smoke.log; then
+            echo "::error::Celery beat logged VersionMismatch"; grep -n 'VersionMismatch' smoke.log; exit 1
+          fi
+          echo "container smoke passed"
+
+      - name: Upload smoke log
+        if: matrix.platform == 'linux/amd64' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-smoke-log
+          path: smoke.log
+          if-no-files-found: ignore
 

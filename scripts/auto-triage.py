@@ -10,7 +10,7 @@ import json
 import time
 import subprocess
 import argparse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 import requests
@@ -60,15 +60,16 @@ def gh_api_paginated(path: str, params: dict = None, max_pages: int = 10) -> lis
 
 def get_failed_workflow_runs(repo: str, since: datetime) -> list:
     """Get failed workflow runs since a given time."""
-    runs = gh_api_paginated(
+    response = gh_api(
         f"/repos/{repo}/actions/runs",
         {
             "status": "completed",
             "conclusion": "failure",
             "created": f">{since.isoformat()}",
+            "per_page": 100,
         }
     )
-    return runs
+    return response.get("workflow_runs", [])
 
 
 def get_run_logs(repo: str, run_id: int) -> str:
@@ -82,7 +83,8 @@ def get_run_logs(repo: str, run_id: int) -> str:
 
 def get_run_jobs(repo: str, run_id: int) -> list:
     """Get jobs for a run."""
-    return gh_api_paginated(f"/repos/{repo}/actions/runs/{run_id}/jobs")
+    response = gh_api(f"/repos/{repo}/actions/runs/{run_id}/jobs")
+    return response.get("jobs", [])
 
 
 def determine_owner(repo: str, run: dict, jobs: list) -> tuple:
@@ -253,10 +255,10 @@ def process_failure(repo: str, run: dict, detected_at: datetime) -> Optional[str
 
 def poll_mode(hours_back: int = 24):
     """Poll for failures in the last N hours across both repos."""
-    since = datetime.utcnow() - timedelta(hours=hours_back)
+    since = datetime.now(timezone.utc) - timedelta(hours=hours_back)
     print(f"Polling for failures since {since.isoformat()}...")
     
-    detected_at = datetime.utcnow()
+    detected_at = datetime.now(timezone.utc)
     
     for repo in [REPO, MOBILE_REPO]:
         runs = get_failed_workflow_runs(repo, since)
@@ -284,7 +286,7 @@ def webhook_mode(payload: dict):
         run = payload["workflow_run"]
         if run.get("conclusion") == "failure":
             repo = payload.get("repository", {}).get("full_name", REPO)
-            detected_at = datetime.utcnow()
+            detected_at = datetime.now(timezone.utc)
             process_failure(repo, run, detected_at)
     else:
         print("Unknown webhook payload format")
@@ -295,7 +297,7 @@ def update_mttr_on_resolution(issue_id: str):
     data = load_mttr_data()
     for incident in data["incidents"]:
         if incident["issue_id"] == issue_id and incident["resolved_at"] is None:
-            resolved_at = datetime.utcnow()
+            resolved_at = datetime.now(timezone.utc)
             incident["resolved_at"] = resolved_at.isoformat()
             detected_at = datetime.fromisoformat(incident["detected_at"])
             incident["mttr_minutes"] = (resolved_at - detected_at).total_seconds() / 60

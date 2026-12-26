@@ -33,6 +33,8 @@ x-backend-base: &backend-base
   env_file: .env
   environment:
     POSTGRES_HOST: postgres
+    SERVICE_PLAN_ENABLED: ${SERVICE_PLAN_ENABLED:-false}
+    INSIGHTS_PACK_ENABLED: ${INSIGHTS_PACK_ENABLED:-false}
     <<: *core-env
     # Community Garage federation hub (AUT-532): needed so /admin/social/register
     # works out of the box. Self-hosters default to hosted=false (pay $20/yr).
@@ -78,7 +80,7 @@ services:
     # multi-arch image (amd64 + arm64) is immutable across Demo/Default/Hosted
     # (Hosted = arm64 Oracle VM; dev box = x64). Bump deliberately: verify
     # release notes, then update this digest.
-    image: pgvector/pgvector:pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     restart: unless-stopped
     read_only: true
     cap_drop:
@@ -119,12 +121,13 @@ services:
       retries: 10
 
   minio:
-    # Pinned to immutable release (AUT-322). digest sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
-    # AUT-1737: pinned BY DIGEST to harden against Supply-chain base image CVEs.
-    # Docker Hub has no minio release newer than RELEASE.2025-09-07T16-13-09Z in this
-    # environment; upgrade to a patched image is blocked until upstream publishes it.
-    # AUT-3196: bucket init folded into entrypoint (matching hosted compose).
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    # Pinned to immutable digest (AUT-1737 / AUT-1087). UPSTREAM: minio/minio
+    # removed its Docker Hub images and quay.io/minio/minio requires auth, so
+    # anonymous pulls fail ("access to the requested resource is not authorized").
+    # elestio/minio mirrors the official image layout (minio + mc, root user);
+    # this digest is an elestio rebuild of MinIO RELEASE.2025-09-07T16-13-09Z
+    # (built 2025-10-15, Go 1.24.6), not a newer MinIO release.
+    image: ${MINIO_IMAGE:-pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372}
     restart: unless-stopped
     read_only: true
     cap_drop:

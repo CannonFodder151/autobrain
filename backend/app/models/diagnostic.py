@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, String, Text, func, Index
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -15,6 +15,7 @@ def _uuid() -> str:
 
 class Diagnostic(Base):
     __tablename__ = "diagnostics"
+    __table_args__ = (Index("ix_diagnostics_vehicle_id_severity", "vehicle_id", "severity"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
     vehicle_id: Mapped[str] = mapped_column(String(36), ForeignKey("vehicles.id"), index=True)

@@ -25,7 +25,7 @@ self-signup + MFA enforced. Deployed via Portainer on the Oracle Cloud VM (ARM64
 |---------|-------|------|
 | postgres | `pgvector/pgvector:pg17@sha256:cf134a76...` | Datastore + `vector` extension (pgvector), digest-pinned |
 | redis | `redis:7.2.5-alpine@sha256:6aaf3f5e...` | Cache + Celery broker/result backend, auth required |
-| minio | `minio/minio@sha256:14cea493...` | Receipts/photos S3 storage, digest-pinned |
+| minio | `elestio/minio@sha256:25348a25...` | Receipts/photos S3 storage, digest-pinned (AUT-1087); upstream Docker Hub/quay images are unavailable anonymously |
 | backend | `autobrain-backend:hosted@sha256:161f2b4a...` | API :8000 + AI gateway :8001 + Celery worker+beat (AUT-3153), runs as `autobrain` (uid 1000) |
 | dongle-server | `autobrain-dongle-server:hosted@sha256:c5768948...` | OBD ESP32 dongle firmware + serial whitelist (AUT-1673), non-root |
 | frontend | `autobrain-frontend:hosted@sha256:9fcf4de8...` | Static nginx-unprivileged :8080, localhost-bound, runs as `nginx` |
@@ -52,7 +52,7 @@ Application services run as non-root with healthchecks, reading config exclusive
   then `uvicorn app.main:app` (AUT-3153).
 - **ai** (`docker/ai/Dockerfile`): entrypoint runs two uvicorn processes —
   market-data scraper on :8000 and AI gateway on :8001 (AUT-1242/C3). Runs as `autobrain` (uid 1000) when deployed via `docker-compose.default.yml`; not a separate service in prod/hosted (merged into backend, AUT-3461).
-- **frontend** (`docker/frontend/Dockerfile`): builds Flutter web, serves via `nginxinc/nginx-unprivileged`. Runs as `nginx` (non-root).
+- **frontend** (`docker/frontend/Dockerfile`): builds Flutter web, serves via `nginx/nginx-unprivileged`. Runs as `nginx` (non-root).
 - **worker** (`docker/worker/Dockerfile`): standalone production image from
   `backend/app`. Retained on disk only for k8s/legacy reference; CI no longer
   builds or publishes it (AUT-3153 + AUT-3172). The hosted stack and k8s

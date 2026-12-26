@@ -40,6 +40,41 @@ draws the trip route on a map from the row pairs, skipping `0,0` rows. EV/PHEV
 fields (`soc_pct`, `pack_v`, `pack_a`, `pack_temp_c`, `odo_km`, `ev_mode`) are
 appended for new firmware; old 7-field rows are still accepted by the parser.
 
+## Live data + diagnostics (AUT-441)
+
+Same BLE service `6E400001-…` gains four encrypted characteristics:
+
+| UUID | Access | Payload |
+|---|---|---|
+| `6E40000B-…` | READ / NOTIFY | live PID JSON per sample: `{"rpm":826,"speed":75,"coolant":44,"load":50,"maf":12.34,"throttle":50,"iat":25}` |
+| `6E40000C-…` | READ | Mode 02 freeze frame JSON (`dtc`, `rpm`, `speed`, `coolant`, `load`, `maf`, `throttle`, `iat`) |
+| `6E40000D-…` | READ | Mode 01 PID `0x01` readiness monitors JSON (`mil`, `dtc_count`, `ready`, continuous/non-continuous monitor states) |
+| `6E40000E-…` | READ | Mode 06 results JSON array (`mid`, `tid`, `value`, `raw`) where the ECU answers |
+
+Snapshots are persisted to LittleFS under `/diag/` (`freeze.json`,
+`readiness.json`, `mode6.json`) alongside `/dtc/current.txt`, loaded at boot and
+served over BLE for app sync. Mode 04 code clear also clears the freeze frame.
+Mode 6 captures ISO-TP single-frame responses only; multi-frame reassembly is
+not implemented.
+
+## Supported vehicles / adapters and known limits (AUT-1585, AUT-1572)
+
+Supported release envelope: MY2008+ OBD-II vehicles on **ISO 15765-4 CAN
+11-bit, 500 kbps** (the TWAI driver is fixed to 500 kbps), using the
+**AutoBrain ESP32 BLE dongle only**. OBD responses are accepted only from ECU
+CAN IDs `0x7E8–0x7EF`; malformed ISO-TP single-frame PCI is rejected. The
+`6E40000B` LIVE characteristic notifies only encrypted, bonded links.
+
+Documented limitations (fail cleanly: no hang, no crash, no ghost DTC):
+
+- **Pre-2008 non-CAN (COMP-05):** ISO 9141-2 / KWP2000 / J1850 unsupported —
+  requires different transceivers/PCB revision. No CAN ECU -> "no OBD data".
+- **CAN 250 kbps (COMP-02):** not supported by the current 500 kbps timing.
+- **CAN 29-bit / multi-frame Mode 6 (COMP-06):** unsupported — Mode 6 is
+  single-frame only; multi-frame `0x46` answers are ignored.
+- **Third-party ELM327 / OBDLink BLE adapters (COMP-07):** unsupported — the
+  app pairs only with the AutoBrain GATT service `6E400001-…`.
+
 ## Build & verify (DIY path)
 
 ```sh

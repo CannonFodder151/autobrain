@@ -7,6 +7,7 @@
 
 #include "../include/config.h"
 #include "../src/dtc.h"
+#include "../src/obd_diag.h"
 #include "../src/obd_pids.h"
 #include "../src/prov_validate.h"
 #include "../src/sleep_heuristics.h"
@@ -328,6 +329,227 @@ int main() {
         assert(strcmp(body, "{\"codes\":[]}") == 0);
         dtc_body_json("garbage-line\nP0301\n", body, sizeof body);
         assert(strcmp(body, "{\"codes\":[{\"code\":\"P0301\"}]}") == 0);
+    }
+
+    // ---- AUT-441: live PIDs, freeze frame, readiness, Mode 6 ----
+    // extended PID math
+    assert(pid_load(0x80) == 50);
+    assert(pid_load(0xFF) == 100);
+    assert(pid_maf_x100(0x00, 0x00) == 0);
+    assert(pid_maf_x100(0x04, 0xD2) == 1234);    // 12.34 g/s
+    assert(pid_intake_temp(0x50) == 40);
+    assert(pid_intake_temp(0x0F) == -25);
+
+    // AUT-748: fuel / timing / voltage decode
+    assert(pid_fuel(0x80) == 50);
+    assert(pid_fuel(0xFF) == 100);
+    assert(pid_timing_deg(0x80) == 0);
+    assert(pid_timing_deg(0xFF) == 127);
+    assert(pid_timing_deg(0x00) == -128);
+    assert(pid_voltage_mv(0x00, 0x00) == 0);
+    assert(pid_voltage_mv(0x04, 0xD2) == 1234);   // 1234 mV = 1.234 V
+
+    // parse_live_pids: CSV hex parsing, range validation, whitespace, cap
+    uint8_t pids[16];
+    assert(parse_live_pids("0C,0D,05,42", pids, 16) == 4);
+    assert(pids[0] == 0x0C && pids[1] == 0x0D && pids[2] == 0x05 && pids[3] == 0x42);
+    assert(parse_live_pids("", pids, 16) == 0);
+    assert(parse_live_pids(nullptr, pids, 16) == 0);
+    assert(parse_live_pids(" 0c , 0d , 0a ", pids, 16) == 3);
+    assert(pids[0] == 0x0C && pids[1] == 0x0D && pids[2] == 0x0A);
+    assert(parse_live_pids("05,1FF,06", pids, 16) == 1);  // 1FF > 0xFF rejected
+    assert(pids[0] == 0x05);
+    assert(parse_live_pids("01,02,03,04,05", pids, 3) == 3);  // cap at max
+
+    // request frames: mode 02 (PID + frame#) and mode 06 (MID)
+    uint8_t freq[8], m6req[8];
+    build_freeze_request(freq, 0x0C);
+    assert(freq[0] == 3 && freq[1] == 0x02 && freq[2] == 0x0C && freq[3] == 0x00);
+    build_mode6_request(m6req, 0x21);
+    assert(m6req[0] == 2 && m6req[1] == 0x06 && m6req[2] == 0x21 && m6req[3] == 0);
+
+    // payload normalisation: raw vs ISO-TP single-frame PCI
+    {
+        uint8_t rawf[8] = {0x41, 0x0C, 0x0C, 0xE8, 0, 0, 0, 0};
+        uint8_t pcif[8] = {0x04, 0x41, 0x0C, 0x0C, 0xE8, 0, 0, 0};
+        size_t n = 0;
+        const uint8_t* p = obd_payload(rawf, 8, &n);
+        assert(p == rawf && n == 8);
+        p = obd_payload(pcif, 8, &n);
+        assert(p == pcif + 1 && n == 4 && p[0] == 0x41);
+        assert(obd_payload(nullptr, 8, &n) == nullptr && n == 0);
+        assert(obd_payload(rawf, 8, nullptr) == rawf);
+
+        // AUT-1572: malformed PCI rejected, never clamped/misparsed.
+        uint8_t zero_len[8] = {0x00, 0x41, 0x0C, 0x0C, 0xE8, 0, 0, 0};
+        uint8_t long_len[5] = {0x06, 0x41, 0x0C, 0x0C, 0xE8};
+        uint8_t one_byte[1] = {0x04};
+        assert(obd_payload(zero_len, 8, &n) == nullptr && n == 0);
+        assert(obd_payload(long_len, sizeof long_len, &n) == nullptr && n == 0);
+        assert(obd_payload(one_byte, 1, &n) == nullptr && n == 0);
+        assert(obd_payload(zero_len, 0, &n) == nullptr && n == 0);  // empty frame
+        uint8_t exact[5] = {0x04, 0x41, 0x0C, 0x0C, 0xE8};
+        p = obd_payload(exact, sizeof exact, &n);
+        assert(p == exact + 1 && n == 4);
+
+        // AUT-1572: only ECUs 0x7E8-0x7EF are accepted as OBD responses.
+        assert(obd_response_id_ok(0x7E8));
+        assert(obd_response_id_ok(0x7EF));
+        assert(!obd_response_id_ok(0x7E7));
+        assert(!obd_response_id_ok(0x7F0));
+        assert(!obd_response_id_ok(0x000));
+        assert(!obd_response_id_ok(0x18DAF110));
+    }
+
+    // AUT-1572: BLE live stream requires an encrypted+bonded link; an unpaired
+    // subscriber (encrypted=false, bonded=false) is never a notify target.
+    assert(ble_live_link_ok(true, true));
+    assert(!ble_live_link_ok(false, false));
+    assert(!ble_live_link_ok(true, false));
+    assert(!ble_live_link_ok(false, true));
+
+    // live stream JSON
+    {
+        LivePids lp = {826, 75, 44, 50, 1234, 50, 25};
+        char live[160];
+        format_live_json(lp, live, sizeof live);
+        assert(strcmp(live,
+                      "{\"rpm\":826,\"speed\":75,\"coolant\":44,\"load\":50,"
+                      "\"maf\":12.34,\"throttle\":50,\"iat\":25,"
+                      "\"fuel\":0,\"timing\":0,\"voltage_mv\":0}") == 0);
+    }
+
+    // Mode 01 PID 0x01 readiness: MIL + DTC count + monitor bits
+    {
+        uint8_t f[8] = {0x41, 0x01, 0x81, 0x17, 0x67, 0x04, 0, 0};
+        Readiness r;
+        assert(parse_readiness_response(f, 8, &r));
+        assert(r.mil && r.dtc_count == 1);
+        assert(r.sup_cont == 0x07 && r.inc_cont == 0x01);  // misfire incomplete
+        assert(!readiness_ready(r));
+        assert(strcmp(monitor_state(true, true), "incomplete") == 0);
+        assert(strcmp(monitor_state(true, false), "complete") == 0);
+        assert(strcmp(monitor_state(false, true), "unsupported") == 0);
+
+        char rj[512];
+        format_readiness_json(r, rj, sizeof rj);
+        assert(strstr(rj, "\"mil\":true") != NULL);
+        assert(strstr(rj, "\"dtc_count\":1") != NULL);
+        assert(strstr(rj, "\"ready\":false") != NULL);
+        assert(strstr(rj, "\"misfire\":\"incomplete\"") != NULL);
+        assert(strstr(rj, "\"o2_heater\":\"incomplete\"") != NULL);
+        assert(strstr(rj, "\"evap\":\"complete\"") != NULL);
+        assert(strstr(rj, "\"ac\":\"unsupported\"") != NULL);
+
+        // PCI-prefixed frame, all supported monitors complete -> ready
+        uint8_t okf[8] = {0x06, 0x41, 0x01, 0x00, 0x07, 0x67, 0x00, 0};
+        assert(parse_readiness_response(okf, 8, &r));
+        assert(!r.mil && r.dtc_count == 0 && readiness_ready(r));
+        format_readiness_json(r, rj, sizeof rj);
+        assert(strstr(rj, "\"ready\":true") != NULL);
+
+        assert(!parse_readiness_response(f, 5, &r));  // truncated
+        uint8_t wrong[8] = {0x41, 0x0C, 0, 0, 0, 0, 0, 0};
+        assert(!parse_readiness_response(wrong, 8, &r));
+        assert(!parse_readiness_response(nullptr, 8, &r));
+        assert(!parse_readiness_response(f, 8, nullptr));
+    }
+
+    // Mode 02 freeze frame
+    {
+        FreezeFrame ff;
+        memset(&ff, 0, sizeof ff);
+        uint8_t fd[8] = {0x42, 0x02, 0x00, 0x03, 0x01, 0, 0, 0};
+        assert(parse_freeze_pid(fd, 8, 0x02, &ff));
+        assert((ff.flags & FF_HAS_DTC) && strcmp(ff.dtc, "P0301") == 0);
+        uint8_t fr[8] = {0x42, 0x0C, 0x00, 0x0C, 0xE8, 0, 0, 0};
+        assert(parse_freeze_pid(fr, 8, 0x0C, &ff) && ff.rpm == 826);
+        uint8_t fs[5] = {0x42, 0x0D, 0x00, 0x4B, 0x00};
+        assert(parse_freeze_pid(fs, 5, 0x0D, &ff) && ff.speed == 75);
+        uint8_t fc[5] = {0x42, 0x05, 0x00, 0x54, 0x00};
+        assert(parse_freeze_pid(fc, 5, 0x05, &ff) && ff.coolant == 44);
+        uint8_t fl[5] = {0x42, 0x04, 0x00, 0x80, 0x00};
+        assert(parse_freeze_pid(fl, 5, 0x04, &ff) && ff.load == 50);
+        uint8_t fm[8] = {0x42, 0x10, 0x00, 0x04, 0xD2, 0, 0, 0};
+        assert(parse_freeze_pid(fm, 8, 0x10, &ff) && ff.maf_x100 == 1234);
+        uint8_t ft[5] = {0x42, 0x11, 0x00, 0x80, 0x00};
+        assert(parse_freeze_pid(ft, 5, 0x11, &ff) && ff.throttle == 50);
+        uint8_t fi[5] = {0x42, 0x0F, 0x00, 0x41, 0x00};  // 65 - 40 = 25 degC
+        assert(parse_freeze_pid(fi, 5, 0x0F, &ff) && ff.intake_c == 25);
+        assert(ff.flags == 0xFF);
+        assert(!parse_freeze_pid(fr, 8, 0x0D, &ff));  // wrong pid
+        assert(!parse_freeze_pid(nullptr, 8, 0x0C, &ff));
+        uint8_t fu[8] = {0x42, 0x99, 0x00, 0, 0, 0, 0, 0};
+        assert(!parse_freeze_pid(fu, 8, 0x99, &ff));  // unknown PID
+        assert(!parse_freeze_pid(fu, 8, 0x99, nullptr));
+
+        char fj[192];
+        format_freeze_json(ff, fj, sizeof fj);
+        assert(strcmp(fj,
+                      "{\"valid\":true,\"dtc\":\"P0301\",\"rpm\":826,"
+                      "\"speed\":75,\"coolant\":44,\"load\":50,"
+                      "\"maf\":12.34,\"throttle\":50,\"iat\":25}") == 0);
+
+        // PCI-prefixed freeze frame
+        uint8_t fpc[8] = {0x05, 0x42, 0x02, 0x00, 0x03, 0x01, 0, 0};
+        assert(is_valid_freeze_response(fpc, 0x02));
+        assert(!is_valid_freeze_response(fpc, 0x0C));
+        FreezeFrame ff2;
+        memset(&ff2, 0, sizeof ff2);
+        assert(parse_freeze_pid(fpc, 8, 0x02, &ff2));
+        assert(strcmp(ff2.dtc, "P0301") == 0);
+
+        // padding DTC pair 0000 is not stored
+        memset(&ff2, 0, sizeof ff2);
+        uint8_t fz[5] = {0x42, 0x02, 0x00, 0x00, 0x00};
+        assert(!parse_freeze_pid(fz, 5, 0x02, &ff2));
+
+        // cleared frame format
+        FreezeFrame empty;
+        memset(&empty, 0, sizeof empty);
+        format_freeze_json(empty, fj, sizeof fj);
+        assert(strstr(fj, "\"valid\":false") != NULL);
+    }
+
+    // Mode 06 on-board tests
+    {
+        uint8_t m6[8] = {0x46, 0x01, 0x8A, 0x12, 0x34, 0x56, 0x78, 0x00};
+        assert(is_valid_mode6_response(m6, 0x01));
+        assert(!is_valid_mode6_response(m6, 0x02));
+        Mode6Test t;
+        assert(parse_mode6_response(m6, 8, &t, 1) == 1);
+        assert(t.mid == 0x01 && t.tid == 0x8A && t.value == 0x1234);
+        assert(t.raw_len == 4 && t.raw[0] == 0x12 && t.raw[3] == 0x78);
+
+        char mj[128];
+        format_mode6_json(&t, 1, mj, sizeof mj);
+        assert(strcmp(mj,
+                      "[{\"mid\":1,\"tid\":138,\"value\":4660,"
+                      "\"raw\":\"12345678\"}]") == 0);
+
+        // PCI-prefixed frame
+        uint8_t m6p[8] = {0x06, 0x46, 0x01, 0x8A, 0x12, 0x34, 0x56, 0x78};
+        Mode6Test t2;
+        assert(parse_mode6_response(m6p, 8, &t2, 1) == 1);
+        assert(t2.mid == 0x01 && t2.tid == 0x8A && t2.value == 0x1234);
+        assert(t2.raw_len == 3);
+
+        // multi-frame first frame is ignored (no reassembly)
+        uint8_t m6mf[8] = {0x10, 0x14, 0x46, 0x01, 0x8A, 0x12, 0x34, 0x56};
+        assert(parse_mode6_response(m6mf, 8, &t, 1) == 0);
+        assert(parse_mode6_response(m6, 8, nullptr, 0) == 0);
+        uint8_t m6s[4] = {0x46, 0x01, 0x00, 0x00};
+        assert(parse_mode6_response(m6s, sizeof m6s, &t, 1) == 0);  // short
+
+        // empty and multi-record JSON
+        format_mode6_json(nullptr, 0, mj, sizeof mj);
+        assert(strcmp(mj, "[]") == 0);
+        char tiny[8];
+        assert(format_mode6_json(&t, 1, tiny, sizeof tiny) == 0);  // truncation
+        assert(format_mode6_json(&t, 1, mj, 0) == 0);
+        Mode6Test two[2] = {t, t2};
+        format_mode6_json(two, 2, mj, sizeof mj);
+        assert(strstr(mj, "},{") != NULL);
     }
 
     printf("all self-checks passed\n");
