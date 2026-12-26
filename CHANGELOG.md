@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 
 ## [Unreleased]
+### Added (AUT-2047)
+- feat(backend): unified VIN + license plate + OBD2 fitment lookup (`/api/v1/fitment/lookup`); offline VIN decode + rego plate reuse + OBD2 VIN decode, with consistency reporting (AUT-2047)
 
 ## [0.3.361] - 2026-12-26
 
