@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.360] - 2026-12-26
+
 ### Fixed (AUT-2254)
 - fix(tests): correct vehicle-selection test path to /auth/me so selected_vehicle_id is surfaced (PR #2166)
 
