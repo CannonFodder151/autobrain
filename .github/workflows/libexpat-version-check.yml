@@ -64,18 +64,29 @@ jobs:
             "${GITHUB_WORKSPACE}/.bin"
           )
           
+          # Download to a temp file first: curl (23) is "write error", which
+          # happens when the final target is unwritable/disk-full mid-write
+          # (AUT-847). Writing to a temp file then atomically moving avoids a
+          # truncated binary and leaves curl's write error on the temp instead.
+          TMPFILE="$(mktemp)"
+          trap 'rm -f "$TMPFILE"' EXIT
+
           for INSTALL_DIR in "${CANDIDATE_DIRS[@]}"; do
             if mkdir -p "$INSTALL_DIR" 2>/dev/null && [ -w "$INSTALL_DIR" ]; then
               echo "Trying to install to $INSTALL_DIR"
               for i in $(seq 1 $MAX_RETRIES); do
-                if curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused "$REGCTL_URL" -o "$INSTALL_DIR/regctl" 2>/dev/null; then
-                  chmod +x "$INSTALL_DIR/regctl" 2>/dev/null || true
-                  export PATH="$INSTALL_DIR:$PATH"
-                  echo "$INSTALL_DIR" >> "$GITHUB_PATH"
-                  if "$INSTALL_DIR/regctl" version >/dev/null 2>&1; then
-                    echo "regctl installed successfully to $INSTALL_DIR on attempt $i"
-                    exit 0
+                if curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused "$REGCTL_URL" -o "$TMPFILE"; then
+                  chmod +x "$TMPFILE"
+                  if mv -f "$TMPFILE" "$INSTALL_DIR/regctl" 2>/dev/null; then
+                    export PATH="$INSTALL_DIR:$PATH"
+                    echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+                    if "$INSTALL_DIR/regctl" version >/dev/null 2>&1; then
+                      echo "regctl installed successfully to $INSTALL_DIR on attempt $i"
+                      exit 0
+                    fi
                   fi
+                else
+                  echo "curl download attempt $i/$MAX_RETRIES failed (exit $?)" >&2
                 fi
                 if [ $i -lt $MAX_RETRIES ]; then
                   echo "Download failed, retrying in ${RETRY_DELAY}s... (attempt $i/$MAX_RETRIES)"
@@ -91,7 +102,9 @@ jobs:
           if command -v sudo >/dev/null 2>&1; then
             echo "Trying with sudo to /usr/local/bin"
             for i in $(seq 1 $MAX_RETRIES); do
-              if curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused "$REGCTL_URL" | sudo tee /usr/local/bin/regctl >/dev/null 2>&1 && sudo chmod +x /usr/local/bin/regctl; then
+              # same temp-then-move: never leave a partial regctl in /usr/local/bin
+              if curl -fsSL --retry 3 --retry-delay 2 --retry-connrefused "$REGCTL_URL" -o "$TMPFILE" \
+                && sudo mv -f "$TMPFILE" /usr/local/bin/regctl; then
                 export PATH="/usr/local/bin:$PATH"
                 echo "/usr/local/bin" >> "$GITHUB_PATH"
                 if /usr/local/bin/regctl version >/dev/null 2>&1; then
