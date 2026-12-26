@@ -143,3 +143,82 @@ async def fleet_telemetry_ws(ws: WebSocket) -> None:
             await ws.receive_text()
     except WebSocketDisconnect:
         return
+
+
+# In-memory fleet WS fan-out (ponytail: no auth/channel scoping; upgrade to
+# per-company scoping when provider auth lands)
+_fleet_ws: set[WebSocket] = set()
+
+
+@router.post("/telemetry", status_code=204)
+async def ingest_fleet_telemetry(
+    body: dict,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    samples = body.get("samples") or []
+    if len(samples) > 100:
+        raise HTTPException(status_code=413, detail="batch too large")
+    for s in samples:
+        sid = None
+        t0 = datetime.fromisoformat(str(s["t0"]).replace("Z", "+00:00"))
+        existing = await db.execute(
+            select(FleetTelemetrySample).where(
+                FleetTelemetrySample.vehicle_id == s["vehicle_id"],
+                FleetTelemetrySample.t0 == t0,
+            )
+        )
+        if existing.scalar_one_or_none() is not None:
+            continue
+        row = FleetTelemetrySample(
+            vehicle_id=s["vehicle_id"],
+            t0=t0,
+            lat=float(s.get("lat", 0.0)),
+            lon=float(s.get("lon", 0.0)),
+            speed_kph=float(s.get("speed_kph", 0.0)),
+            heading_deg=float(s.get("heading_deg", 0.0)),
+            status=str(s.get("status", "idle")),
+            odometer_km=float(s.get("odometer_km", 0.0)),
+        )
+        db.add(row)
+        await db.flush()
+        await db.commit()
+        msg = {
+            "event": "telemetry",
+            "payload": {
+                "vehicle_id": s["vehicle_id"],
+                "t0": s["t0"],
+                "lat": s.get("lat"),
+                "lon": s.get("lon"),
+                "speed_kph": s.get("speed_kph"),
+                "heading_deg": s.get("heading_deg"),
+                "status": s.get("status"),
+                "odometer_km": s.get("odometer_km"),
+            },
+        }
+        import json as _json
+        text = _json.dumps(msg)
+        stale = []
+        for ws in list(_fleet_ws):
+            try:
+                await ws.send_text(text)
+            except Exception:
+                stale.append(ws)
+        for ws in stale:
+            _fleet_ws.discard(ws)
+
+
+# patch fleet_telemetry_ws to register clients
+_orig = fleet_telemetry_ws
+
+
+async def fleet_telemetry_ws(ws: WebSocket) -> None:
+    await ws.accept()
+    _fleet_ws.add(ws)
+    await ws.send_text('{"event":"connected","payload":{}}')
+    try:
+        while True:
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        _fleet_ws.discard(ws)
+    except Exception:
+        _fleet_ws.discard(ws)
