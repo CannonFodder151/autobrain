@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed (AUT-217)
+- refactor(phase1d): split `social.py` + `issues.py` into subpackages and remove legacy `advisor.py` (PR #992, phase1d-modularize-services)
+
 ## [0.3.367] - 2026-12-26
 
 ### Added (AUT-2482)
