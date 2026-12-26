@@ -160,8 +160,13 @@ jobs:
           # not writable there (trivy-image-scan.yml sidesteps this via the
           # trivy-action). Install to a user-writable bin and put it on PATH.
           mkdir -p "$HOME/.local/bin"
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
-            | sh -s -- -b "$HOME/.local/bin"
+          for i in 1 2 3; do
+            if curl -sfL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b "$HOME/.local/bin"; then
+              break
+            fi
+            echo "install attempt $i failed; retrying..." >&2
+            sleep 5
+          done
           test -x "$HOME/.local/bin/trivy"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/trivy" --version
