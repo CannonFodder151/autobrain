@@ -1,0 +1,24 @@
+name: Demo Recovery AUT-2488
+on:
+  workflow_dispatch:
+jobs:
+  demo:
+    runs-on: [self-hosted, linux, arm64]
+    timeout-minutes: 30
+    env:
+      PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+      PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Redeploy demo tier (pullImage)
+        run: |
+          set -euo pipefail
+          UPGRADE_TIERS="autobrain-demo|2|https://demo.autobrainservice.app/health|https://demo.autobrainservice.app|" ./scripts/upgrade-instances.sh
+      - name: Health gate
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 10 https://demo.autobrainservice.app/health >/dev/null 2>&1; then echo "demo healthy"; exit 0; fi
+            echo "attempt $i/30 failed"; sleep 10
+          done
+          echo "demo health gate FAILED"; exit 1
