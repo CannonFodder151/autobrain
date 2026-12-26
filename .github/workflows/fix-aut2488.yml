@@ -1,0 +1,51 @@
+name: Fix AUT-2488
+on:
+  workflow_dispatch:
+jobs:
+  fix:
+    runs-on: [self-hosted, linux, arm64]
+    timeout-minutes: 15
+    steps:
+      - name: redeploy hosted with fixed backend image
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: |
+          set -x
+          python3 - <<'PY'
+          import os, json, urllib.request, time
+          api = os.environ["PORTAINER_URL"].rstrip("/") + "/api"
+          key = os.environ["PORTAINER_API_KEY"]
+          H = {"X-API-Key": key}
+          def req(path, method="GET", data=None):
+              r = urllib.request.Request(api+path, data=data, headers=H, method=method)
+              if data is not None:
+                  r.add_header("Content-Type","application/json")
+              return urllib.request.urlopen(r)
+          sid, ep = 122, 5
+          # fetch full stack (has Env with secrets)
+          doc = json.loads(req(f"/stacks/{sid}").read())
+          env = doc.get("Env") or []
+          filedoc = json.loads(req(f"/stacks/{sid}/file").read())
+          content = filedoc.get("StackFileContent","")
+          old = "sha256:6b9825ec42575724b1c9c14d40d2c9e6f3642d3d8f19c0644fbee18fd2726136"
+          new = "sha256:3d9ab67d443967feb57fab9e17eb665e4169dd7a1b214bbabf76f794fbbe3dcd"
+          assert old in content, "old backend digest not found in stack"
+          content = content.replace(old, new)
+          body = {"StackFileContent": content, "Env": env, "Prune": False}
+          resp = req(f"/stacks/{sid}?endpointId={ep}&pullImage=true", method="PUT", data=json.dumps(body).encode())
+          print("PUT status:", resp.status)
+          print(resp.read().decode()[:500])
+          open("/tmp/hosted-compose.yml","w").write(content)
+          PY
+          echo "=== waiting for health ==="
+          for i in $(seq 1 30); do
+            code=$(curl -sS -m 10 -o /dev/null -w "%{http_code}" https://hosted.autobrainservice.app/health 2>/dev/null || echo 000)
+            echo "attempt $i: $code"
+            if [ "$code" = "200" ]; then echo "HEALTH OK"; break; fi
+            sleep 10
+          done
+          echo "=== docker ps backend ==="
+          docker ps --format '{{.Names}}\t{{.Status}}\t{{.Image}}' | grep -i backend
+          echo "=== backend logs tail ==="
+          docker logs --tail 25 autobrain-hosted-backend-1 2>&1 | tail -25
