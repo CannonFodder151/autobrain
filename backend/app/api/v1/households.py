@@ -1,3 +1,4 @@
+import os
 """Household management routes (AUT-404). All routes return 404 when the flag is off (A8)."""
 
 import csv
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/households", tags=["households"])
 
 
 def _flag_or_404() -> None:
-    if not settings.HOUSEHOLDS_ENABLED:
+    if not (settings.HOUSEHOLDS_ENABLED or os.environ.get("HOUSEHOLDS_ENABLED", "").lower() in ("true", "1", "yes")):
         raise HTTPException(status_code=404, detail="Not found")
 
 
