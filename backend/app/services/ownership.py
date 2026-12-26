@@ -8,7 +8,9 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.fuel import FuelLog
+from app.models.household import HouseholdMember, HouseholdVehicle
 from app.models.share import VehicleShare
 from app.models.user import User
 from app.models.vehicle import Vehicle
@@ -21,12 +23,30 @@ async def get_owned_vehicle(db: AsyncSession, vehicle_id: str, user: User) -> Ve
     return vehicle
 
 
+async def _is_household_viewer(db: AsyncSession, vehicle_id: str, user: User) -> bool:
+    if not settings.HOUSEHOLDS_ENABLED:
+        return False
+    return await db.scalar(
+        select(HouseholdVehicle.id)
+        .join(
+            HouseholdMember,
+            (HouseholdMember.household_id == HouseholdVehicle.household_id)
+            & (HouseholdMember.user_id == user.id)
+            & (HouseholdMember.status == "accepted"),
+        )
+        .where(HouseholdVehicle.vehicle_id == vehicle_id)
+    ) is not None
+
+
 async def get_accessible_vehicle(db: AsyncSession, vehicle_id: str, user: User) -> Vehicle:
-    """Return a vehicle the user owns or has an accepted share on."""
+    """Return a vehicle the user owns, has an accepted legacy share on, or is
+    an accepted household viewer of. 404 otherwise."""
     vehicle = await db.get(Vehicle, vehicle_id)
     if not vehicle:
         raise HTTPException(status_code=404, detail="Vehicle not found")
     if vehicle.user_id == user.id:
+        return vehicle
+    if await _is_household_viewer(db, vehicle_id, user):
         return vehicle
     share = await db.scalar(
         select(VehicleShare).where(
@@ -37,6 +57,56 @@ async def get_accessible_vehicle(db: AsyncSession, vehicle_id: str, user: User) 
     )
     if share is None:
         raise HTTPException(status_code=404, detail="Vehicle not found")
+    return vehicle
+
+
+async def resolve_vehicle_access(
+    db: AsyncSession, vehicle_id: str, user: User
+) -> tuple[str | None, Vehicle | None]:
+    """Resolve the access tier for `user` on `vehicle_id`.
+
+    Returns (tier, vehicle) where tier is one of "owner", "household_viewer",
+    "legacy_share", or None (non-member -> 404). Precedence: owner >
+    household_viewer > legacy_share. Household viewer is withheld when the
+    flag is off.
+    """
+    vehicle = await db.get(Vehicle, vehicle_id)
+    if not vehicle:
+        return None, None
+    if vehicle.user_id == user.id:
+        return "owner", vehicle
+    if settings.HOUSEHOLDS_ENABLED and await _is_household_viewer(db, vehicle_id, user):
+        return "household_viewer", vehicle
+    share = await db.scalar(
+        select(VehicleShare).where(
+            VehicleShare.vehicle_id == vehicle_id,
+            VehicleShare.invitee_user_id == user.id,
+            VehicleShare.status == "accepted",
+        )
+    )
+    if share is not None:
+        return "legacy_share", vehicle
+    return None, None
+
+
+async def require_vehicle_write(
+    db: AsyncSession, vehicle_id: str, user: User
+) -> Vehicle:
+    """Write gate for vehicle-scoped mutating routes.
+
+    Admits the owner and an accepted legacy shareholder. Returns the vehicle.
+    Raises 404 when the user is not a member at all, 403 when the user is a
+    household viewer (read-only) - so a viewer can never mutate via a
+    vehicle-scoped route.
+    """
+    tier, vehicle = await resolve_vehicle_access(db, vehicle_id, user)
+    if vehicle is None:
+        raise HTTPException(status_code=404, detail="Vehicle not found")
+    if tier not in ("owner", "legacy_share"):
+        raise HTTPException(
+            status_code=403,
+            detail="Read-only household viewer cannot modify this vehicle.",
+        )
     return vehicle
 
 

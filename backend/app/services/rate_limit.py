@@ -127,3 +127,25 @@ async def require_rego_rate_limit(user: User = Depends(get_current_user)) -> Use
             headers={"Retry-After": str(settings.REGO_RATE_WINDOW_SECONDS - (now % settings.REGO_RATE_WINDOW_SECONDS))},
         )
     return user
+
+
+async def require_household_invite_rate_limit(
+    user: User = Depends(get_current_user),
+) -> User:
+    now = int(time.time())
+    try:
+        count = await _bump(
+            f"household:invite:hour:{user.id}:{now // settings.HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS}",
+            settings.HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS * _bump_ttl_multiplier,
+        )
+    except Exception:
+        logger.warning("household_invite_rate_limit_unavailable", user_id=str(user.id))
+        return user
+    if count > settings.HOUSEHOLD_INVITE_RATE_LIMIT_PER_HOUR:
+        raise HTTPException(
+            status_code=429,
+            detail="Household invite limit reached. Try again later.",
+            headers={"Retry-After": str(settings.HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS - (now % settings.HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS))},
+        )
+    return user
+

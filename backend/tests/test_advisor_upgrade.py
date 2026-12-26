@@ -363,7 +363,7 @@ async def test_advisor_upgrade_route_envelope(monkeypatch) -> None:
         }
 
     monkeypatch.setattr(advisor_mod, "compute_upgrade", _fake_compute_upgrade)
-    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle",
+    monkeypatch.setattr(advisor_mod, "require_vehicle_write",
                         AsyncMock(return_value=fake_vehicle))
 
     transport = ASGITransport(app=app)

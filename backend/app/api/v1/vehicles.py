@@ -15,6 +15,7 @@ from app.services.ownership import (
     set_selected_vehicle,
     sync_odometer_from_fuel,
 )
+from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models.share import VehicleShare
@@ -35,7 +36,7 @@ from app.schemas.valuation import ValuationRequest, ValuationResponse
 from app.models.user import User
 from app.db.session import get_db
 from app.api.deps import get_current_user
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 from app.services.rate_limit import require_ai_rate_limit
 from app.services.ai_client import estimate_value
 from app.services.market_data import get_market_data
@@ -280,6 +281,8 @@ async def delete_vehicle(
     user: User = Depends(require_write),
 ) -> None:
     vehicle = await get_owned_vehicle(db, vehicle_id, user)
+    from app.services.backup import unlink_vehicle_from_households
+    await unlink_vehicle_from_households(db, vehicle_id)
     await db.execute(
         delete(VehicleShare).where(VehicleShare.vehicle_id == vehicle_id)
     )
@@ -304,7 +307,7 @@ async def rego_lookup(
     rego-refresh sweep (AUT-2414).
     """
     if payload.vehicle_id:
-        vehicle = await get_accessible_vehicle(db, payload.vehicle_id, user)
+        vehicle = await require_vehicle_write(db, payload.vehicle_id, user)
         owner = await effective_feature_owner(db, vehicle, user)
         if user.role == "demo" or owner.free_account:
             raise HTTPException(
@@ -364,6 +367,11 @@ async def create_share(
     user: User = Depends(require_write),
 ) -> dict:
     """Share a vehicle with another AutoBrain account by email."""
+    if settings.HOUSEHOLDS_ENABLED:
+        raise HTTPException(
+            status_code=410,
+            detail="Legacy vehicle sharing is disabled when households are enabled. Invite via /households/{id}/members instead.",
+        )
     await get_owned_vehicle(db, vehicle_id, user)
     return await invite_share(db, vehicle_id, user, payload.email)
 

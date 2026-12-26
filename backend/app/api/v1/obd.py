@@ -37,8 +37,6 @@ from app.schemas.obd import (
     ObdCodeOut,
     ObdCodesReadRequest,
     ObdCodeUpdate,
-    ObdPartRecommendation,
-    ObdPartsRecommendationOut,
     ObdSessionOut,
     ObdSettingsOut,
     ObdVinRequest,
@@ -47,8 +45,7 @@ from app.schemas.obd import (
 )
 from app.schemas.vehicle import VehicleOut
 from app.services.obd_dtc import describe_dtc, normalize_dtc
-from app.services.obd_parts import recommend_parts_for_codes
-from app.services.ownership import get_accessible_vehicle
+from app.services.ownership import get_accessible_vehicle, require_vehicle_write
 
 router = APIRouter(prefix="/vehicles/{vehicle_id}/obd", tags=["obd"])
 
@@ -124,25 +121,6 @@ async def list_codes(
     stmt = stmt.order_by(ObdCode.created_at.desc())
     return list((await db.scalars(stmt)).all())
 
-
-@router.get("/codes/recommendations", response_model=ObdPartsRecommendationOut)
-async def recommend_parts(
-    vehicle_id: str,
-    db: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> ObdPartsRecommendationOut:
-    """Map stored fault codes to recommended replacement parts with fitment confidence."""
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
-    codes = list((await db.scalars(
-        select(ObdCode).where(ObdCode.vehicle_id == vehicle_id)
-    )).all())
-    code_list = [c.code for c in codes]
-    recs = recommend_parts_for_codes(code_list, vehicle)
-    return ObdPartsRecommendationOut(
-        vehicle_id=vehicle_id,
-        codes=code_list,
-        recommendations=[ObdPartRecommendation(**r) for r in recs],
-    )
 
 @router.post("/codes", response_model=ObdCodeOut, status_code=201)
 async def add_code(
@@ -243,7 +221,7 @@ async def update_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> ObdCode:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -261,7 +239,7 @@ async def delete_code(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    await get_accessible_vehicle(db, vehicle_id, user)
+    await require_vehicle_write(db, vehicle_id, user)
     code = await db.get(ObdCode, code_id)
     if not code or code.vehicle_id != vehicle_id:
         raise HTTPException(status_code=404, detail="OBD code not found")
@@ -275,7 +253,7 @@ async def clear_codes(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_write),
 ) -> None:
-    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    vehicle = await require_vehicle_write(db, vehicle_id, user)
     _require_obd(user, vehicle)
     await db.execute(delete(ObdCode).where(ObdCode.vehicle_id == vehicle_id))
     await db.commit()

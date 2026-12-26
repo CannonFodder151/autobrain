@@ -334,6 +334,20 @@ class Settings(BaseSettings):
     SOCIAL_FEDERATION_ENABLED: bool = False
     SOCIAL_FEDERATION_HUB_URL: str = ""  # federation hub base URL (hub is a separate service)
     SOCIAL_FEDERATION_HOSTED: bool = False  # AutoBrain-hosted = licensed free on the hub
+    # Fleet-Lite household multi-vehicle sharing (AUT-404). Default off: all
+    # /households* and /household-invites* routes return 404 and household-
+    # derived viewer access is withheld. Rows are preserved across toggles.
+    HOUSEHOLDS_ENABLED: bool = False
+    # Household invite rate limit (AUT-404 A4): generic 202 + burst guard.
+    HOUSEHOLD_INVITE_RATE_LIMIT_PER_HOUR: int = 10
+    HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS: int = 3600
+    # Fleet-Lite household multi-vehicle sharing (AUT-404). Default off: all
+    # /households* and /household-invites* routes return 404 and household-
+    # derived viewer access is withheld. Rows are preserved across toggles.
+    HOUSEHOLDS_ENABLED: bool = False
+    # Household invite rate limit (AUT-404 A4): generic 202 + burst guard.
+    HOUSEHOLD_INVITE_RATE_LIMIT_PER_HOUR: int = 10
+    HOUSEHOLD_INVITE_RATE_WINDOW_SECONDS: int = 3600
     # Proof-of-hosting key for the hub (AUT-525): Paperclip secret injected ONLY
     # into AutoBrain-hosted stacks. Empty on self-hosted servers — sent to the
     # hub as-is, which then requires it for `hosted=true` registrations. Never
