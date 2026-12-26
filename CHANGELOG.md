@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-2379)
+- fix(tests): rebuild SQLite schema fresh in test_aut207_token_lifecycle and test_aut3447_passkey to avoid stale-file CI failures (PR #2287)
+
 ## [0.3.361] - 2026-12-26
 
 ### Fixed (AUT-2362)
