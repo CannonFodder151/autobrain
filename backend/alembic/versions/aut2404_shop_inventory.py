@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision: str = "aut2404_shop_inventory"
-down_revision: Union[str, Sequence[str], None] = "aut1851_db_indexes"
+down_revision: Union[str, Sequence[str], None] = ("aut1851_db_indexes", "h1o2u3s4e5h6o7l8d9")
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
