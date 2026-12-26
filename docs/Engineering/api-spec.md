@@ -117,7 +117,7 @@ Completing a scheduled service created from a diagnostic auto-resolves (green-ti
 Deterministic, no-AI. All routes require a premium account; free accounts get
 `403 "Fuel prices are a premium feature. Upgrade to enable it."`. Every response
 carries `X-Fuel-Data-Attribution`. Data comes from the Celery `ingest_fuel_prices`
-task (WA FuelWatch + NSW FuelCheck + QLD Fuel Prices). See [fuel-servo-spy.md](fuel-servo-spy.md).
+task (WA FuelWatch + NSW FuelCheck + QLD Fuel Prices). See [fuel-servo-spy.md](../Finance/fuel-servo-spy.md).
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -421,4 +421,4 @@ Caching: every response is cacheable for **24 h**. Frontend offline cache key is
 
 HA endpoints are authenticated via the `X-HA-API-Key` header (`abha_...`).
 The token-management path (`/ha/tokens`) takes the normal Bearer JWT. Full
-setup guide: [`docs/home-assistant-integration.md`](home-assistant-integration.md).
+setup guide: [`docs/home-assistant-integration.md`](../home-assistant-integration.md).

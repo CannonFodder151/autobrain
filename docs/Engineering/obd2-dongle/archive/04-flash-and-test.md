@@ -33,7 +33,7 @@ ignition OFF — sleeping
 ```
 
 Then the board deep-sleeps. Wake causes print as `timer` (2-min re-probe) or
-`gpio` (ACC high). Full state machine: [`../firmware/esp32-diy/docs/auto-sleep.md`](../../firmware/esp32-diy/docs/auto-sleep.md).
+`gpio` (ACC high). Full state machine: [`../firmware/esp32-diy/docs/auto-sleep.md`](../../../../firmware/esp32-diy/docs/auto-sleep.md).
 
 ## 3. Bench test (12 V PSU, no car)
 
