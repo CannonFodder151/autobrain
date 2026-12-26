@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.366] - 2026-12-26
+
 ### Added (AUT-2405, AUT-2407, AUT-2408)
 - feat(shop-website): workshop management page (/workshops) with create/edit/delete, inline validation + API errors, backed by `/api/v1/workshops` (AUT-2405)
 - feat(shop-website): appointment scheduling page (/appointments) with booking form + list linked to workshop + customer selectors, backed by `/api/v1/appointments` (AUT-2407)
