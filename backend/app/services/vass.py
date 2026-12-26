@@ -194,6 +194,24 @@ SEED_RULES: list[dict[str, Any]] = [
         "notes": "Relocation does not apply to this category/class combination.",
         "is_active": True,
     },
+    {
+        "id": "seed-012", "mod_category": "SUSPENSION", "mod_name": "ride height adjustment",
+        "vehicle_class": "PASS_CAR", "standard_type": "VSI",
+        "standard_ref": "VSB6 C.3.0", "standard_section": "C.3.0",
+        "standard_title": "VSB6 C.3.0 suspension - not applicable class",
+        "default_status": "NOT_APPLICABLE", "conditions": None,
+        "notes": "VSB6 C.3.0 does not apply to passenger car suspension.",
+        "is_active": True,
+    },
+    {
+        "id": "seed-013", "mod_category": "SUSPENSION", "mod_name": "lowering springs",
+        "vehicle_class": "PASS_CAR", "standard_type": "VSI",
+        "standard_ref": "VSB6 C.3.1", "standard_section": "C.3.1",
+        "standard_title": "VSB6 C.3.1 lowering springs (current)",
+        "default_status": "NOT_APPLICABLE", "conditions": None,
+        "notes": "VSB6 C.3.1 does not apply to lowering springs on passenger cars.",
+        "is_active": True,
+    },
 ]
 
 

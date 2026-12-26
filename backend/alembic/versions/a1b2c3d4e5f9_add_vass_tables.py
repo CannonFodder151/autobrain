@@ -228,6 +228,22 @@ def upgrade() -> None:
                 "notes": "Relocation does not apply to this category/class combination.",
                 "is_active": True,
             },
+            # SUSPENSION NOT_APPLICABLE on passenger car: used with seed-001 FAIL
+            # to prove FAIL is absorbing (NOT_APPLICABLE must not downgrade it).
+            {
+                "id": "seed-012",
+                "mod_category": "SUSPENSION",
+                "mod_name": "ride height adjustment",
+                "vehicle_class": "PASS_CAR",
+                "standard_type": "VSI",
+                "standard_ref": "VSB6 C.3.0",
+                "standard_section": "C.3.0",
+                "standard_title": "VSB6 C.3.0 suspension - not applicable class",
+                "default_status": "NOT_APPLICABLE",
+                "conditions": None,
+                "notes": "VSB6 C.3.0 does not apply to passenger car suspension.",
+                "is_active": True,
+            },
         ],
     )
 
