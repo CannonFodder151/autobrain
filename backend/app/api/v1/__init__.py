@@ -9,7 +9,9 @@ from app.api.v1 import (
     analytics,
     auth,
     billing,
+    cart,
     coverage,
+    fitment,
     devices,
     diagnostics,
     dongle_firmware,
@@ -47,6 +49,7 @@ api_router.include_router(ha.router)
 api_router.include_router(households.router)
 api_router.include_router(household_invites.router)
 api_router.include_router(billing.router)
+api_router.include_router(cart.router)
 api_router.include_router(admin.router)
 api_router.include_router(admin.admin_ops)
 api_router.include_router(admin_api.router)
@@ -70,6 +73,7 @@ api_router.include_router(analytics.router)
 api_router.include_router(insights_pack.router)
 api_router.include_router(notifications.router)
 api_router.include_router(devices.router)
+api_router.include_router(fitment.router)
 api_router.include_router(dongle_firmware.router)
 api_router.include_router(engineer.router)
 api_router.include_router(search.router)
