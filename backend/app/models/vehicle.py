@@ -2,11 +2,11 @@
 
 import enum
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
 
@@ -30,10 +30,7 @@ class PowertrainType(str, enum.Enum):
 
 
 if TYPE_CHECKING:
-    from app.models.service import ServiceRecord
-    from app.models.fuel import FuelLog
-    from app.models.mod import Modification
-    from app.models.diagnostic import Diagnostic
+    pass
 
 
 class Vehicle(Base):
@@ -60,6 +57,7 @@ class Vehicle(Base):
     auto_suggest_service: Mapped[bool] = mapped_column(default=False)  # AUT-1275: suggest next service when odo updates
     fuel_type: Mapped[str | None] = mapped_column(String(16))  # AUT-1819: drives default price shown on map/list
     powertrain: Mapped[str] = mapped_column(String(8), default=PowertrainType.ICE.value)  # AUT-2434: ICE/EV/HEV/PHEV
+    location_privacy: Mapped[str] = mapped_column(String(16), default="exact")  # AUT-2441: exact/coarse GPS
     # Rego status (cached from lookup). AUT-2415 surfaces the badge; AUT-2416
     # uses the expiry date to drive notifications. status is free-text so the
     # lookup provider can set "registered" / "valid" / "current" / "active" / etc.

@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+
+GPS_PRECISION_DECIMALS = 2  # ~1.1 km at the equator — coarse-grained, not exact.
+
+
+def coarse_coord(value: float | None) -> float | None:
+    """Round coordinates to a coarse grid so exact location is not exposed (AUT-2441)."""
+    if value is None:
+        return None
+    return round(value, GPS_PRECISION_DECIMALS)
 
 
 class FleetVehicleOut(BaseModel):
@@ -13,6 +22,7 @@ class FleetVehicleOut(BaseModel):
     heading_deg: float | None = None
     odometer_km: float | None = None
     last_seen_at: datetime | None = None
+    location_privacy: str = "exact"
 
 
 class FleetAlertOut(BaseModel):
@@ -23,6 +33,20 @@ class FleetAlertOut(BaseModel):
     ts: datetime
     acked_at: datetime | None = None
     acked_by: str | None = None
+
+
+class FleetVehicleListOut(BaseModel):
+    items: list[FleetVehicleOut]
+    limit: int
+    offset: int
+    has_more: bool
+
+
+class FleetAlertListOut(BaseModel):
+    items: list[FleetAlertOut]
+    limit: int
+    offset: int
+    has_more: bool
 
 
 class FleetTelemetryAck(BaseModel):
