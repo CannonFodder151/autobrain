@@ -1,3 +1,4 @@
+import os
 """Household invite routes (AUT-404). Pending household_members rows."""
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/household-invites", tags=["household-invites"])
 
 
 def _flag_or_404() -> None:
-    if not settings.HOUSEHOLDS_ENABLED:
+    if not (settings.HOUSEHOLDS_ENABLED or os.environ.get("HOUSEHOLDS_ENABLED", "").lower() in ("true", "1", "yes")):
         raise HTTPException(status_code=404, detail="Not found")
 
 
