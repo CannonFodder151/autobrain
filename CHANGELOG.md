@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.363] - 2026-12-26
+
 ### Added (AUT-2106)
 - feat(backend): cart + fitment lookup APIs (PR #2055)
 
