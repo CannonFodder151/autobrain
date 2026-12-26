@@ -4,6 +4,7 @@ from app.models.user import User
 from app.models.device import Device
 from app.models.dongle_firmware import DongleFirmware, DongleInstalledFirmware
 from app.models.vehicle import Vehicle, VehicleEvent
+from app.models.fleet import FleetAlert, FleetTelemetrySample
 from app.models.logbook import LogEntry
 from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.service import ServiceRecord, ServiceItem
@@ -12,6 +13,7 @@ from app.models.fuel import FuelLog
 from app.models.diagnostic import Diagnostic
 from app.models.mod import Modification
 from app.models.part import Part, PartMovement
+from app.models.cart import CartItem
 from app.models.receipt import Receipt, ExtractedItem
 from app.models.valuation import ValuationSnapshot
 from app.models.market_listing import MarketListingCache
@@ -43,6 +45,8 @@ __all__ = [
     "DongleInstalledFirmware",
     "Vehicle",
     "VehicleEvent",
+    "FleetAlert",
+    "FleetTelemetrySample",
     "LogEntry",
     "ObdCode",
     "ObdSession",
@@ -56,6 +60,7 @@ __all__ = [
     "Modification",
     "Part",
     "PartMovement",
+    "CartItem",
     "Receipt",
     "ExtractedItem",
     "ValuationSnapshot",

@@ -384,7 +384,7 @@ Success → `204` with no body.
 Downloads the entire database as a JSON file (`autobrain-backup-YYYYMMDD-HHMMSS.json`)
 for off-box retention. There is also `POST /admin-api/restore` (upload the
 snapshot to wipe and restore) — only automate that after reading the restore
-warnings in [backup-strategy.md](backup-strategy.md).
+warnings in [backup-strategy.md](../Deployment-and-Infrastructure/backup-strategy.md).
 
 ```bash
 curl -s https://hosted.autobrainservice.app/api/v1/admin-api/backup \
