@@ -37,7 +37,8 @@ async def household_dashboard(
     Only the household owner (or an admin) may view their dashboard. Totals are
     the sum of per-vehicle analytics for the same vehicle set.
     """
-    target = await db.get(User, user_id)
+    result = await db.execute(select(User).where(User.id == user_id))
+    target = result.scalar_one_or_none()
     if not target:
         raise HTTPException(status_code=404, detail="Household not found")
     if user.id != user_id and user.role != "admin":
