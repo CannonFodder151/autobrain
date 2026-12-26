@@ -22,6 +22,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - feat(frontend): household invite/accept UI, role-gated dashboard, alerts and export — household invite/accept UI (owner initiates, viewer sees), role-based views (owner full / viewer read-only), aggregate maintenance/fuel/cost dashboard, per-vehicle rego + service alerts display, privacy-safe export bundle UI, compile-time `HOUSEHOLDS_ENABLED` flag (default off)
 - feat(frontend): global active-vehicle provider + VehicleScope + VehicleSwitcher widget; selection persists across tabs/restarts (AUT-2244)
 
+## [0.3.365] - 2026-12-26
+
+### Fixed (AUT-2437)
+- fix(backend): gate /ws/fleet/telemetry with authenticate_ws so unauthenticated WS clients are rejected with 4401 before accept (PR #2351, closes AUT-2437)
+
 ## [0.3.364] - 2026-12-26
 
 ### Fixed (AUT-2379)
@@ -66,7 +71,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added (AUT-1034)
 - feat(security): add app-level security response headers middleware (HSTS, X-Content-Type-Options nosniff, X-Frame-Options DENY, Referrer-Policy no-referrer) (PR #2156)
->>>>>>> origin/main
 
 ## [0.3.356] - 2026-12-25
 
