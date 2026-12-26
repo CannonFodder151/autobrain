@@ -20,6 +20,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added (AUT-422)
 - feat(mobile): live OBD-II dashboard over BLE chars 6E40000B-E — configurable gauges + real-time graphs, freeze frame, readiness/smog monitor, Mode 6 views, session recording with CSV/KML export/share, and DTC description detail sheet with AI diagnose handoff
 
+### Added (AUT-1578)
+- test(mobile): widget coverage for OBD screen, DTC handoff and CSV/KML export edge cases
+
 ## [0.3.333] - 2026-12-20
 
 ### Fixed (AUT-1465)
