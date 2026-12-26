@@ -260,7 +260,7 @@ async def test_advisor_ai_route_falls_back_when_gateway_down(monkeypatch) -> Non
     async def _fake_get_vehicle(db, vid, user):
         return fake_vehicle
 
-    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle", _fake_get_vehicle)
+    monkeypatch.setattr(advisor_mod, "require_vehicle_write", _fake_get_vehicle)
     # Simulate the AI gateway being down: return None.
     async def _fake_run(vehicle_id, modules):
         return None
@@ -317,7 +317,7 @@ async def test_advisor_ai_route_uses_ai_when_gateway_up(monkeypatch) -> None:
     async def _fake_get_vehicle(db, vid, user):
         return fake_vehicle
 
-    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle", _fake_get_vehicle)
+    monkeypatch.setattr(advisor_mod, "require_vehicle_write", _fake_get_vehicle)
     async def _fake_run(vehicle_id, modules):
         return {
             "decision": "upgrade",
