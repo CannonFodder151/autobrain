@@ -15,6 +15,8 @@ down_revision: Union[str, None] = "aut402_repair_hints"
 branch_labels: Union[Sequence[str], None] = None
 depends_on: Union[Sequence[str], None] = None
 
+_MARKER = "created-by-aut2243_sel_vehicle"
+
 def _columns(table: str) -> list[dict[str, Any]]:
     if context.is_offline_mode():
         return []
@@ -32,8 +34,13 @@ def upgrade() -> None:
                 sa.String(36),
                 sa.ForeignKey("vehicles.id", ondelete="SET NULL"),
                 nullable=True,
+                comment=_MARKER,
             ),
         )
 
 def downgrade() -> None:
-    op.drop_column("users", "selected_vehicle_id")
+    col = next(
+        (c for c in _columns("users") if c["name"] == "selected_vehicle_id"), None
+    )
+    if col is not None and col.get("comment") == _MARKER:
+        op.drop_column("users", "selected_vehicle_id")

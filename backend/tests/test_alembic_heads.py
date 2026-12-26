@@ -147,6 +147,88 @@ def test_aut5092_downgrade_only_drops_a_column_it_created(monkeypatch) -> None:
     assert [c[:2] for c in _run(marked, "downgrade")] == [("drop", "devices")]
 
 
+def test_aut2243_downgrade_only_drops_selected_vehicle_id_it_created(monkeypatch) -> None:
+    """AUT-2257: rollback must not drop a pre-existing users.selected_vehicle_id.
+
+    The hosted create_all fallback already added ``users.selected_vehicle_id``,
+    so ``upgrade()`` is a no-op on that DB. A downgrade that drops the column
+    anyway destroys real data — the column comment is the provenance stamp:
+    drop only when this revision created it.
+    """
+    import importlib.util
+    from types import SimpleNamespace
+
+    import sqlalchemy as sa
+
+    path = BACKEND_DIR / "alembic" / "versions" / "aut2243_sel_vehicle.py"
+    spec = importlib.util.spec_from_file_location("_aut2243_migration", path)
+    assert spec and spec.loader, f"failed to load spec for {path}"
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)  # noqa: S602 — trusted local file
+
+    class _FakeInspector:
+        def __init__(self, columns: list[dict[str, Any]]) -> None:
+            self._columns = columns
+
+        def get_table_names(self) -> list[str]:
+            return ["users"]
+
+        def get_columns(self, table: str) -> list[dict[str, Any]]:
+            assert table == "users"
+            return self._columns
+
+    class _FakeOp:
+        def __init__(self) -> None:
+            self.calls: list[tuple[str, str, Any]] = []
+
+        def get_bind(self) -> None:
+            return None
+
+        def add_column(self, table: str, column: Any) -> None:
+            self.calls.append(("add", table, column))
+
+        def drop_column(self, table: str, column: str) -> None:
+            self.calls.append(("drop", table, column))
+
+    def _run(columns: list[dict[str, Any]], direction: str) -> list[tuple[str, str, Any]]:
+        op = _FakeOp()
+        monkeypatch.setattr(mod, "op", op)
+        monkeypatch.setattr(
+            mod, "context", SimpleNamespace(is_offline_mode=lambda: False)
+        )
+        monkeypatch.setattr(
+            mod,
+            "sa",
+            SimpleNamespace(
+                Column=sa.Column,
+                String=sa.String,
+                ForeignKey=sa.ForeignKey,
+                inspect=lambda _bind: _FakeInspector(columns),
+            ),
+        )
+        getattr(mod, direction)()
+        return op.calls
+
+    drifted = [{"name": "id"}, {"name": "selected_vehicle_id"}]  # pre-existing, unmarked
+
+    # upgrade() on the drifted DB is a no-op — it did not create the column.
+    assert _run(drifted, "upgrade") == []
+
+    # downgrade() must therefore leave it (and its data) alone.
+    assert (
+        _run(drifted, "downgrade") == []
+    ), "AUT-2257: rollback dropped users.selected_vehicle_id it never added"
+
+    # On a DB without the column, upgrade() adds it and stamps the marker...
+    added = _run([{"name": "id"}], "upgrade")
+    assert [c[:2] for c in added] == [("add", "users")]
+    assert added[0][2].comment == mod._MARKER
+
+    # ...and downgrade() of that same column is allowed to drop it.
+    marked = [{"name": "id"}, {"name": "selected_vehicle_id", "comment": mod._MARKER}]
+    assert [c[:2] for c in _run(marked, "downgrade")] == [("drop", "users")]
+
+
 def test_no_duplicate_table_names() -> None:
     """AUT-2277: no two ORM model classes may claim the same ``__tablename__``.
 

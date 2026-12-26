@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (AUT-2370)
+- fix(alembic): re-guard `users.selected_vehicle_id` downgrade so a rollback never drops a pre-existing create_all column (AUT-2257 regression), and merge the vehicle-selection/household-sharing alembic heads so `alembic upgrade head` applies on hosted-shaped DBs again (unblocks PR #2254 merge)
 ## [0.3.360] - 2026-12-26
 
 ### Fixed (AUT-2254)
