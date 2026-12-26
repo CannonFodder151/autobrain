@@ -14,26 +14,28 @@ jobs:
         run: |
           set -x
           python3 - <<'PY'
-import os, json, urllib.request
-api=os.environ["PORTAINER_URL"].rstrip("/")+"/api"
-key=os.environ["PORTAINER_API_KEY"]
-H={"X-API-Key":key}
-def req(path):
-    r=urllib.request.Request(api+path, headers=H)
-    return urllib.request.urlopen(r).read()
-stacks=json.loads(req("/stacks"))
-hosted=[s for s in stacks if s.get("Name")=="autobrain-hosted"]
-print("HOSTED:", [(s["Id"],s["EndpointId"]) for s in hosted])
-sid=hosted[0]["Id"]
-file=json.loads(req(f"/stacks/{sid}/file"))
-content=file.get("StackFileContent","")
-open("/tmp/hosted-compose.yml","w").write(content)
-print("=== backend image line ===")
-for l in content.splitlines():
-    if "autobrain-backend" in l: print(repr(l))
-print("=== frontend image line ===")
-for l in content.splitlines():
-    if "autobrain-frontend" in l: print(repr(l))
-PY
-          echo "=== pulled compose backend image ==="
+          import os, json, urllib.request
+          api = os.environ["PORTAINER_URL"].rstrip("/") + "/api"
+          key = os.environ["PORTAINER_API_KEY"]
+          H = {"X-API-Key": key}
+          def req(path):
+              r = urllib.request.Request(api + path, headers=H)
+              return urllib.request.urlopen(r).read()
+          stacks = json.loads(req("/stacks"))
+          hosted = [s for s in stacks if s.get("Name") == "autobrain-hosted"]
+          print("HOSTED:", [(s["Id"], s["EndpointId"]) for s in hosted])
+          sid = hosted[0]["Id"]
+          file = json.loads(req("/stacks/%s/file" % sid))
+          content = file.get("StackFileContent", "")
+          open("/tmp/hosted-compose.yml", "w").write(content)
+          print("=== backend image line ===")
+          for l in content.splitlines():
+              if "autobrain-backend" in l:
+                  print(repr(l))
+          print("=== frontend image line ===")
+          for l in content.splitlines():
+              if "autobrain-frontend" in l:
+                  print(repr(l))
+          PY
+          echo "=== pulled compose image refs ==="
           grep -n "autobrain-backend\|autobrain-frontend" /tmp/hosted-compose.yml
