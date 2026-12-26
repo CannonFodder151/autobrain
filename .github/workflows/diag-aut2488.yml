@@ -1,5 +1,7 @@
 name: Diag AUT-2488
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 jobs:
   diag:
