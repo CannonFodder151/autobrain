@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-2404)
+- feat(backend): shop inventory tracking models + API (PR #2291)
+
 ## [0.3.361] - 2026-12-26
 
 ### Fixed (AUT-2362)
