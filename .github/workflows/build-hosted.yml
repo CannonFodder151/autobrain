@@ -409,7 +409,6 @@ jobs:
     env:
       TAG: ${{ github.event.inputs.tag || 'hosted' }}
       BACKEND_DIGEST: ${{ needs.build-manifest.outputs.backend_digest }}
-      AI_DIGEST: ${{ needs.build-manifest.outputs.ai_digest }}
       FRONTEND_DIGEST: ${{ needs.build-manifest.outputs.frontend_digest }}
       PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
       PORTAINER_URL: https://portainer.nathanmartina.com
@@ -429,8 +428,8 @@ jobs:
           # commit is older than the commit that owns the current pin.
           ./scripts/update-compose-pins.py \
             --source-sha "${{ github.sha }}" \
+            --frontend-tag hosted \
             backend="${BACKEND_DIGEST}" \
-            ai="${AI_DIGEST}" \
             frontend="${FRONTEND_DIGEST}"
           code=$?
           set -e
@@ -443,20 +442,21 @@ jobs:
           exit 0
 
       # AUT-5669 AC3 / AUT-5860: the pin just written must match the digests
-      # produced by build-manifest. Registry :hosted tags may not have
-      # propagated yet; verify against the canonical digests from the build
-      # (BACKEND_DIGEST, AI_DIGEST, FRONTEND_DIGEST) instead of live fetch.
-      # Also verify all three services (backend, ai, frontend).
+      # produced by build-manifest (BACKEND_DIGEST, FRONTEND_DIGEST) instead of live fetch.
+      # Note: the hosted stack deploys backend + frontend only (the separate ai
+      # container is retired from the hosted stack, AUT-3153); ai is still built
+      # and pinned for k8s by the k8s-pin job. So compose-pin pins/asserts backend
+      # + frontend only — asserting an ai pin here would always fail with no
+      # autobrain-ai line in docker-compose.hosted.yml.
       - name: Assert pin matches build-manifest digests
         if: steps.bump.outputs.changed == 'true'
         env:
           TAG: ${{ github.event.inputs.tag || 'hosted' }}
           BACKEND_DIGEST: ${{ needs.build-manifest.outputs.backend_digest }}
-          AI_DIGEST: ${{ needs.build-manifest.outputs.ai_digest }}
           FRONTEND_DIGEST: ${{ needs.build-manifest.outputs.frontend_digest }}
         run: |
           set -euo pipefail
-          for svc in backend ai frontend; do
+          for svc in backend frontend; do
             pinned="$(grep -oP "ghcr\.io/cannonfodder151/autobrain-${svc}:hosted@\Ksha256:[a-f0-9]{64}" docker-compose.hosted.yml | head -1)"
             expected_var="${svc^^}_DIGEST"
             expected="${!expected_var}"
