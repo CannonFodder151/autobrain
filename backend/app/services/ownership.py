@@ -103,3 +103,55 @@ async def sync_odometer_from_fuel(db: AsyncSession, vehicle: Vehicle) -> Vehicle
     if latest and latest.odometer_km > 0:
         vehicle.odometer_km = latest.odometer_km
     return vehicle
+
+
+async def get_selected_vehicle(db: AsyncSession, user: User) -> Vehicle | None:
+    """Return the user's currently selected vehicle if it is still accessible."""
+    if not user.selected_vehicle_id:
+        return None
+    try:
+        return await get_accessible_vehicle(db, user.selected_vehicle_id, user)
+    except HTTPException:
+        # Selection points at a vehicle the user can no longer access — clear it.
+        user.selected_vehicle_id = None
+        await db.commit()
+        return None
+
+
+async def set_selected_vehicle(db: AsyncSession, user: User, vehicle_id: str | None) -> Vehicle | None:
+    """Set (or clear) the user's selected vehicle. Validates access."""
+    if vehicle_id is None:
+        user.selected_vehicle_id = None
+        await db.commit()
+        return None
+    vehicle = await get_accessible_vehicle(db, vehicle_id, user)
+    user.selected_vehicle_id = vehicle.id
+    await db.commit()
+    return vehicle
+
+
+async def resolve_active_vehicle(db: AsyncSession, user: User) -> Vehicle | None:
+    """Resolve the effective active vehicle: selected → primary → first owned → first accessible."""
+    vehicle = await get_selected_vehicle(db, user)
+    if vehicle is not None:
+        return vehicle
+    owned = list((await db.scalars(
+        select(Vehicle).where(Vehicle.user_id == user.id).order_by(Vehicle.created_at.desc())
+    )).all())
+    if owned:
+        primary = next((v for v in owned if v.is_primary), None)
+        vehicle = primary or owned[0]
+        user.selected_vehicle_id = vehicle.id
+        await db.commit()
+        return vehicle
+    # Fallback to a shared (accepted) vehicle.
+    shared = (await db.execute(
+        select(Vehicle).join(VehicleShare, VehicleShare.vehicle_id == Vehicle.id)
+        .where(VehicleShare.invitee_user_id == user.id, VehicleShare.status == "accepted")
+        .order_by(Vehicle.created_at.desc()).limit(1)
+    )).scalar_one_or_none()
+    if shared is not None:
+        user.selected_vehicle_id = shared.id
+        await db.commit()
+        return shared
+    return None
