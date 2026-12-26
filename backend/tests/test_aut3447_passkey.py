@@ -31,6 +31,15 @@ from app.main import app  # noqa: E402
 from app.models.passkey import PasskeyCredential  # noqa: E402
 from app.models.user import User  # noqa: E402
 
+# Always build a fresh SQLite schema: a stale file from a previous run (older
+# model set, e.g. before selected_vehicle_id was added) would make inserts fail
+# with "no column named ...".
+_db_path = "/tmp/aut3447-passkey.db"
+try:
+    os.remove(_db_path)
+except FileNotFoundError:
+    pass
+
 # Own engine/SessionLocal: do not touch the shared app engine (pinned by
 # conftest.py to Postgres at import time) — that collision is the AUT-514 CI
 # failure. Each isolated test module must own its engine and override the

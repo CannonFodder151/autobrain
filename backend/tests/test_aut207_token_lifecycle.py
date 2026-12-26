@@ -16,7 +16,6 @@ import os
 os.environ["DATABASE_URL"] = "sqlite+aiosqlite:////tmp/aut207-token-lifecycle.db"
 os.environ["SECRET_KEY"] = "aut207-test-secret"
 
-import asyncio  # noqa: E402
 import uuid  # noqa: E402
 
 import pytest  # noqa: E402
@@ -32,6 +31,13 @@ from app.models.user import User  # noqa: E402
 
 @pytest_asyncio.fixture(scope="module", autouse=True, loop_scope="session")
 async def _reinit_schema() -> None:
+    # Always build a fresh SQLite schema: a stale file from a previous run
+    # (older model set, e.g. before selected_vehicle_id was added) would make
+    # inserts fail with "no column named ...".
+    try:
+        os.remove("/tmp/aut207-token-lifecycle.db")
+    except FileNotFoundError:
+        pass
     await init_db()
 
 
