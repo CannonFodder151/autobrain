@@ -45,6 +45,12 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 |----------|---------|
 | [../home-assistant-integration.md](../home-assistant-integration.md) | Home Assistant REST integration setup + API reference |
 
+### Fleet Telemetry
+
+| Document | Purpose |
+|----------|---------|
+| [fleet-telemetry-contract.md](./fleet-telemetry-contract.md) | Fleet telemetry contract with provider (GPS over HTTPS/WS, per-fleet API key, retention) |
+
 ### OBD
 
 | Document | Purpose |
