@@ -14,6 +14,7 @@ from app.core.logging import get_logger, setup_logging
 from app.core.storage import ensure_bucket
 from app.db.session import get_db, init_db
 from app.middleware.rate_limit import RateLimitMiddleware
+from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.ws.manager import manager
 
 logger = get_logger(__name__)
@@ -50,6 +51,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Requested-With"],
 )
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 # Servo Spy fuel map: premium-gated, mounted at /api/fuel (not /api/v1) per the

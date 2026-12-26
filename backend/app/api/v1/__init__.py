@@ -18,6 +18,8 @@ from app.api.v1 import (
     fuel_prices,
     fuel_servo,
     ha,
+    households,
+    household_invites,
     insights_pack,
     issues,
     logbook,
@@ -42,6 +44,8 @@ api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(passkey.router)
 api_router.include_router(ha.router)
+api_router.include_router(households.router)
+api_router.include_router(household_invites.router)
 api_router.include_router(billing.router)
 api_router.include_router(admin.router)
 api_router.include_router(admin.admin_ops)

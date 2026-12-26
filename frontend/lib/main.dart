@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'core/active_vehicle_provider.dart';
 import 'core/auth_state.dart';
+import 'core/active_vehicle_provider.dart';
 import 'core/config.dart';
 import 'core/connectivity_service.dart';
 import 'core/misconfigured_backend_screen.dart';
@@ -30,7 +31,10 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthState()),
-        ChangeNotifierProvider(create: (_) => ActiveVehicleProvider()),
+        ChangeNotifierProxyProvider<AuthState, ActiveVehicleProvider>(
+          create: (ctx) => ActiveVehicleProvider(auth: ctx.read<AuthState>()),
+          update: (ctx, auth, prev) => prev ?? ActiveVehicleProvider(auth: auth),
+        ),
       ],
       child: bootError
           ? const MaterialApp(home: MisconfiguredBackendScreen())

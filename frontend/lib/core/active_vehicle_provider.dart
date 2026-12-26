@@ -1,101 +1,59 @@
-/// Global active-vehicle state (ChangeNotifier via provider).
-library;
-
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'models.dart';
-
-const String kActiveVehiclePrefsKey = 'active_vehicle_id';
+import '../core/models.dart';
+import '../core/auth_state.dart';
+import '../core/api_client.dart';
 
 class ActiveVehicleProvider extends ChangeNotifier {
-  ActiveVehicleProvider({this.apiFetch}) {
-    _restore();
-  }
+  ActiveVehicleProvider({required this.auth});
+  final AuthState auth;
+  ApiClient get api => auth.api;
 
-  /// Optional async fetcher used to refresh the vehicle list (defaults to a
-  /// no-op so the provider can be constructed in tests).
-  final Future<List<Vehicle>> Function()? apiFetch;
+  List<Vehicle> vehicles = const [];
+  Vehicle? active;
+  bool loading = false;
 
-  List<Vehicle> _vehicles = const [];
-  Vehicle? _active;
-  bool _restored = false;
+  static const _key = 'active_vehicle_id';
 
-  List<Vehicle> get vehicles => List.unmodifiable(_vehicles);
-  Vehicle? get active => _active;
-  bool get restored => _restored;
-
-  Future<void> _restore() async {
+  Future<void> load() async {
+    loading = true;
+    notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(kActiveVehiclePrefsKey);
-      if (saved != null && _vehicles.any((v) => v.id == saved)) {
-        _active = _vehicles.firstWhere((v) => v.id == saved);
-      }
+      vehicles = await api.get('/vehicles').then((d) =>
+          (d as List).map((e) => Vehicle.fromJson(e as Map<String, dynamic>)).toList());
     } catch (_) {
-      // Ignore prefs errors; fall back to first vehicle.
+      vehicles = const [];
     }
-    _restored = true;
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_key);
+    active = (saved != null)
+        ? vehicles.where((v) => v.id == saved).firstOrNull
+        : (vehicles.isNotEmpty ? vehicles.first : null);
+    if (active == null && vehicles.isNotEmpty) active = vehicles.first;
+    loading = false;
     notifyListeners();
   }
 
-  /// Replace the vehicle list (e.g. after a fetch). Preserves the active
-  /// selection when it still exists; otherwise resolves to primary/first.
-  void setVehicles(List<Vehicle> vehicles) {
-    _vehicles = vehicles;
-    _active = Vehicle.resolveSelection(vehicles, _active);
-    if (_active != null) {
-      _persist(_active!.id);
-    } else {
-      _persist(null);
-    }
+  Future<void> setActive(Vehicle v) async {
+    active = v;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_key, v.id);
     notifyListeners();
   }
 
-  /// Select a vehicle by id. Persists the choice.
-  void setActive(String? id) {
-    if (id == null) {
-      _active = null;
-      _persist(null);
-      notifyListeners();
-      return;
-    }
-    final v = _vehicles.firstWhere(
-      (v) => v.id == id,
-      orElse: () => _vehicles.isEmpty ? _active! : _vehicles.first,
-    );
-    _active = v;
-    _persist(v.id);
-    notifyListeners();
-  }
-
-  void _persist(String? id) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (id == null) {
-        await prefs.remove(kActiveVehiclePrefsKey);
+  Future<void> remove(Vehicle v) async {
+    vehicles = vehicles.where((x) => x.id != v.id).toList();
+    if (active?.id == v.id) {
+      active = vehicles.isNotEmpty ? vehicles.first : null;
+      if (active != null) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_key, active!.id);
       } else {
-        await prefs.setString(kActiveVehiclePrefsKey, id);
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_key);
       }
-    } catch (_) {}
+    }
+    notifyListeners();
   }
-}
-
-/// InheritedWidget exposing the active vehicle to a subtree.
-class VehicleScope extends InheritedWidget {
-  const VehicleScope({
-    super.key,
-    required this.vehicle,
-    required super.child,
-  });
-
-  final Vehicle? vehicle;
-
-  static Vehicle? of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<VehicleScope>();
-    return scope?.vehicle;
-  }
-
-  @override
-  bool updateShouldNotify(VehicleScope oldWidget) => oldWidget.vehicle != vehicle;
 }

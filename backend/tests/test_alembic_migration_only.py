@@ -189,3 +189,31 @@ def test_downgrade_drops_the_column_this_revision_created(fresh_db):
             "where table_name='devices' and column_name='vehicle_type')",
         )
     ), "downgrade() refused to drop the column this revision created"
+
+
+def test_hosted_shaped_upgrade_preserves_pre_existing_selected_vehicle_column(fresh_db):
+    """AUT-2257: a create_all-built DB may already carry users.selected_vehicle_id.
+
+    The hosted bootstrap stamped the DB at aut4925_missing_tables, but
+    create_all had already added the column, so a non-idempotent upgrade died
+    with DuplicateColumnError. The upgrade must be a no-op and rollback must
+    keep a pre-existing column it never created.
+    """
+    _create_all(fresh_db)
+    _alembic(fresh_db, "stamp", "aut4925_missing_tables")
+    _alembic(fresh_db, "upgrade", "head")
+    assert asyncio.run(
+        _sql(
+            fresh_db,
+            "select exists(select 1 from information_schema.columns "
+            "where table_name='users' and column_name='selected_vehicle_id')",
+        )
+    ), "head upgrade dropped or missed users.selected_vehicle_id"
+    _alembic(fresh_db, "downgrade", "aut402_repair_hints")
+    assert asyncio.run(
+        _sql(
+            fresh_db,
+            "select exists(select 1 from information_schema.columns "
+            "where table_name='users' and column_name='selected_vehicle_id')",
+        )
+    ), "AUT-2257: downgrade dropped a pre-existing users.selected_vehicle_id"

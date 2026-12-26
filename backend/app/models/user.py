@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, func
+from sqlalchemy import DateTime, Integer, String, Text, func, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.session import Base
@@ -26,6 +26,9 @@ class User(Base):
     # banned (see admin moderation hub, AUT-832).
     social_banned: Mapped[bool] = mapped_column(default=False)
     max_vehicles: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    selected_vehicle_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("vehicles.id", ondelete="SET NULL", use_alter=True), nullable=True
+    )
     is_active: Mapped[bool] = mapped_column(default=True)
     # Invited/self-signed-up but never completed registration (set a password).
     # Cleared when the invite token is consumed; purged after retention window.

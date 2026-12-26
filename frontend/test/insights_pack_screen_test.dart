@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 
 import 'package:autobrain/core/api_client.dart';
 import 'package:autobrain/core/auth_state.dart';
+import 'package:autobrain/core/models.dart';
 import 'package:autobrain/screens/insights/insights_pack_screen.dart';
 
 class _FakeApi extends ApiClient {
@@ -83,21 +84,14 @@ class _EmptyApi extends ApiClient {
         'sample': true,
         'insufficient_history': true,
         'disclaimer': 'Indicative estimate only, not financial advice.',
-        'readiness': <String, dynamic>{
-        'score': 0,
-        'band': '—',
-        'confidence': '—',
-      },
-      'factors': <dynamic>[],
-      'valuation': <String, dynamic>{},
-      'trend': <String, dynamic>{
-        'enough_history': false,
-        'snapshots': <dynamic>[],
-      },
-      'tco': <String, dynamic>{
-        'forecast': <String, dynamic>{'label': 'Forecast'},
-      },
-    };
+        'readiness': {'score': 0, 'band': '—', 'confidence': '—'},
+        'factors': const [],
+        'valuation': <String, dynamic>{},
+        'trend': {'enough_history': false, 'snapshots': const []},
+        'tco': {
+          'forecast': {'label': 'Forecast'},
+        },
+      };
 
   @override
   Future<List<int>> export(String path) async => <int>[1, 2, 3];
@@ -150,4 +144,108 @@ void main() {
     expect(find.textContaining('Not enough history yet'), findsOneWidget);
     expect(find.text('Download PDF report'), findsOneWidget);
   });
+
+  testWidgets('InsightsPackScreen renders valuation drivers', (tester) async {
+    final api = _FakeApi();
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthState.test(api: api),
+        child: MaterialApp(home: InsightsPackScreen(vehicleId: 'v-1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('service history'), findsOneWidget);
+    expect(find.text('clean logbook'), findsOneWidget);
+  });
+
+  testWidgets('InsightsPackScreen PDF button hits the export endpoint',
+      (tester) async {
+    final api = _ExportTrackingApi();
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthState.test(api: api),
+        child: MaterialApp(home: InsightsPackScreen(vehicleId: 'v-1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Download PDF report'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Download PDF report'));
+    await tester.pumpAndSettle();
+
+    expect(api.lastExportPath,
+        '/vehicles/v-1/insights-pack/export?format=pdf');
+  });
+
+  testWidgets('InsightsPackScreen hides gracefully on 404', (tester) async {
+    final api = _NotFoundApi();
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthState.test(api: api),
+        child: MaterialApp(home: InsightsPackScreen(vehicleId: 'v-1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Insights are not available'), findsOneWidget);
+    expect(find.text('Download PDF report'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('InsightsPackScreen hides gracefully on 403', (tester) async {
+    final api = _ForbiddenApi();
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthState.test(api: api),
+        child: MaterialApp(home: InsightsPackScreen(vehicleId: 'v-1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Insights are not available'), findsOneWidget);
+    expect(find.text('Download PDF report'), findsNothing);
+  });
+}
+
+class _ExportTrackingApi extends ApiClient {
+  _ExportTrackingApi() : super('fake-test-token');
+  String? lastExportPath;
+
+  @override
+  Future<Map<String, dynamic>> insightsPack(String vehicleId) async => {
+        'vehicle_id': vehicleId,
+        'sample': false,
+        'disclaimer': 'Indicative estimate only, not financial advice.',
+        'readiness': {'score': 72, 'band': 'good', 'confidence': 'recorded'},
+        'factors': const [],
+        'valuation': <String, dynamic>{},
+        'trend': {'enough_history': false, 'snapshots': const []},
+        'tco': {'forecast': {'label': 'Forecast'}},
+      };
+
+  @override
+  Future<List<int>> export(String path) async {
+    lastExportPath = path;
+    return <int>[1, 2, 3];
+  }
+}
+
+class _NotFoundApi extends ApiClient {
+  _NotFoundApi() : super('fake-test-token');
+
+  @override
+  Future<Map<String, dynamic>> insightsPack(String vehicleId) async {
+    throw ApiException(404, 'Not found');
+  }
+}
+
+class _ForbiddenApi extends ApiClient {
+  _ForbiddenApi() : super('fake-test-token');
+
+  @override
+  Future<Map<String, dynamic>> insightsPack(String vehicleId) async {
+    throw ApiException(403, 'Forbidden');
+  }
 }

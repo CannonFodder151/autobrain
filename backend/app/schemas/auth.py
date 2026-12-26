@@ -148,3 +148,4 @@ class UserWithVehicleCount(UserOut):
     iap_status: str | None = None  # active / expired / revoked / null (store IAP)
     trial_days: int = 0  # 7-day trial length (0 = not offered / already used)
     trial_available: bool = False  # account has not used its free trial yet
+    selected_vehicle_id: str | None = None  # multi-vehicle garage context (AUT-2243)
