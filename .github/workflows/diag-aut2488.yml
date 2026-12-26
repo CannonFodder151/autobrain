@@ -1,0 +1,15 @@
+name: Diag AUT-2488
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: [self-hosted, linux, arm64]
+    timeout-minutes: 10
+    steps:
+      - name: snapshot
+        run: |
+          echo "=== hostname ==="; hostname; uname -m
+          echo "=== docker ps ==="; docker ps --format '{{.Names}}\t{{.Status}}\t{{.Image}}'
+          echo "=== backend logs ==="; docker logs --tail 80 autobrain-hosted-backend-1 2>&1 || true
+          echo "=== frontend logs ==="; docker logs --tail 40 autobrain-hosted-frontend-1 2>&1 || true
+          echo "=== health ==="; curl -sS -m 10 http://localhost:8000/health 2>&1 || true; curl -sS -m 10 http://127.0.0.1:8086/ 2>&1 | head -c 300 || true
