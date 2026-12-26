@@ -73,8 +73,10 @@ def test_unknown_vehicle_class_normalises_unchanged():
 
 
 def test_fail_is_absorbing_terminal():
-    # A later NOT_APPLICABLE/ PASS must not downgrade a FAIL back to PASS.
-    result = vass_check("engine", "turbo kit", "passenger car", "turbo kit")
+    # A later NOT_APPLICABLE/PASS must not downgrade a FAIL back to PASS.
+    # seed-010 = FAIL (lowering springs / PASS_CAR); seed-013 = NOT_APPLICABLE
+    # (same mod/class, different standard clause). FAIL must win.
+    result = vass_check("suspension", "lowering springs", "passenger car", "lowering springs")
     assert result.status == "FAIL", result
 
 
