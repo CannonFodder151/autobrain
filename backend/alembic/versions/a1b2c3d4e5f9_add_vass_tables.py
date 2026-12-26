@@ -12,7 +12,7 @@ AUT-3720).
 from typing import Sequence, Union
 
 import sqlalchemy as sa
-from alembic import op
+from alembic import context, op
 
 revision: str = "a1b2c3d4e5f9"
 down_revision: Union[str, Sequence[str], None] = "m3rge10"
@@ -20,9 +20,17 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _tables() -> set:
+    if context.is_offline_mode():
+        return set()
+    return set(sa.inspect(op.get_bind()).get_table_names())
+
+
 def upgrade() -> None:
-    vass_rules = op.create_table(
-        "vass_rules",
+    tables = _tables()
+    if "vass_rules" not in tables:
+        vass_rules = op.create_table(
+            "vass_rules",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("mod_category", sa.String(60), nullable=False),
         sa.Column("mod_name", sa.String(120), nullable=False, index=True),
@@ -45,8 +53,9 @@ def upgrade() -> None:
         ),
     )
 
-    op.create_table(
-        "vas_checks",
+    if "vas_checks" not in tables:
+        op.create_table(
+            "vas_checks",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("vehicle_id", sa.String(36), sa.ForeignKey("vehicles.id"), nullable=True, index=True),
         sa.Column("modification_id", sa.String(36), sa.ForeignKey("modifications.id"), nullable=True, index=True),
@@ -60,6 +69,14 @@ def upgrade() -> None:
         sa.Column("notes", sa.Text(), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
     )
+
+    if "vass_rules" in tables:
+        vass_rules = sa.Table("vass_rules", sa.MetaData(), autoload_with=op.get_bind())
+
+    if not context.is_offline_mode() and op.get_bind().execute(
+        sa.text("SELECT 1 FROM vass_rules WHERE id = 'seed-001'")
+    ).scalar():
+        return
 
     op.bulk_insert(
         vass_rules,
