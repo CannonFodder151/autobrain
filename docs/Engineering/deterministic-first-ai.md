@@ -126,8 +126,8 @@ This is a *shallow* skip — nested structures inside immutable keys are also pr
 | `ocr` / `fuel-ocr` | All extracted fields (`vendor`, `total`, `items`, etc.) | Tesseract OCR output is the ground truth; LLM only refines `notes` / `next_recommended_service` |
 | `advisor` | `decision`, `based_on` | Decision (keep/upgrade/delay/strategy) comes from financial rules; `based_on` is the audit trail — neither can be LLM-influenced |
 | `car-check` | `deal_score`, `red_flags`, `green_flags` | Score and flags computed from listing data; LLM only writes the `summary` narrative |
-| `diagnostics` | Full output structure | Diagnostic conclusions are safety-critical; LLM may only enrich *narrative* fields within the validated schema |
-| `service-prediction` | Full schedule output | Manufacturer intervals + odometer math = ground truth; LLM only adds `reason` text |
+| `diagnostics` | Every output key (`summary`, `severity`, `confidence`, costs, `items`, `parts_needed`, `recommended_actions`) | Diagnostic conclusions are safety-critical; all current fields are locked, so the baseline is always returned unchanged |
+| `service-prediction` | Every output key (`service_type`, intervals, due km/date, `confidence`, `reason`) | Manufacturer intervals + odometer math = ground truth; all current fields are locked, so the baseline is always returned unchanged |
 
 **Design Principle**: *If the deterministic engine can compute it reliably, the LLM must not touch it.* The LLM's role is strictly: **fill gaps, add narrative, provide context — never override measurements.**
 
@@ -139,7 +139,7 @@ Whitelist of keys the router may contribute, with accepted Python types. Anythin
 .schemas = {
     "diagnostics": {"summary": (str,), "severity": (str,), "estimated_cost": (int, float, type(None)), ...},
     "resale": {"rrp": (int, float, type(None)), "used_price": (int, float, type(None)), ...},
-    # ... all 12 modules
+    # ... one entry per router-enabled module
 }
 ```
 
@@ -199,7 +199,7 @@ async def enhance(module: str, payload: dict, baseline: dict) -> dict:
     return merged
 ```
 
-- `MIN_AI_CONFIDENCE` (default `0.75`) — global fallback; per-module floors in `_MODULE_CONFIDENCE_FLOORS`
+- `MIN_AI_CONFIDENCE` (default `0.85`) — global fallback; per-module floors in `_MODULE_CONFIDENCE_FLOORS`
 - Returns `baseline` untouched if router unavailable, low confidence, or no enrichable fields
 - On success: `model` = `"rule-based+ai"`; otherwise `model` = whatever baseline set (typically `"rule-based"`)
 
@@ -255,6 +255,38 @@ _ai_telemetry[module][path]  # path ∈ {"deterministic", "hybrid", "router_erro
 - `_cost_tracking_reset()` — clears cost tracking (admin endpoint)
 
 **Evidence trail guarantee**: Because every inference call logs the path taken and the confidence of any AI response, operators can always answer: *"Was this output deterministic or AI-enhanced, and why?"* The `model` field in the response (`"rule-based"` vs `"rule-based+ai"`) provides a per-response indicator, and the telemetry logs provide aggregate audit trails.
+
+---
+
+## Module Walkthroughs: Diagnostics & Service Prediction
+
+These two safety-critical modules show how the pattern is applied end to end. Both currently lock **every** output key in `_AI_IMMUTABLE`, so the deterministic baseline is always returned even when 9Router responds successfully.
+
+### Diagnostics (`ai/app/modules/diagnostics.py`)
+
+1. **Deterministic baseline first** — `diagnose_fallback(symptoms, vehicle, obd_codes)` in `ai/app/fallbacks/diagnose.py` evaluates:
+   - OBD-II code rules (`_OBD_RULES`): e.g. `P030x` misfire, `P042` catalyst efficiency, `P0171` lean fuel trim, `P0101` MAF range, `P0401` EGR flow.
+   - Symptom keyword + severity rules (`_SEVERITY_RULES`): brake noise, overheating, no-start, misfire, vibration, leaks, etc.
+   - Parts/cost tables (`_SYMPTOM_PARTS`, `_PART_COSTS`, `_PART_NUMBERS`, `_LABOUR`) to estimate parts, part numbers, and AUD costs.
+   - No matching rule still returns a valid low-severity `"General condition check"` result (confidence `0.5`), so the response is never empty.
+2. **Complete baseline shape** — `summary`, `severity`, `confidence`, `estimated_cost`, `cost_range`, `items[]` (cause, confidence, severity, parts, repair notes, cost), `parts_needed`, `recommended_actions`, and `model: "rule-based-fallback"`.
+3. **AI enrichment attempt** — `enhance("diagnostics", payload, baseline)` runs with confidence floor `0.85` (`MIN_AI_CONFIDENCE_DIAGNOSTICS` overrides it).
+4. **Why the baseline wins** — every key in `_SCHEMAS["diagnostics"]` is also in `_AI_IMMUTABLE["diagnostics"]`. The merge skips all keys, records telemetry `deterministic` with reason `no_enrichable_fields`, and returns the baseline untouched. Any future narrative-only field must be added to `_SCHEMAS` *without* adding it to `_AI_IMMUTABLE` before the LLM can contribute it.
+5. **Failure behavior** — router down, timeout, bad JSON, or low confidence all return the same deterministic baseline; no user-visible error.
+
+### Service Prediction (`ai/app/modules/service_prediction.py`)
+
+1. **Deterministic baseline first** — `predict_service_fallback(payload)` in `ai/app/fallbacks/service_prediction.py` computes:
+   - Manufacturer intervals from `_SCHEDULE` (e.g. scheduled service 20,000 km / 12 months, brake fluid 50,000 km / 24 months, timing belt 100,000 km / 60 months).
+   - Make-specific multipliers via `_MAKE_MULT` (e.g. Toyota/Honda 0.9, BMW/Audi/Mercedes 1.1, Land Rover/Jaguar 1.2).
+   - Legacy `oil` / `oil_change` service types normalised to `scheduled` (AUT-1275).
+   - History-based adjustment: when `service_history` has multiple same-type records, measured odometer gaps override the table interval; the latest record supplies last service km/date.
+   - Due-in-km and due-in-days/date math from current odometer and `last_service_km` / `last_service_days_ago`.
+   - Confidence: `0.85` with service history, `0.8` with a last-service reference, `0.6` otherwise.
+2. **Complete baseline shape** — `service_type`, `interval_km`, `interval_months`, `due_in_km`, `due_in_days`, `next_due_km`, `next_due_date`, `confidence`, `reason`, and `model: "rule-based-fallback"`.
+3. **AI enrichment attempt** — `enhance("service-prediction", payload, baseline)` runs with confidence floor `0.85` (`MIN_AI_CONFIDENCE_SERVICE_PREDICTION` overrides it). The prompt asks the LLM for a schedule; the merge still guards every output key.
+4. **Why the baseline wins** — all keys in `_SCHEMAS["service-prediction"]` are in `_AI_IMMUTABLE["service-prediction"]`; the merge drops all LLM fields and returns the deterministic schedule. Telemetry records `deterministic` / `no_enrichable_fields`.
+5. **Failure behavior** — same guarantee as diagnostics: no router dependency, deterministic schedule always returned.
 
 ---
 
@@ -361,7 +393,7 @@ This means operators can query: *"How often did the health score endpoint use AI
    - `_AI_IMMUTABLE[module]` — frozenset of keys the LLM may not touch
    - `_SCHEMAS[module]` — whitelist of keys + allowed types
    - Add field caps to `_FIELD_MAX_LEN` if new narrative fields exist
-3. Add a confidence floor to `_MODULE_CONFIDENCE_FLOORS` in `router_client.py` (default 0.75 if not specified)
+3. Add a confidence floor to `_MODULE_CONFIDENCE_FLOORS` in `router_client.py` (default 0.85 if not specified)
 4. In your service, call `await router_client.enhance(module, payload, baseline)`
 5. The `baseline` you pass *is* the result returned to the caller; the router only enriches.
 
@@ -376,7 +408,7 @@ This means operators can query: *"How often did the health score endpoint use AI
 | `AI_ROUTER_MODEL` | `General-Use` | Model ID served by 9Router |
 | `AI_ROUTER_TIMEOUT_SECONDS` | `120` | Per-request timeout |
 | `AI_ENABLED` | `true` | Set `false` to disable router globally |
-| `MIN_AI_CONFIDENCE` | `0.75` | Global enrichment confidence threshold |
+| `MIN_AI_CONFIDENCE` | `0.85` | Global enrichment confidence threshold |
 | `MIN_AI_CONFIDENCE_<MODULE>` | (module floor) | Per-module override (e.g. `MIN_AI_CONFIDENCE_DIAGNOSTICS=0.9`) |
 
 ---
@@ -403,7 +435,7 @@ This means operators can query: *"How often did the health score endpoint use AI
 - [ ] `_SYSTEM_PROMPTS[module]` declares strict JSON with `confidence` field
 - [ ] `_AI_IMMUTABLE[module]` lists all ground-truth keys from the rule engine
 - [ ] `_SCHEMAS[module]` whitelists only enrichable keys (no immutable keys)
-- [ ] `_MODULE_CONFIDENCE_FLOORS[module]` set (default 0.75 if not specified)
+- [ ] `_MODULE_CONFIDENCE_FLOORS[module]` set (default 0.85 if not specified)
 - [ ] Payload caps cover all user-supplied strings in the module
 - [ ] Caller uses `await enhance(module, payload, baseline)` — never calls `route` directly
 - [ ] Baseline dict includes `model` key (e.g. `"rule-based"`) for traceability
@@ -416,5 +448,8 @@ This means operators can query: *"How often did the health score endpoint use AI
 - `ai/app/router_client.py` — transport + `enhance()` implementation
 - `ai/app/modules/*.py` — module implementations (call `enhance`)
 - `ai/app/fallbacks/health_score.py` — Vehicle Health Score deterministic engine (worked example)
+- `ai/app/modules/diagnostics.py` / `ai/app/fallbacks/diagnose.py` — diagnostics baseline
+- `ai/app/modules/service_prediction.py` / `ai/app/fallbacks/service_prediction.py` — service schedule baseline
 - AUT-3813 — Workstream C: Make AI functions deterministic-first with AI fallback
 - AUT-3913 — Added `_AI_IMMUTABLE` entries for diagnostics and service-prediction
+- AUT-852 — Documented diagnostics and service-prediction walkthroughs

@@ -27,6 +27,7 @@ Architecture, API, database, AI modules, OBD, mobile, developer onboarding, vers
 | Document | Purpose |
 |----------|---------|
 | [module-breakdown.md](./module-breakdown.md) | AI gateway — per-module breakdown (deterministic-first) |
+| [deterministic-first-ai.md](./deterministic-first-ai.md) | Deterministic-first AI pattern, including diagnostics + service-prediction |
 | [module-boundaries.md](./module-boundaries.md) | Backend + AI gateway module layout & ownership |
 | [ai-models.md](./ai-models.md) | AI module descriptions |
 | [ai-router-integration.md](./ai-router-integration.md) | 9Router / AI_ROUTER_URL integration |
