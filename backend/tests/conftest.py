@@ -12,14 +12,14 @@ DATABASE_URL exported by the surrounding host is converted to asyncpg.
 import os
 from urllib.parse import urlparse, urlunparse
 
-_database_url = os.environ.get(
-    "DATABASE_URL",
-    "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain",
-)
-_parsed = urlparse(_database_url)
-if _parsed.scheme.startswith("postgres") and "+asyncpg" not in _parsed.scheme:
-    _database_url = urlunparse(_parsed._replace(scheme="postgresql+asyncpg"))
-os.environ["DATABASE_URL"] = _database_url
+# Force DATABASE_URL to use asyncpg driver (convert postgres:// or postgresql:// to postgresql+asyncpg://)
+if "DATABASE_URL" in os.environ:
+    parsed = urlparse(os.environ["DATABASE_URL"])
+    if parsed.scheme in ("postgres", "postgresql"):
+        # Replace scheme with postgresql+asyncpg
+        os.environ["DATABASE_URL"] = urlunparse(parsed._replace(scheme="postgresql+asyncpg"))
+else:
+    os.environ["DATABASE_URL"] = "postgresql+asyncpg://autobrain:autobrain@localhost:5432/autobrain"
 os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("MARKET_DATA_URL", "")
 os.environ.setdefault("MARKET_DATA_API_KEY", "")
