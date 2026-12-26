@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-1979)
+- feat(autobrain): dongle connection diagnostics + known-bad clone warnings — adapter diagnostics service (AT probe, service UUID, firmware parse, MAC OUI vs known-good/bad clone list) with anonymized telemetry and best-effort reporter, wired into dongle provisioning flow (banner in step4 + dialog with support playbook link)
+
 ## [0.3.345] - 2026-12-23
 
 ### Added (AUT-1825)
