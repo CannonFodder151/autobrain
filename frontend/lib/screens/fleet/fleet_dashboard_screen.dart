@@ -185,7 +185,7 @@ class _FleetDashboardScreenState extends State<FleetDashboardScreen> {
     );
   }
 
-  Widget _stat(String label, String value, IconData icon) => (label, value, icon);
+  (String, String, IconData) _stat(String label, String value, IconData icon) => (label, value, icon);
 
   Widget _statCard(String label, String value, IconData icon) {
     return Container(
