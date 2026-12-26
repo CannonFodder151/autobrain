@@ -69,16 +69,17 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Drop child table first (FK references items), then items.
+    # Dropping a table drops its indexes automatically, so we never issue
+    # bare DROP INDEX statements that can abort the transaction when an index
+    # name differs between upgrade/downgrade (e.g. op.f() naming drift).
     if _table_exists("shop_inventory_movements"):
         try:
-            op.drop_index("ix_shop_inventory_movements_item_id", table_name="shop_inventory_movements")
+            op.drop_table("shop_inventory_movements")
         except Exception:
             pass
-        op.drop_table("shop_inventory_movements")
     if _table_exists("shop_inventory_items"):
-        for name in ("ix_shop_inventory_items_sku", "ix_shop_inventory_items_category", "ix_shop_inventory_items_name"):
-            try:
-                op.drop_index(name, table_name="shop_inventory_items")
-            except Exception:
-                pass
-        op.drop_table("shop_inventory_items")
+        try:
+            op.drop_table("shop_inventory_items")
+        except Exception:
+            pass
