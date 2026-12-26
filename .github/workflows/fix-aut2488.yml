@@ -1,0 +1,49 @@
+name: Fix AUT-2488
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  fix:
+    runs-on: [self-hosted, linux, arm64]
+    timeout-minutes: 15
+    steps:
+      - name: verify hosted backend/frontend
+        run: |
+          set -x
+          echo "=== backend image digest ==="
+          docker inspect autobrain-hosted-backend-1 --format 'image={{.Image}} imageRef={{.Config.Image}}'
+          docker image inspect "$(docker inspect -f '{{.Image}}' autobrain-hosted-backend-1)" --format 'created={{.Created}} repoDigests={{json .RepoDigests}}'
+          echo "=== frontend image digest ==="
+          docker image inspect "$(docker inspect -f '{{.Image}}' autobrain-hosted-frontend-1)" --format 'created={{.Created}} repoDigests={{json .RepoDigests}}'
+          echo "=== all stack health ==="
+          docker ps --format '{{.Names}}\t{{.Status}}' | grep -E 'autobrain|frontend|backend'
+          echo "=== backend logs (full tail 120) ==="
+          docker logs --tail 120 autobrain-hosted-backend-1 2>&1 | tail -60
+          echo "=== frontend logs tail 30 ==="
+          docker logs --tail 30 autobrain-hosted-frontend-1 2>&1 | tail -30
+          echo "=== portainer stack image refs ==="
+          python3 - <<'PY'
+          import os, json, urllib.request
+          api=os.environ["PORTAINER_URL"].rstrip("/")+"/api"
+          key=os.environ["PORTAINER_API_KEY"]
+          H={"X-API-Key":key}
+          def req(path):
+              r=urllib.request.Request(api+path, headers=H)
+              return urllib.request.urlopen(r).read()
+          doc=json.loads(req("/stacks/122"))
+          c=json.loads(req("/stacks/122/file")).get("StackFileContent","")
+          for l in c.splitlines():
+              if "autobrain-backend" in l and "image:" in l: print(repr(l))
+          for l in c.splitlines():
+              if "autobrain-frontend" in l and "image:" in l: print(repr(l))
+          print("env count:", len(doc.get("Env") or []))
+          PY
+        env:
+          PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+      - name: wait and re-check stable
+        run: |
+          sleep 60
+          docker ps --format '{{.Names}}\t{{.Status}}' | grep -E 'backend|frontend'
+          echo "=== health ==="
+          curl -sS -m 10 -o /dev/null -w "hosted=%{http_code}\n" https://hosted.autobrainservice.app/health
