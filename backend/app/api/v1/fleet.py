@@ -154,8 +154,18 @@ _fleet_ws: set[WebSocket] = set()
 async def ingest_fleet_telemetry(
     body: dict,
     db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> None:
     samples = body.get("samples") or []
+    vehicle_ids = {s.get("vehicle_id") for s in samples if s.get("vehicle_id") is not None}
+    if vehicle_ids:
+        owned = await db.execute(
+            select(Vehicle.id).where(
+                Vehicle.id.in_(vehicle_ids), Vehicle.user_id == user.id
+            )
+        )
+        if set(owned.scalars().all()) != vehicle_ids:
+            raise HTTPException(status_code=403, detail="vehicle not owned")
     if len(samples) > 100:
         raise HTTPException(status_code=413, detail="batch too large")
     for s in samples:
