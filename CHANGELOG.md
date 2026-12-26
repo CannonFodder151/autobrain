@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.361] - 2026-12-26
+
 ### Fixed (AUT-2362)
 - fix(alembic): merge alembic multiple heads into a single head by chaining h1o2u3s4e5h6o7l8d9 off both m3rge09 and aut2243_sel_vehicle (PR #2254, closes #2250)
 
