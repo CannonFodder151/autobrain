@@ -4,6 +4,7 @@ from app.models.user import User
 from app.models.device import Device
 from app.models.dongle_firmware import DongleFirmware, DongleInstalledFirmware
 from app.models.vehicle import Vehicle, VehicleEvent
+from app.models.fleet import FleetAlert, FleetTelemetrySample
 from app.models.logbook import LogEntry
 from app.models.obd import ObdCode, ObdSample, ObdSession, ObdSnapshot
 from app.models.service import ServiceRecord, ServiceItem
@@ -44,6 +45,8 @@ __all__ = [
     "DongleInstalledFirmware",
     "Vehicle",
     "VehicleEvent",
+    "FleetAlert",
+    "FleetTelemetrySample",
     "LogEntry",
     "ObdCode",
     "ObdSession",

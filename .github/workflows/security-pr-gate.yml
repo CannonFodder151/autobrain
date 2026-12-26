@@ -156,17 +156,12 @@ jobs:
       - name: Install trivy
         run: |
           set -euo pipefail
-          # Self-hosted runners may run as a non-root user; /usr/local/bin is
-          # not writable there (trivy-image-scan.yml sidesteps this via the
-          # trivy-action). Install to a user-writable bin and put it on PATH.
+          # Pin trivy to a known release (avoid the flaky godownloader
+          # "latest" lookup that returns HTTP errors intermittently).
+          TRIVY_VERSION="0.77.0"
           mkdir -p "$HOME/.local/bin"
-          for i in 1 2 3; do
-            if curl -sfL --retry 3 --retry-delay 2 https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b "$HOME/.local/bin"; then
-              break
-            fi
-            echo "install attempt $i failed; retrying..." >&2
-            sleep 5
-          done
+          curl -sfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" trivy
           test -x "$HOME/.local/bin/trivy"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/trivy" --version
