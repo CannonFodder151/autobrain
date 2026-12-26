@@ -10,7 +10,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = "m3rge10"
-down_revision: Union[str, Sequence[str], None] = ("aut2106cart0001", "m3rge09")
+down_revision: Union[str, Sequence[str], None] = ("aut2106cart0001", "h1o2u3s4e5h6o7l8d9")
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
