@@ -1,6 +1,7 @@
 name: Fix AUT-2488
 on:
-  workflow_dispatch:
+  pull_request:
+    branches: [main]
 jobs:
   fix:
     runs-on: [self-hosted, linux, arm64]
