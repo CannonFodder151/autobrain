@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-2482)
+- feat(backend): deterministic VASS rule engine service (`backend/app/services/vass.py`) with normalization, PASS/FAIL/CONDITIONAL/NOT_APPLICABLE evaluation, `vass_rules` DB table + seed data, and `POST /vass/check` endpoint (PR #2370, AUT-2482)
+
 ## [0.3.366] - 2026-12-26
 
 ### Added (AUT-2405, AUT-2407, AUT-2408)

@@ -40,6 +40,7 @@ from app.api.v1 import (
     social,
     valuation,
     vehicles,
+    vass,
 )
 
 api_router = APIRouter()
@@ -54,6 +55,7 @@ api_router.include_router(admin.router)
 api_router.include_router(admin.admin_ops)
 api_router.include_router(admin_api.router)
 api_router.include_router(vehicles.router)
+api_router.include_router(vass.router)
 api_router.include_router(shares.router)
 api_router.include_router(services.router)
 api_router.include_router(service_plan.router)
