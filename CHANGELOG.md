@@ -11,6 +11,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added (AUT-2405, AUT-2407, AUT-2408)
+- feat(shop-website): workshop management page (/workshops) with create/edit/delete, inline validation + API errors, backed by `/api/v1/workshops` (AUT-2405)
+- feat(shop-website): appointment scheduling page (/appointments) with booking form + list linked to workshop + customer selectors, backed by `/api/v1/appointments` (AUT-2407)
+- feat(shop-website): inventory + customer management page (/operations) with stock adjust + customer create/edit, backed by `/api/v1/inventory` and `/api/v1/customers` (AUT-2408)
+- feat(shop-website): shared API client (`src/lib/api.js`) + form validators (`src/lib/validation.js`) with unit tests (AUT-2405, AUT-2407, AUT-2408)
+- feat(shop-website): register new pages in Vite MPA config + Azure SWA role routes; document pages in shop-website README (AUT-2405, AUT-2407, AUT-2408)
+
 ### Added (AUT-1825)
 - feat(frontend): household invite/accept UI, role-gated dashboard, alerts and export — household invite/accept UI (owner initiates, viewer sees), role-based views (owner full / viewer read-only), aggregate maintenance/fuel/cost dashboard, per-vehicle rego + service alerts display, privacy-safe export bundle UI, compile-time `HOUSEHOLDS_ENABLED` flag (default off)
 - feat(frontend): global active-vehicle provider + VehicleScope + VehicleSwitcher widget; selection persists across tabs/restarts (AUT-2244)
