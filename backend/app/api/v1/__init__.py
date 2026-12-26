@@ -35,6 +35,7 @@ from app.api.v1 import (
     service_plan,
     services,
     shares,
+    shop_inventory,
     social,
     valuation,
     vehicles,
@@ -77,3 +78,4 @@ api_router.include_router(social.router)
 api_router.include_router(issues.router)
 api_router.include_router(rego_lookup.router)
 api_router.include_router(resale.router)
+api_router.include_router(shop_inventory.router)

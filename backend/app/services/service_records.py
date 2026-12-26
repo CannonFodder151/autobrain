@@ -81,15 +81,21 @@ async def reconcile_part_stock(
     Reverses any prior stock movements recorded against this service (so the
     operation is idempotent across edits), then — when the service is
     completed — deducts the used quantities and logs a PartMovement per part.
+    Parts are batch-loaded to avoid N+1 queries inside the loops.
     """
     prev = list((await db.scalars(
         select(PartMovement).where(PartMovement.service_id == service_id)
     )).all())
-    for mv in prev:
-        part = await db.get(Part, mv.part_id)
-        if part:
-            part.quantity -= mv.delta  # undo: delta is negative for a deduction
     if prev:
+        prev_part_ids = {mv.part_id for mv in prev if mv.part_id}
+        prev_parts = {
+            p.id: p
+            for p in (await db.scalars(select(Part).where(Part.id.in_(prev_part_ids)))).all()
+        }
+        for mv in prev:
+            part = prev_parts.get(mv.part_id)
+            if part:
+                part.quantity -= mv.delta  # undo: delta is negative for a deduction
         await db.execute(
             PartMovement.__table__.delete().where(PartMovement.service_id == service_id)
         )
@@ -102,16 +108,21 @@ async def reconcile_part_stock(
         part_id = it.part_id
         if part_id:
             used[part_id] = used.get(part_id, 0) + int(it.quantity or 1)
-    for part_id, qty in used.items():
-        part = await db.get(Part, part_id)
-        if not part or part.vehicle_id != vehicle_id:
-            raise HTTPException(status_code=400, detail="Part not found")
-        if part.quantity < qty:
-            raise HTTPException(status_code=400, detail=f"Insufficient stock for {part.name}")
-        part.quantity -= qty
-        db.add(
-            PartMovement(part_id=part_id, delta=-qty, reason="service", service_id=service_id)
-        )
+    if used:
+        used_parts = {
+            p.id: p
+            for p in (await db.scalars(select(Part).where(Part.id.in_(used.keys())))).all()
+        }
+        for part_id, qty in used.items():
+            part = used_parts.get(part_id)
+            if not part or part.vehicle_id != vehicle_id:
+                raise HTTPException(status_code=400, detail="Part not found")
+            if part.quantity < qty:
+                raise HTTPException(status_code=400, detail=f"Insufficient stock for {part.name}")
+            part.quantity -= qty
+            db.add(
+                PartMovement(part_id=part_id, delta=-qty, reason="service", service_id=service_id)
+            )
 
 
 async def finalize_service_side_effects(
