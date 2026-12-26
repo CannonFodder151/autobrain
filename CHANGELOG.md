@@ -11,6 +11,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Security (AUT-1095)
+- fix(security): harden dev `docker-compose.yml` (read_only rootfs with tmpfs, cap_drop ALL, no-new-privileges, non-root users) and expand `SECURITY.md` with CI scanning inventory, container hardening specs, CSP/header details, secrets management, and a deployer checklist (autobrain#1690)
+
 ## [0.3.365] - 2026-12-26
 
 ### Fixed (AUT-2437)
