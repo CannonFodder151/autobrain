@@ -1,16 +1,18 @@
 """Fleet dashboard API (AUT-2431)."""
 
+import json
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import authenticate_ws, get_current_user
 from app.core.logging import get_logger
 from app.db.session import get_db
 from app.models.fleet import FleetAlert, FleetTelemetrySample
 from app.models.user import User
+from app.models.share import VehicleShare
 from app.models.vehicle import Vehicle
 from app.schemas.fleet import FleetAlertOut, FleetVehicleOut
 
@@ -135,9 +137,27 @@ async def ack_fleet_alert(
     )
 
 
-async def fleet_telemetry_ws(ws: WebSocket) -> None:
+async def fleet_telemetry_ws(ws: WebSocket, db: AsyncSession) -> None:
+    user = await authenticate_ws(ws, db)
+    if user is None:
+        await ws.close(code=4401)
+        return
+    owned = (
+        await db.scalars(select(Vehicle.id).where(Vehicle.user_id == user.id))
+    ).all()
+    shared = (
+        await db.scalars(
+            select(Vehicle.id)
+            .join(VehicleShare, VehicleShare.vehicle_id == Vehicle.id)
+            .where(
+                VehicleShare.invitee_user_id == user.id,
+                VehicleShare.status == "accepted",
+            )
+        )
+    ).all()
+    vehicle_ids = list(owned) + list(shared)
     await ws.accept()
-    await ws.send_text('{"event":"connected","payload":{}}')
+    await ws.send_text(json.dumps({"event": "connected", "payload": {"vehicle_ids": vehicle_ids}}))
     try:
         while True:
             await ws.receive_text()

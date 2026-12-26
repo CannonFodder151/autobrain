@@ -81,9 +81,12 @@ async def healthz() -> dict:
 
 
 @app.websocket("/ws/fleet/telemetry")
-async def fleet_telemetry_ws_endpoint(ws: WebSocket) -> None:
+async def fleet_telemetry_ws_endpoint(
+    ws: WebSocket,
+    db: AsyncSession = Depends(get_db),
+) -> None:
     from app.api.v1.fleet import fleet_telemetry_ws
-    await fleet_telemetry_ws(ws)
+    await fleet_telemetry_ws(ws, db)
 
 @app.websocket("/ws/{user_id}")
 async def websocket_endpoint(
