@@ -187,7 +187,7 @@ async def test_car_check_route_falls_back_when_gateway_down(monkeypatch) -> None
     async def _fake_get_vehicle(db, vid, user):
         return fake_vehicle
 
-    monkeypatch.setattr("app.api.v1.advisor.get_accessible_vehicle", _fake_get_vehicle)
+    monkeypatch.setattr("app.api.v1.advisor.require_vehicle_write", _fake_get_vehicle)
     async def _fake_run(vehicle_id, payload):
         return None
     monkeypatch.setattr("app.api.v1.advisor.run_car_check_ai", _fake_run)
@@ -244,7 +244,7 @@ async def test_car_check_route_uses_ai_when_gateway_up(monkeypatch) -> None:
     async def _fake_get_vehicle(db, vid, user):
         return fake_vehicle
 
-    monkeypatch.setattr("app.api.v1.advisor.get_accessible_vehicle", _fake_get_vehicle)
+    monkeypatch.setattr("app.api.v1.advisor.require_vehicle_write", _fake_get_vehicle)
     ai_client._CAR_CHECK_CACHE.clear()
 
     async def _fake_run(vehicle_id, payload):

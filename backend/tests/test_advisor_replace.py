@@ -241,7 +241,7 @@ async def test_advisor_replace_route_envelope(monkeypatch) -> None:
     async def _fake_accessible(db, vid, user):
         return fake_vehicle
 
-    monkeypatch.setattr(advisor_mod, "get_accessible_vehicle",
+    monkeypatch.setattr(advisor_mod, "require_vehicle_write",
                         _fake_accessible)
 
     transport = ASGITransport(app=app)
