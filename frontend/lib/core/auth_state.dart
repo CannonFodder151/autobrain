@@ -56,6 +56,7 @@ class AuthState extends ChangeNotifier {
   bool _licenseEnabled = false;
   bool _householdsEnabled = false;
   bool _insightsPackEnabled = false;
+  bool _servicePlanEnabled = false;
   bool _freeAccount = false;
   /// Household feature enabled only when both the compile-time flag
   /// (`--dart-define=HOUSEHOLDS_ENABLED=true`) and the server flag from
@@ -66,6 +67,9 @@ class AuthState extends ChangeNotifier {
   /// `/auth/config` are on (AUT-405 Phase 1).
   bool get insightsPackEnabled =>
       _insightsPackEnabled && AppConfig.insightsPackEnabled;
+  /// Explainable service plan enabled when compile-time flag is on.
+  /// Server-side 404 handling hides the entry when the flag is off.
+  bool get servicePlanEnabled => AppConfig.servicePlanEnabled;
   String? get token => _token;
   String? get role => _role;
   String? get userId => _userId;
