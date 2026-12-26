@@ -313,4 +313,11 @@ class ApiClient {
     final data = await _send('GET', '/vehicles/$vehicleId/insights-pack');
     return data as Map<String, dynamic>;
   }
+
+  /// Fetch the explainable service plan for [vehicleId]. Throws [ApiException]
+  /// (including 404 when the feature is disabled on the server) per AUT-400 P0.
+  Future<Map<String, dynamic>> servicePlan(String vehicleId) async {
+    final data = await _send('GET', '/vehicles/$vehicleId/service-plan');
+    return data as Map<String, dynamic>;
+  }
 }

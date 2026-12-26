@@ -23,6 +23,7 @@ import '../obd/obd_screen.dart';
 import '../parts/parts_screen.dart';
 import '../receipts/receipts_screen.dart';
 import '../services/service_list_screen.dart';
+import '../services/service_plan_screen.dart';
 import '../settings/license_screen.dart';
 import '../settings/settings_screen.dart';
 import '../valuation/valuation_screen.dart';
@@ -282,6 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               vehicle: _selected!,
                               householdsEnabled: auth.householdsEnabled,
                               insightsPackEnabled: auth.insightsPackEnabled,
+                              servicePlanEnabled: auth.servicePlanEnabled,
                             ),
                           ),
                         ),
@@ -407,10 +409,12 @@ class _FeatureGrid extends StatelessWidget {
     required this.vehicle,
     this.householdsEnabled = false,
     this.insightsPackEnabled = false,
+    this.servicePlanEnabled = false,
   });
   final Vehicle vehicle;
   final bool householdsEnabled;
   final bool insightsPackEnabled;
+  final bool servicePlanEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -420,6 +424,9 @@ class _FeatureGrid extends StatelessWidget {
           VehicleTimelineScreen(vehicleId: vehicle.id)),
       _Feature('Services', Icons.build, const Color(0xFF2563EB),
           ServiceListScreen(vehicleId: vehicle.id)),
+      if (servicePlanEnabled)
+        _Feature('Service plan', Icons.list_alt, const Color(0xFF7C3AED),
+            ServicePlanScreen(vehicleId: vehicle.id)),
       _Feature('Fuel', Icons.local_gas_station, const Color(0xFF16A34A),
           FuelScreen(vehicleId: vehicle.id)),
       if (!vehicle.clubReg)

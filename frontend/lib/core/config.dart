@@ -46,6 +46,9 @@ class AppConfig {
   static const bool insightsPackEnabled =
       bool.fromEnvironment('INSIGHTS_PACK_ENABLED', defaultValue: false);
 
+  static const bool servicePlanEnabled =
+      bool.fromEnvironment('SERVICE_PLAN_ENABLED', defaultValue: false);
+
   static String apiBase = _defaultApiBase;
   static String wsBase = _defaultWsBase;
 
