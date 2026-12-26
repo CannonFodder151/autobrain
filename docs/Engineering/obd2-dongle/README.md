@@ -15,7 +15,7 @@ speed, GPS route) to on-board flash with no phone and no network.
 | [`archive/04-flash-and-test.md`](archive/04-flash-and-test.md) | Archived flash/test (migrated into `nodemcu32s-build-guide.md`) | — |
 | [`archive/build-guide.md`](../../../firmware/esp32-diy/docs/archive/build-guide.md) | Archived firmware build pointer | — |
 
-Firmware source: [`firmware/esp32-diy/`](../../firmware/esp32-diy/) (pin map in
+Firmware source: [`firmware/esp32-diy/`](../../../firmware/esp32-diy/) (pin map in
 `include/config.h` — the guide must match it).
 
 ## How it works (one paragraph)

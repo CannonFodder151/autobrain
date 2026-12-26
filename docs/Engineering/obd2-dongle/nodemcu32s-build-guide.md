@@ -27,7 +27,7 @@ DOIT-style WROOM devkit instead, see `archive/03-soldering-guide.md` (archived).
 7. [Flash & verify](#7-flash--verify)
 8. [Troubleshooting](#8-troubleshooting)
 
-Firmware: [`firmware/esp32-diy/`](../../firmware/esp32-diy/). Pin map:
+Firmware: [`firmware/esp32-diy/`](../../../firmware/esp32-diy/). Pin map:
 `include/config.h` (change there if you deviate — docs must match).
 
 ---
