@@ -340,6 +340,14 @@ class _EditVehicleScreenState extends State<EditVehicleScreen> {
                 ],
                 onChanged: (v) => setState(() => _powertrain = v ?? 'ICE'),
               ),
+              if (_powertrain == 'PHEV')
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Tracks both petrol fills and EV charging. Unlocks the PHEV dashboard, unified timeline and CSV export.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 value: _fuelType != null && _fuelTypes.contains(_fuelType) ? _fuelType : null,
