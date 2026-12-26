@@ -39,6 +39,8 @@ class ServiceRecord(Base):
     next_due_date: Mapped[date | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(20), default="completed", nullable=False, index=True)
     completed_date: Mapped[date | None] = mapped_column(Date)
+    technician_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("engineers.id"), nullable=True, index=True)
+    technician_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     steps: Mapped[str | None] = mapped_column(Text)  # JSON list of work steps
     photo_keys: Mapped[list | None] = mapped_column(JSONList)  # JSON list of MinIO keys (receipt scans etc.)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
