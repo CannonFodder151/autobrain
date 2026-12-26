@@ -158,6 +158,8 @@ class Settings(BaseSettings):
     # External providers (optional)
     REGO_LOOKUP_URL: str = ""
     REGO_LOOKUP_API_KEY: str = ""
+    VIN_LOOKUP_URL: str = ""
+    VIN_LOOKUP_API_KEY: str = ""
     MARKET_DATA_URL: str = ""
     MARKET_DATA_API_KEY: str = ""
 
@@ -245,7 +247,7 @@ class Settings(BaseSettings):
     APP_BASE_URL: str = "http://localhost:8000"
 
     # Versioning (local only; the GitHub update check was removed — AUT-461)
-    APP_VERSION: str = "0.3.362"  # mirror frontend/pubspec.yaml version
+    APP_VERSION: str = "0.3.363"  # mirror frontend/pubspec.yaml version
 
     # Scheduled backup (daily). When set, beats stores a full JSON snapshot to MinIO.
     BACKUP_ENABLED: bool = True
