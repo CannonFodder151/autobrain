@@ -1,14 +1,15 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'core/active_vehicle_provider.dart';
 import 'core/auth_state.dart';
 import 'core/active_vehicle_provider.dart';
 import 'core/config.dart';
 import 'core/connectivity_service.dart';
 import 'core/misconfigured_backend_screen.dart';
 import 'core/offline_cache.dart';
+import 'core/models.dart';
 import 'services/car/car_kit_service.dart';
 import 'services/obd/obd_trip_monitor.dart';
 
@@ -37,7 +38,7 @@ void main() async {
       ],
       child: bootError
           ? const MaterialApp(home: MisconfiguredBackendScreen())
-          : const AutoBrainApp(),
+          : const _VehicleBoot(),
     ),
   );
   // Resume background OBD trip recording (auto-connect + any buffered trip)
@@ -48,4 +49,59 @@ void main() async {
   // monitor on the same recorder, so a drive starts logging without Android
   // Auto approval or an OBD adapter.
   CarKitTripMonitorService.instance.start();
+}
+
+/// Boot wrapper that loads the vehicle list once logged in and seeds the
+/// [ActiveVehicleProvider], so the active selection persists across tabs and
+/// restarts (AUT-2244).
+class _VehicleBoot extends StatefulWidget {
+  const _VehicleBoot();
+
+  @override
+  State<_VehicleBoot> createState() => _VehicleBootState();
+}
+
+class _VehicleBootState extends State<_VehicleBoot> {
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadVehicles();
+  }
+
+  Future<void> _loadVehicles() async {
+    final auth = context.read<AuthState>();
+    if (!auth.isLoggedIn) {
+      if (mounted) setState(() => _loaded = true);
+      return;
+    }
+    final provider = context.read<ActiveVehicleProvider>();
+    try {
+      final data = await auth.api.get('/vehicles') as List;
+      final vehicles = data
+          .map((e) => Vehicle.fromJson(e as Map<String, dynamic>))
+          .toList();
+      if (!mounted) return;
+      provider.setVehicles(vehicles);
+    } catch (_) {
+      // Vehicle list load is non-fatal; screens fall back to their own fetch.
+    }
+    if (!mounted) return;
+    setState(() => _loaded = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<ActiveVehicleProvider>();
+    if (!_loaded || !provider.restored) {
+      return const MaterialApp(
+        home: Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
+    }
+    return VehicleScope(
+      vehicle: provider.active,
+      child: const AutoBrainApp(),
+    );
+  }
 }

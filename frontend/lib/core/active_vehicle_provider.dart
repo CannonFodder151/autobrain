@@ -57,4 +57,3 @@ class ActiveVehicleProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
-

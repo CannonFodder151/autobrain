@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AutoBrain Shop Appointment Scheduling - Book appointments linked to workshops and customers">
+  <meta name="theme-color" content="#0f172a">
+  <title>Appointment Scheduling — AutoBrain Shop</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <div class="container portal-shell">
+    <header class="text-center mb-4">
+      <div class="brand" style="font-size: 1.5rem;">Appointment Scheduling</div>
+      <nav class="app-nav">
+        <a href="/workshop/">Dashboard</a>
+        <a href="/workshops/">Workshops</a>
+        <a href="/appointments/" class="active">Appointments</a>
+        <a href="/operations/">Inventory &amp; Customers</a>
+      </nav>
+    </header>
+
+    <p class="portal-card" role="note" style="margin-bottom: 1rem;">
+      Book an appointment linked to a workshop and a customer. Saved to the shop backend when available; validation and API errors appear inline.
+    </p>
+
+    <div id="api-banner" class="portal-card" style="display: none; border-color: var(--color-warning);">
+      <span id="api-banner-text"></span>
+    </div>
+
+    <div class="portal-card" style="max-width: 640px; margin: 0 auto 1rem auto;">
+      <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem; font-weight: 800;">Book appointment</h3>
+      <div id="form-error" class="text-center" style="display: none; color: var(--color-error); margin-bottom: 0.75rem; font-size: 0.9rem;"></div>
+      <form id="appointment-form" novalidate>
+        <div style="display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr;">
+          <div class="field">
+            <label for="service">Service *</label>
+            <select id="service" name="service" required>
+              <option value="">Select service</option>
+              <option>Scheduled Maintenance</option>
+              <option>Diagnostics &amp; Repair</option>
+              <option>Brake Service</option>
+              <option>Tire &amp; Alignment</option>
+              <option>Battery &amp; Electrical</option>
+              <option>Pre-Purchase Inspection</option>
+            </select>
+            <div class="field-error" data-for="service" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+          </div>
+          <div class="field">
+            <label for="workshopId">Workshop *</label>
+            <select id="workshopId" name="workshopId" required>
+              <option value="">Loading workshops…</option>
+            </select>
+            <div class="field-error" data-for="workshopId" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+          </div>
+          <div class="field">
+            <label for="customerId">Customer *</label>
+            <select id="customerId" name="customerId" required>
+              <option value="">Loading customers…</option>
+            </select>
+            <div class="field-error" data-for="customerId" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+          </div>
+          <div class="field">
+            <label for="date">Date *</label>
+            <input id="date" name="date" type="date" required min="">
+            <div class="field-error" data-for="date" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+          </div>
+          <div class="field">
+            <label for="time">Time *</label>
+            <select id="time" name="time" required>
+              <option value="">Select time</option>
+              <option>08:00 AM</option><option>09:00 AM</option><option>10:00 AM</option>
+              <option>11:00 AM</option><option>01:00 PM</option><option>02:00 PM</option>
+              <option>03:00 PM</option><option>04:00 PM</option>
+            </select>
+            <div class="field-error" data-for="time" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" name="notes" rows="2" placeholder="Any specific concerns?"></textarea>
+          </div>
+        </div>
+        <div style="margin-top: 0.5rem;">
+          <button type="submit" class="btn btn-primary" id="submit-btn">Request appointment</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="portal-card" style="margin-top: 0;">
+      <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem; font-weight: 800;">Upcoming appointments</h3>
+      <div id="list-status" style="color: var(--color-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">Loading…</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Time</th><th>Customer</th><th>Workshop</th><th>Service</th><th>Status</th></tr>
+          </thead>
+          <tbody id="list-body"></tbody>
+        </table>
+      </div>
+      <div id="list-empty" class="text-center" style="display: none; color: var(--color-muted); padding: 1rem 0;">No upcoming appointments.</div>
+    </div>
+  </div>
+
+  <script type="module" src="/appointments/main.ts"></script>
+</body>
+</html>

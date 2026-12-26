@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AutoBrain Shop Inventory & Customer Management - Track stock and manage customers">
+  <meta name="theme-color" content="#0f172a">
+  <title>Inventory & Customers — AutoBrain Shop</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <div class="container portal-shell">
+    <header class="text-center mb-4">
+      <div class="brand" style="font-size: 1.5rem;">Inventory &amp; Customers</div>
+      <nav class="app-nav">
+        <a href="/workshop/">Dashboard</a>
+        <a href="/workshops/">Workshops</a>
+        <a href="/appointments/">Appointments</a>
+        <a href="/operations/" class="active">Inventory &amp; Customers</a>
+      </nav>
+    </header>
+
+    <p class="portal-card" role="note" style="margin-bottom: 1rem;">
+      Track parts inventory and manage customers. Changes are saved to the shop backend when available; validation and API errors appear inline.
+    </p>
+
+    <div id="api-banner" class="portal-card" style="display: none; border-color: var(--color-warning);">
+      <span id="api-banner-text"></span>
+    </div>
+
+    <!-- Inventory -->
+    <div class="portal-card" style="margin-bottom: 1rem;">
+      <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem; font-weight: 800;">Inventory</h3>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.75rem;">
+        <input id="inv-name" name="name" type="text" placeholder="Item name" autocomplete="off" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); flex: 1; min-width: 180px;">
+        <input id="inv-stock" name="stock" type="number" min="0" placeholder="Stock" autocomplete="off" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); width: 120px;">
+        <input id="inv-price" name="price" type="number" step="0.01" min="0" placeholder="Price" autocomplete="off" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); width: 120px;">
+        <button type="button" class="btn btn-primary" id="inv-add" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Add item</button>
+      </div>
+      <div id="inv-error" style="color: var(--color-error); font-size: 0.85rem; margin-bottom: 0.75rem; display: none;"></div>
+      <div id="inv-list-status" style="color: var(--color-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">Loading…</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Item</th><th>Stock</th><th>Price</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="inv-body"></tbody>
+        </table>
+      </div>
+      <div id="inv-empty" class="text-center" style="display: none; color: var(--color-muted); padding: 1rem 0;">No inventory items yet.</div>
+    </div>
+
+    <!-- Customers -->
+    <div class="portal-card" style="margin-top: 0;">
+      <h3 style="margin-bottom: 0.75rem; font-size: 1.1rem; font-weight: 800;">Customers</h3>
+      <form id="customer-form" novalidate style="display: grid; gap: 0.5rem; grid-template-columns: 1fr 1fr 1fr auto; margin-bottom: 0.75rem;">
+        <div class="field" style="margin-bottom: 0;">
+          <label class="visually-hidden">Customer name</label>
+          <input id="cust-name" name="name" type="text" placeholder="Customer name" autocomplete="off" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); width: 100%;">
+          <div id="cust-name-err" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+        </div>
+        <div class="field" style="margin-bottom: 0;">
+          <label class="visually-hidden">Email</label>
+          <input id="cust-email" name="email" type="email" placeholder="Email" autocomplete="email" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); width: 100%;">
+          <div id="cust-email-err" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+        </div>
+        <div class="field" style="margin-bottom: 0;">
+          <label class="visually-hidden">Phone</label>
+          <input id="cust-phone" name="phone" type="tel" placeholder="Phone" autocomplete="tel" style="padding: 0.4rem 0.6rem; font-size: 0.9rem; border: 1px solid var(--color-border); border-radius: var(--radius); width: 100%;">
+          <div id="cust-phone-err" style="color: var(--color-error); font-size: 0.8rem; display: none;"></div>
+        </div>
+        <div style="align-self: end;">
+          <button type="submit" class="btn btn-primary" id="cust-add" style="padding: 0.45rem 1rem; font-size: 0.85rem;">Add customer</button>
+        </div>
+      </form>
+      <div id="cust-error" style="color: var(--color-error); font-size: 0.85rem; margin-bottom: 0.75rem; display: none;"></div>
+      <div id="cust-list-status" style="color: var(--color-muted); font-size: 0.9rem; margin-bottom: 0.75rem;">Loading…</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Email</th><th>Phone</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="cust-body"></tbody>
+        </table>
+      </div>
+      <div id="cust-empty" class="text-center" style="display: none; color: var(--color-muted); padding: 1rem 0;">No customers yet.</div>
+    </div>
+  </div>
+
+  <script type="module" src="/operations/main.ts"></script>
+</body>
+</html>

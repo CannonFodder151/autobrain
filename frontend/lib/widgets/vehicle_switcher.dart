@@ -48,4 +48,3 @@ class VehicleSwitcher extends StatelessWidget {
     );
   }
 }
-

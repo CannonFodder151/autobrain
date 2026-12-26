@@ -37,6 +37,24 @@
       "allowedRoles": [
         "workshop"
       ]
+    },
+    {
+      "route": "/workshops/*",
+      "allowedRoles": [
+        "workshop"
+      ]
+    },
+    {
+      "route": "/appointments/*",
+      "allowedRoles": [
+        "authenticated"
+      ]
+    },
+    {
+      "route": "/operations/*",
+      "allowedRoles": [
+        "workshop"
+      ]
     }
   ]
 }
