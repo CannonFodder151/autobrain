@@ -33,7 +33,7 @@ async def _get_household(db: AsyncSession, household_id: str) -> Household:
     return household
 
 
-async def _require_owner(household: Household, user: User) -> None:
+def _require_owner(household: Household, user: User) -> None:
     if household.owner_user_id != user.id:
         raise HTTPException(status_code=403, detail="Only the household owner can do that.")
 
@@ -87,7 +87,7 @@ async def add_vehicle(db: AsyncSession, household: Household, vehicle_id: str, u
     existing = await db.scalar(select(HouseholdVehicle).where(HouseholdVehicle.vehicle_id == vehicle_id))
     if existing:
         raise HTTPException(status_code=409, detail="Vehicle is already in a household.")
-    link = HouseholdVehicle(household_id=household.id, vehicle_id=vehicle_id, added_by_user_id=user.id)
+    link = HouseholdVehicle(household_id=household.id, vehicle_id=vehicle_id)
     db.add(link)
     await db.commit()
     await db.refresh(link)
