@@ -70,10 +70,15 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if _table_exists("shop_inventory_movements"):
-        op.drop_index("ix_shop_inventory_movements_item_id", table_name="shop_inventory_movements")
+        try:
+            op.drop_index("ix_shop_inventory_movements_item_id", table_name="shop_inventory_movements")
+        except Exception:
+            pass
         op.drop_table("shop_inventory_movements")
     if _table_exists("shop_inventory_items"):
-        op.drop_index("ix_shop_inventory_items_sku", table_name="shop_inventory_items")
-        op.drop_index("ix_shop_inventory_items_category", table_name="shop_inventory_items")
-        op.drop_index("ix_shop_inventory_items_name", table_name="shop_inventory_items")
+        for name in ("ix_shop_inventory_items_sku", "ix_shop_inventory_items_category", "ix_shop_inventory_items_name"):
+            try:
+                op.drop_index(name, table_name="shop_inventory_items")
+            except Exception:
+                pass
         op.drop_table("shop_inventory_items")
