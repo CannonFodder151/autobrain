@@ -2,13 +2,11 @@ name: Diag AUT-2488
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch:
 jobs:
   diag:
-    runs-on: [self-hosted, linux, x64, vm2]
+    runs-on: [self-hosted, linux, arm64]
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
       - name: inspect live portainer stack
         env:
           PORTAINER_URL: ${{ secrets.PORTAINER_URL }}
@@ -20,25 +18,22 @@ import os, json, urllib.request
 api=os.environ["PORTAINER_URL"].rstrip("/")+"/api"
 key=os.environ["PORTAINER_API_KEY"]
 H={"X-API-Key":key}
-def req(path, method="GET", data=None):
-    r=urllib.request.Request(api+path, data=data, headers=H, method=method)
-    if data is not None: r.add_header("Content-Type","application/json")
+def req(path):
+    r=urllib.request.Request(api+path, headers=H)
     return urllib.request.urlopen(r).read()
 stacks=json.loads(req("/stacks"))
 hosted=[s for s in stacks if s.get("Name")=="autobrain-hosted"]
-print("HOSTED STACKS:", [(s["Id"],s["EndpointId"],s["Name"]) for s in hosted])
-sid=hosted[0]["Id"]; ep=hosted[0]["EndpointId"]
-print("SID",sid,"EP",ep)
+print("HOSTED:", [(s["Id"],s["EndpointId"]) for s in hosted])
+sid=hosted[0]["Id"]
 file=json.loads(req(f"/stacks/{sid}/file"))
 content=file.get("StackFileContent","")
-print("=== IMAGE LINES IN STACK ===")
-for line in content.splitlines():
-    if "image:" in line or "autobrain-backend" in line or "autobrain-frontend" in line:
-        print(line.strip())
-print("=== contains old digest 6b9825ec? ===", "6b9825ec" in content)
-print("=== contains frontend digest 74691fe7? ===", "74691fe7" in content)
-import re
-print("=== compose backend image ref ===")
+open("/tmp/hosted-compose.yml","w").write(content)
+print("=== backend image line ===")
 for l in content.splitlines():
     if "autobrain-backend" in l: print(repr(l))
+print("=== frontend image line ===")
+for l in content.splitlines():
+    if "autobrain-frontend" in l: print(repr(l))
 PY
+          echo "=== pulled compose backend image ==="
+          grep -n "autobrain-backend\|autobrain-frontend" /tmp/hosted-compose.yml
