@@ -27,3 +27,17 @@ class FleetAlertOut(BaseModel):
 
 class FleetTelemetryAck(BaseModel):
     ok: bool = True
+
+class FleetVehiclesPage(BaseModel):
+    items: list[FleetVehicleOut]
+    limit: int
+    offset: int
+    total: int
+    has_more: bool
+
+class FleetAlertsPage(BaseModel):
+    items: list[FleetAlertOut]
+    limit: int
+    offset: int
+    total: int
+    has_more: bool

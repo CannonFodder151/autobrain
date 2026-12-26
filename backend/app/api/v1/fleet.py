@@ -2,8 +2,8 @@
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -12,19 +12,24 @@ from app.db.session import get_db
 from app.models.fleet import FleetAlert, FleetTelemetrySample
 from app.models.user import User
 from app.models.vehicle import Vehicle
-from app.schemas.fleet import FleetAlertOut, FleetVehicleOut
+from app.schemas.fleet import FleetAlertOut, FleetAlertsPage, FleetVehicleOut, FleetVehiclesPage
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 
 
-@router.get("/vehicles", response_model=list[FleetVehicleOut])
+@router.get("/vehicles", response_model=FleetVehiclesPage)
 async def list_fleet_vehicles(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[FleetVehicleOut]:
-    result = await db.execute(select(Vehicle).where(Vehicle.user_id == user.id))
+    limit: int = Query(default=50, ge=1, le=200, description="Page size."),
+    offset: int = Query(default=0, ge=0, description="Number of items to skip."),
+) -> FleetVehiclesPage:
+    vehicles_stmt = select(Vehicle).where(Vehicle.user_id == user.id)
+    total = await db.scalar(select(func.count()).select_from(vehicles_stmt.subquery()))
+    result = await db.execute(vehicles_stmt.offset(offset).limit(limit))
     vehicles = result.scalars().all()
+    coarse = user.gps_privacy_mode == "coarse"
     out: list[FleetVehicleOut] = []
     for v in vehicles:
         latest = await db.execute(
@@ -34,20 +39,31 @@ async def list_fleet_vehicles(
             .limit(1)
         )
         sample = latest.scalar_one_or_none()
+        lat = sample.lat if sample else None
+        lon = sample.lon if sample else None
+        if coarse:
+            lat = round(lat, 1) if lat is not None else None
+            lon = round(lon, 1) if lon is not None else None
         out.append(
             FleetVehicleOut(
                 id=v.id,
                 nickname=v.nickname,
                 status=sample.status if sample else "offline",
                 speed_kph=sample.speed_kph if sample else None,
-                lat=sample.lat if sample else None,
-                lon=sample.lon if sample else None,
+                lat=lat,
+                lon=lon,
                 heading_deg=sample.heading_deg if sample else None,
                 odometer_km=sample.odometer_km if sample else v.odometer_km,
                 last_seen_at=sample.t0 if sample else None,
             )
         )
-    return out
+    return FleetVehiclesPage(
+        items=out,
+        limit=limit,
+        offset=offset,
+        total=total or 0,
+        has_more=offset + len(out) < (total or 0),
+    )
 
 
 @router.get("/vehicles/{vehicle_id}", response_model=FleetVehicleOut)
@@ -66,46 +82,60 @@ async def get_fleet_vehicle(
         .limit(1)
     )
     sample = latest.scalar_one_or_none()
+    lat = sample.lat if sample else None
+    lon = sample.lon if sample else None
+    if user.gps_privacy_mode == "coarse":
+        lat = round(lat, 1) if lat is not None else None
+        lon = round(lon, 1) if lon is not None else None
     return FleetVehicleOut(
         id=vehicle.id,
         nickname=vehicle.nickname,
         status=sample.status if sample else "offline",
         speed_kph=sample.speed_kph if sample else None,
-        lat=sample.lat if sample else None,
-        lon=sample.lon if sample else None,
+        lat=lat,
+        lon=lon,
         heading_deg=sample.heading_deg if sample else None,
         odometer_km=sample.odometer_km if sample else vehicle.odometer_km,
         last_seen_at=sample.t0 if sample else None,
     )
 
 
-@router.get("/alerts", response_model=list[FleetAlertOut])
+@router.get("/alerts", response_model=FleetAlertsPage)
 async def list_fleet_alerts(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[FleetAlertOut]:
+    limit: int = Query(default=50, ge=1, le=200, description="Page size."),
+    offset: int = Query(default=0, ge=0, description="Number of items to skip."),
+) -> FleetAlertsPage:
     vehicle_ids = [v.id for v in (await db.execute(
         select(Vehicle).where(Vehicle.user_id == user.id)
     )).scalars().all()]
     if not vehicle_ids:
-        return []
+        return FleetAlertsPage(items=[], limit=limit, offset=offset, total=0, has_more=False)
+    base = select(FleetAlert).where(FleetAlert.vehicle_id.in_(vehicle_ids))
+    total = await db.scalar(select(func.count()).select_from(base.subquery()))
     result = await db.execute(
-        select(FleetAlert)
-        .where(FleetAlert.vehicle_id.in_(vehicle_ids))
-        .order_by(FleetAlert.ts.desc())
+        base.order_by(FleetAlert.ts.desc()).offset(offset).limit(limit)
     )
-    return [
-        FleetAlertOut(
-            id=a.id,
-            vehicle_id=a.vehicle_id,
-            type=a.type,
-            severity=a.severity,
-            ts=a.ts,
-            acked_at=a.acked_at,
-            acked_by=a.acked_by,
-        )
-        for a in result.scalars().all()
-    ]
+    rows = result.scalars().all()
+    return FleetAlertsPage(
+        items=[
+            FleetAlertOut(
+                id=a.id,
+                vehicle_id=a.vehicle_id,
+                type=a.type,
+                severity=a.severity,
+                ts=a.ts,
+                acked_at=a.acked_at,
+                acked_by=a.acked_by,
+            )
+            for a in rows
+        ],
+        limit=limit,
+        offset=offset,
+        total=total or 0,
+        has_more=offset + len(rows) < (total or 0),
+    )
 
 
 @router.post("/alerts/{alert_id}/ack", response_model=FleetAlertOut)
@@ -145,9 +175,9 @@ async def fleet_telemetry_ws(ws: WebSocket) -> None:
         return
 
 
-# In-memory fleet WS fan-out (ponytail: no auth/channel scoping; upgrade to
-# per-company scoping when provider auth lands)
+# In-memory fleet WS fan-out (company/user scoped)
 _fleet_ws: set[WebSocket] = set()
+_fleet_ws_users: dict[WebSocket, str] = {}
 
 
 @router.post("/telemetry", status_code=204)
@@ -159,7 +189,6 @@ async def ingest_fleet_telemetry(
     if len(samples) > 100:
         raise HTTPException(status_code=413, detail="batch too large")
     for s in samples:
-        sid = None
         t0 = datetime.fromisoformat(str(s["t0"]).replace("Z", "+00:00"))
         existing = await db.execute(
             select(FleetTelemetrySample).where(
@@ -182,6 +211,8 @@ async def ingest_fleet_telemetry(
         db.add(row)
         await db.flush()
         await db.commit()
+        vehicle = await db.get(Vehicle, s["vehicle_id"])
+        owner_id = vehicle.user_id if vehicle else None
         msg = {
             "event": "telemetry",
             "payload": {
@@ -199,26 +230,35 @@ async def ingest_fleet_telemetry(
         text = _json.dumps(msg)
         stale = []
         for ws in list(_fleet_ws):
+            if owner_id is not None and _fleet_ws_users.get(ws) != owner_id:
+                continue
             try:
                 await ws.send_text(text)
             except Exception:
                 stale.append(ws)
         for ws in stale:
             _fleet_ws.discard(ws)
+            _fleet_ws_users.pop(ws, None)
 
 
-# patch fleet_telemetry_ws to register clients
-_orig = fleet_telemetry_ws
+async def fleet_telemetry_ws(ws: WebSocket, db: AsyncSession) -> None:
+    from app.api.deps import authenticate_ws
 
-
-async def fleet_telemetry_ws(ws: WebSocket) -> None:
+    user = await authenticate_ws(ws, db)
+    if user is None:
+        await ws.close(code=4401)
+        return
     await ws.accept()
     _fleet_ws.add(ws)
+    _fleet_ws_users[ws] = user.id
     await ws.send_text('{"event":"connected","payload":{}}')
     try:
         while True:
             await ws.receive_text()
     except WebSocketDisconnect:
-        _fleet_ws.discard(ws)
+        pass
     except Exception:
+        pass
+    finally:
         _fleet_ws.discard(ws)
+        _fleet_ws_users.pop(ws, None)
