@@ -2,16 +2,33 @@ name: Diag AUT-2488
 on:
   pull_request:
     branches: [main]
-  workflow_dispatch:
 jobs:
   diag:
     runs-on: [self-hosted, linux, arm64]
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: snapshot
         run: |
-          echo "=== hostname ==="; hostname; uname -m
-          echo "=== docker ps ==="; docker ps --format '{{.Names}}\t{{.Status}}\t{{.Image}}'
-          echo "=== backend logs ==="; docker logs --tail 80 autobrain-hosted-backend-1 2>&1 || true
-          echo "=== frontend logs ==="; docker logs --tail 40 autobrain-hosted-frontend-1 2>&1 || true
-          echo "=== health ==="; curl -sS -m 10 http://localhost:8000/health 2>&1 || true; curl -sS -m 10 http://127.0.0.1:8086/ 2>&1 | head -c 300 || true
+          set -x
+          echo "=== host ==="; hostname; uname -m
+          echo "=== docker ps ==="; docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}\t{{.ID}}'
+          echo "=== backend inspect ==="
+          docker inspect autobrain-hosted-backend-1 --format '{{.Image}} {{json .Config.Image}} {{json .HostConfig.RestartPolicy}} {{.State.Status}} exit={{.State.ExitCode}} {{.State.OOMKilled}} started={{.State.StartedAt}}'
+          docker image inspect "$(docker inspect -f '{{.Image}}' autobrain-hosted-backend-1)" --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
+          echo "=== exit/log evidence ==="
+          docker logs --tail 200 autobrain-hosted-backend-1 2>&1 | tail -60
+          echo "=== compose files ==="
+          find / -maxdepth 5 \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' \) -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -20
+          for f in $(find / -maxdepth 5 \( -name 'docker-compose*.yml' -o -name 'docker-compose*.yaml' \) -not -path '/proc/*' -not -path '/sys/*' 2>/dev/null | head -10); do
+            echo "--- $f"; docker compose -f "$f" config --images 2>/dev/null | grep -i 'backend\|frontend' | head -5
+          done
+          echo "=== running image migration (fix check) ==="
+          docker run --rm --entrypoint sh "$(docker inspect -f '{{.Image}}' autobrain-hosted-backend-1)" -c 'grep -n "authored_by = row.get" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null; grep -n "in user_ids" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null' 2>&1 || true
+          echo "=== current :hosted tag ==="
+          docker pull ghcr.io/cannonfodder151/autobrain-backend:hosted 2>&1 | tail -2
+          docker image inspect ghcr.io/cannonfodder151/autobrain-backend:hosted --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
+          echo "=== new image migration (fix check) ==="
+          docker run --rm --entrypoint sh ghcr.io/cannonfodder151/autobrain-backend:hosted -c 'grep -n "authored_by = row.get" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null; grep -n "in user_ids" /app/alembic/versions/aut402_repair_hints.py 2>/dev/null' 2>&1 || true
+          echo "=== new image frontend ==="
+          docker pull ghcr.io/cannonfodder151/autobrain-frontend:hosted 2>&1 | tail -1
+          docker image inspect ghcr.io/cannonfodder151/autobrain-frontend:hosted --format 'ID={{.Id}} Created={{.Created}} RepoDigests={{json .RepoDigests}}'
