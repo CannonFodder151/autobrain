@@ -1,7 +1,7 @@
 """Add selected_vehicle_id to users for multi-vehicle garage context (AUT-2243).
 
 Revision ID: aut2243_sel_vehicle
-Revises: aut402_repair_hints
+Revises: h1o2u3s4e5h6o7l8d9
 Create Date: 2026-12-25 00:00:00.000000
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import context, op
 
 revision: str = "aut2243_sel_vehicle"
-down_revision: Union[str, None] = "aut402_repair_hints"
+down_revision: Union[str, None] = "h1o2u3s4e5h6o7l8d9"
 branch_labels: Union[Sequence[str], None] = None
 depends_on: Union[Sequence[str], None] = None
 
