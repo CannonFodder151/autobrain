@@ -57,6 +57,9 @@ class _StubDB:
             obj.id = str(uuid.uuid4())
         self.added.append(obj)
 
+    async def scalar(self, stmt):
+        return len(self.added)
+
     async def commit(self) -> None:
         return None
 
