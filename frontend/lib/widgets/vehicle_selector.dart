@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design_system/design_system.dart';
 import '../core/models.dart';
 
 class VehicleSelector extends StatelessWidget {
@@ -22,32 +23,47 @@ class VehicleSelector extends StatelessWidget {
       children: [
         Expanded(
           child: vehicles.isEmpty
-              ? const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No vehicles yet'),
+              ? AppCard(
+                  variant: AppCardVariant.outlined,
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.directions_car,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Text(
+                        'No vehicles yet',
+                        style: AppTypography.bodyMedium.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 )
-              : DropdownButtonFormField<Vehicle>(
-                  value: selected,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle',
-                    border: OutlineInputBorder(),
-                  ),
+              : AppSelectField<Vehicle>(
                   items: [
                     for (final v in vehicles)
-                      DropdownMenuItem(value: v, child: Text(v.dropdownLabel)),
+                      DropdownMenuItem(
+                        value: v,
+                        child: Text(v.dropdownLabel),
+                      ),
                   ],
+                  value: selected,
+                  label: const Text('Vehicle'),
+                  variant: AppInputVariant.outlined,
                   onChanged: (v) {
                     if (v != null) onChanged(v);
                   },
                 ),
         ),
-        const SizedBox(width: 8),
-        IconButton.filledTonal(
+        const SizedBox(width: AppSpacing.sm),
+        AppIconButton(
           onPressed: onManage,
           icon: const Icon(Icons.add),
+          variant: AppButtonVariant.tonal,
+          semanticLabel: 'Manage vehicles',
           tooltip: 'Manage vehicles',
         ),
       ],

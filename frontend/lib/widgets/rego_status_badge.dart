@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design_system/design_system.dart';
 import '../core/models.dart';
 
 /// AUT-2415 — Inline rego status badge + expiry line. Renders nothing when
@@ -31,77 +32,70 @@ class RegoStatusBadge extends StatelessWidget {
     final expiry = vehicle.formattedRegoExpiry;
     final scheme = Theme.of(context).colorScheme;
 
-    final bg = valid ? Colors.green.shade600 : Colors.red.shade600;
+    final bgColor = valid ? AppColors.success : AppColors.error;
     final label = valid ? 'Rego valid' : 'Rego expired';
     final icon = valid ? Icons.verified : Icons.error_outline;
 
     if (dense) {
       return Wrap(
-        spacing: 8,
-        runSpacing: 6,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(12),
+          AppChip(
+            label: Text(label),
+            variant: AppChipVariant.filter,
+            backgroundColor: bgColor,
+            labelStyle: AppTypography.labelSmall.copyWith(
+              color: Colors.white,
+              fontSize: 11,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: Colors.white),
-                const SizedBox(width: 4),
-                Text(label,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700)),
-              ],
+            avatar: Icon(icon, size: 14, color: Colors.white),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppBorderRadius.pill),
             ),
           ),
           if (expiry != null)
-            Text('Expires: $expiry',
-                style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500)),
+            Text(
+              'Expires: $expiry',
+              style: AppTypography.bodySmall.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
         ],
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(14),
+          AppChip(
+            label: Text(label),
+            variant: AppChipVariant.filter,
+            backgroundColor: bgColor,
+            labelStyle: AppTypography.labelMedium.copyWith(
+              color: Colors.white,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 16, color: Colors.white),
-                const SizedBox(width: 6),
-                Text(label,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700)),
-              ],
+            avatar: Icon(icon, size: 16, color: Colors.white),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppBorderRadius.pill),
             ),
           ),
           if (expiry != null)
-            Text('Expires: $expiry',
-                style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500)),
+            Text(
+              'Expires: $expiry',
+              style: AppTypography.bodyMedium.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
         ],
       ),
     );
