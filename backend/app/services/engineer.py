@@ -152,7 +152,7 @@ async def search_engineers(
 
     # Apply sorting
     if sort == "distance" and center_lat is not None and center_lon is not None:
-        # Order by haversine distance computed in SQL
+        # Order by haversine distance computed in SQL (parameterized to prevent SQL injection)
         distance_expr = text(
             "6371 * 2 * asin(sqrt("
             "  pow(sin(radians(lat - :center_lat) / 2), 2) + "
